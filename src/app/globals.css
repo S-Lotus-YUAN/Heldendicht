@@ -112,6 +112,11 @@
 :root[data-art-theme="almanac"] {
   --font-display: var(--font-almanac);
 }
+/* 報紙手帳(試裝中的第七種主題)中文標題也是交給下面 h1~h3 規則裡的
+   系統襯線字,這裡只接拉丁大標題字(Playfair Display)。 */
+:root[data-art-theme="gazette"] {
+  --font-display: var(--font-gazette-display);
+}
 
 /* 邊框/圓角也跟著主題走,不然 border-border + rounded-lg 全站用了
    四百多次,六個美術主題卻長得一模一樣,看起來很制式。做法跟上面
@@ -152,6 +157,11 @@
   --radius-card: 14px;
   --border-style-card: double;
   --border-width-card: 3px;
+}
+:root[data-art-theme="gazette"] {
+  --radius-card: 0px;
+  --border-style-card: solid;
+  --border-width-card: 1px;
 }
 
 /* 只套在同時有 border(四邊)+ border-border(顏色)的元素上——
@@ -533,6 +543,72 @@
   }
 }
 
+/* ---------- 報紙手帳(試裝中的第七種主題):報紙骨架 × 手寫批註 ---------- */
+:root[data-art-theme="gazette"] {
+  --background: #f4f1ea;
+  --foreground: #1a1918;
+  --surface: #fcfbf7;
+  --border: #1a1918;
+  --muted: #efe9db;
+  --muted-foreground: #8a8373;
+
+  --primary: #9e2a2b;
+  --primary-hover: #841f20;
+  --primary-foreground: #fcfbf7;
+
+  --danger: #7a1f1c;
+  --danger-hover: #631a17;
+  --danger-foreground: #fbeae8;
+
+  --success: #2f6b4f;
+  --success-hover: #275a42;
+  --success-foreground: #eaf5ef;
+
+  --badge-pending-bg: #f0ddd0;
+  --badge-pending-fg: #7a3b1f;
+  --badge-danger-bg: #f0d3ce;
+  --badge-danger-fg: #7a1f1c;
+  --badge-success-bg: #dbe8de;
+  --badge-success-fg: #275a42;
+  --badge-info-bg: #dde3ea;
+  --badge-info-fg: #2b4c7e;
+  --badge-neutral-bg: #e2ded2;
+  --badge-neutral-fg: #4a463d;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-art-theme="gazette"] {
+    --background: #18160f;
+    --foreground: #eae5d9;
+    --surface: #211e16;
+    --border: #eae5d9;
+    --muted: #2a261c;
+    --muted-foreground: #8d876f;
+
+    --primary: #e05a47;
+    --primary-hover: #e87460;
+    --primary-foreground: #18160f;
+
+    --danger: #c9584c;
+    --danger-hover: #d47267;
+    --danger-foreground: #200806;
+
+    --success: #7fb08f;
+    --success-hover: #93bfa1;
+    --success-foreground: #0f1c14;
+
+    --badge-pending-bg: #3a2a1c;
+    --badge-pending-fg: #e3a978;
+    --badge-danger-bg: #3a201c;
+    --badge-danger-fg: #e39288;
+    --badge-success-bg: #1e2c22;
+    --badge-success-fg: #a8cdb4;
+    --badge-info-bg: #1f2a33;
+    --badge-info-fg: #8fb0e0;
+    --badge-neutral-bg: #2a261c;
+    --badge-neutral-fg: #cfc9b8;
+  }
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
@@ -612,6 +688,12 @@ body {
   background-size: 220px 220px;
 }
 
+/* 報紙手帳:極細網點紋理,模擬再生報紙紙張的顆粒感。 */
+:root[data-art-theme="gazette"] body {
+  background-image: radial-gradient(color-mix(in srgb, var(--foreground) 6%, transparent) 0.5px, transparent 0.5px);
+  background-size: 3px 3px;
+}
+
 /* ============================================================
    首頁大標題花體字——取代之前直接把標題存成 Unicode 數學花體字元
    (𝓒𝓸𝓰𝓲𝓽𝓸-𝓮𝓻𝓰𝓸-𝓼𝓾𝓶)的做法,hero_title 現在存一般文字就好,視覺上的
@@ -637,6 +719,15 @@ body {
   font-family: var(--font-hero-title), var(--font-display), serif !important;
   text-transform: none !important;
   letter-spacing: normal !important;
+}
+/* 報紙手帳的首頁大標題不要連寫花體(跟報頭排版不搭),換回這個主題
+   自己的西文展示字(Playfair Display)。組合選擇器
+   `:root[data-art-theme="gazette"] .hero-title-flourish` 比上面那條
+   單一 class 的特異度高,兩條都有 !important 時高特異度的贏,不用
+   再疊別的寫法。 */
+:root[data-art-theme="gazette"] .hero-title-flourish {
+  font-family: var(--font-gazette-display), var(--font-display), serif !important;
+  font-style: italic !important;
 }
 
 /* ============================================================
@@ -1077,6 +1168,22 @@ h3,
   letter-spacing: 0.02em;
   text-transform: none;
 }
+:root[data-art-theme="gazette"] h1,
+:root[data-art-theme="gazette"] h2,
+:root[data-art-theme="gazette"] h3,
+:root[data-art-theme="gazette"] .font-display {
+  font-family: var(--font-display), "Songti TC", "PMingLiU", serif;
+  letter-spacing: 0;
+  text-transform: none;
+}
+/* 報紙手帳本文(段落/一般文字)全部換成報紙排版習慣的襯線字,跟其他
+   六個主題不一樣——其他主題只換標題字,本文維持 Geist Sans;報紙
+   手帳刻意連本文一起換,整頁讀起來才像報紙排版,不是只有標題換皮。
+   拉丁字母用 Space Mono 當等寬標籤字的,靠各元件自己的 class 選用,
+   不受這條規則影響(mono 不在這條的選擇器範圍內)。 */
+:root[data-art-theme="gazette"] body {
+  font-family: "Songti TC", "PMingLiU", serif;
+}
 
 /* 橫向滑動列(主分頁、篩選膠囊列)用——手機上隱藏捲軸,但保留滑動手勢,
    不是真的關掉捲動功能。 */
@@ -1123,4 +1230,85 @@ h3,
     transform: scale(1.6);
     opacity: 0;
   }
+}
+
+/* ============================================================
+   報紙手帳(試裝中的第七種主題)專屬裝飾——其他六個主題沒有這些
+   class,不影響它們。.disclaimer-box / .btn-ink / 首頁動態列的
+   data-node-type 屬性都是「加在既有元素上的額外 hook」,其他主題
+   套用時這些屬性/class 存在但沒有對應規則,等於沒作用。
+============================================================= */
+:root[data-art-theme="gazette"] .disclaimer-box {
+  position: relative;
+  max-width: 28rem;
+  background: var(--sticky, #fef08a);
+  color: #4a4420;
+  padding: 1rem 1.1rem 0.9rem;
+  transform: rotate(-1deg);
+  box-shadow: 2px 4px 10px rgba(0, 0, 0, 0.18);
+  font-family: var(--font-gazette-hand), "Songti TC", cursive;
+  font-size: 1.05rem;
+  line-height: 1.5;
+}
+:root[data-art-theme="gazette"] .disclaimer-box::before {
+  content: "";
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  width: 72px;
+  height: 26px;
+  margin-left: -36px;
+  transform: rotate(-4deg);
+  background: linear-gradient(rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.3));
+  opacity: 0.9;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-art-theme="gazette"] .disclaimer-box {
+    background: #423b22;
+    color: #eae5d9;
+  }
+}
+
+:root[data-art-theme="gazette"] .btn-ink {
+  font-family: var(--font-gazette-mono), ui-monospace, monospace !important;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  border-radius: 3px !important;
+  transform: rotate(-0.6deg);
+}
+:root[data-art-theme="gazette"] .btn-ink:hover {
+  transform: rotate(-0.6deg) translateY(0) !important;
+}
+
+/* 首頁「全站最新動態」的分類標籤——跟關係圖譜圖例共用同一組
+   --category-* 顏色(見檔案最上面那組變數的說明),character 沒有
+   自己的分類色,借 --category-pc 用(人物類)。其他六個主題沒有
+   data-node-type 對應的規則,標籤維持原本中性配色,不受影響。 */
+:root[data-art-theme="gazette"] [data-node-type="character"] .badge-neutral-like {
+  background: var(--category-pc);
+  color: #fff;
+}
+:root[data-art-theme="gazette"] [data-node-type="location"] .badge-neutral-like {
+  background: var(--category-location);
+  color: #fff;
+}
+:root[data-art-theme="gazette"] [data-node-type="item"] .badge-neutral-like {
+  background: var(--category-item);
+  color: #fff;
+}
+:root[data-art-theme="gazette"] [data-node-type="faction"] .badge-neutral-like {
+  background: var(--category-faction);
+  color: #fff;
+}
+:root[data-art-theme="gazette"] [data-node-type="concept"] .badge-neutral-like {
+  background: var(--category-concept);
+  color: #fff;
+}
+:root[data-art-theme="gazette"] [data-node-type="event"] .badge-neutral-like {
+  background: var(--category-event);
+  color: #fff;
+}
+:root[data-art-theme="gazette"] [data-node-type="article"] .badge-neutral-like {
+  background: var(--category-article);
+  color: #fff;
 }

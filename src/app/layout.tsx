@@ -8,6 +8,8 @@ import {
   Playfair_Display,
   Cormorant_Garamond,
   Allura,
+  Space_Mono,
+  Caveat,
 } from "next/font/google";
 import { ArtThemeSwitcher } from "@/components/ArtThemeSwitcher";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -53,6 +55,30 @@ const almanac = Cormorant_Garamond({
   subsets: ["latin"],
   weight: ["600", "700"],
   style: ["italic"],
+});
+// 第七種「報紙手帳」主題——標題字跟其他主題一樣只載拉丁字母(中文標題
+// 照舊交給下面 h1/h2/h3 規則裡的系統襯線堆疊接手,不額外載入中文
+// webfont,跟其他五個主題同一套做法)。另外多載等寬字(版號/時間戳)跟
+// 手寫字(便利貼/紅筆批註)兩組拉丁 webfont。手寫便利貼裡的中文本該用
+// 霞鶩文楷(LXGW WenKai TC),但 next/font/google 的目錄裡沒有這套字,
+// Noto Serif TC 透過 next/font/google 又只給得出 cyrillic/latin/
+// latin-ext/vietnamese 這幾種子集、沒有中文字——都要另外自行寄存字型檔
+// 才能用,這次先不處理,便利貼等手寫元件裡的中文一律退回系統襯線字。
+const gazetteDisplay = Playfair_Display({
+  variable: "--font-gazette-display",
+  subsets: ["latin"],
+  weight: ["500", "700", "900"],
+  style: ["normal", "italic"],
+});
+const gazetteMono = Space_Mono({
+  variable: "--font-gazette-mono",
+  subsets: ["latin"],
+  weight: ["400", "700"],
+});
+const gazetteHand = Caveat({
+  variable: "--font-gazette-hand",
+  subsets: ["latin"],
+  weight: ["500", "700"],
 });
 // 首頁大標題專用的花體字——取代之前直接把標題文字寫成 Unicode 數學
 // 花體字元(例如 𝓒𝓸𝓰𝓲𝓽𝓸)的做法(那樣會壞掉複製貼上、螢幕報讀器唸法,
@@ -124,7 +150,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="zh-Hant"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} ${script.variable} ${field.variable} ${scroll.variable} ${cartographer.variable} ${almanac.variable} ${heroTitleFont.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${script.variable} ${field.variable} ${scroll.variable} ${cartographer.variable} ${almanac.variable} ${heroTitleFont.variable} ${gazetteDisplay.variable} ${gazetteMono.variable} ${gazetteHand.variable} h-full antialiased`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: bootstrapArtTheme }} />

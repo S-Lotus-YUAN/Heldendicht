@@ -1,7 +1,9 @@
 /**
- * 六種主題(對應紋章三稿~五稿的提案,已淘汰泥金手抄本/角色卡牌兩種),
- * 讓訪客自己選,存在瀏覽器 localStorage——只是顯示偏好,不是帳號設定,
- * 不需要登入也能切換。「劇本手稿」是預設值。
+ * 七種主題(對應紋章三稿~五稿的提案,已淘汰泥金手抄本/角色卡牌兩種,
+ * 第七種「報紙手帳」是試裝中的新方向,先跟其他六種並列讓使用者自己
+ * 選、比較,還沒決定要不要取代其他六種),讓訪客自己選,存在瀏覽器
+ * localStorage——只是顯示偏好,不是帳號設定,不需要登入也能切換。
+ * 「劇本手稿」是預設值。
  */
 export const ART_THEMES = [
   { id: "script", label: "劇本手稿" },
@@ -10,6 +12,7 @@ export const ART_THEMES = [
   { id: "scroll", label: "羊皮紙卷軸" },
   { id: "cartographer", label: "製圖師手記" },
   { id: "almanac", label: "占星曆書" },
+  { id: "gazette", label: "報紙手帳" },
 ] as const;
 
 export type ArtTheme = (typeof ART_THEMES)[number]["id"];

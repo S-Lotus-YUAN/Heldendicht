@@ -55,7 +55,12 @@ export function RecentActivityList({ items }: { items: RecentActivityItem[] }) {
       variants={listVariants}
     >
       {items.map((item, index) => (
-        <motion.li key={item.id} variants={rowVariants} className="relative">
+        <motion.li
+          key={item.id}
+          variants={rowVariants}
+          className="relative"
+          data-node-type={item.nodeType}
+        >
           {index === 0 && (
             <span
               aria-hidden
@@ -69,7 +74,7 @@ export function RecentActivityList({ items }: { items: RecentActivityItem[] }) {
             <span className="w-16 shrink-0 text-xs tabular-nums text-muted-foreground">
               {formatRelativeTime(item.updatedAt)}
             </span>
-            <span className="rounded-full bg-badge-neutral-bg px-2 py-0.5 text-xs text-badge-neutral-fg">
+            <span className="badge-neutral-like rounded-full bg-badge-neutral-bg px-2 py-0.5 text-xs text-badge-neutral-fg">
               {NODE_TYPE_LABEL[item.nodeType]}
             </span>
             <span className="font-medium">{item.title}</span>
