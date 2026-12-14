@@ -1020,3 +1020,40 @@ h3,
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* ============================================================
+   首頁「即時動態」跳動提示點——單純裝飾性的無限循環動畫,直接用 CSS
+   keyframe,不需要為了這個另外動用 Motion。顏色跟著 --primary 走,
+   六種主題自動換色。
+============================================================= */
+.live-dot {
+  position: relative;
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+.live-dot::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 1px solid var(--primary);
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .live-dot::after {
+    animation: live-ping 2.2s ease-out infinite;
+  }
+}
+@keyframes live-ping {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.6;
+  }
+  100% {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/dal";
 import { RecentActivityList, type RecentActivityItem } from "./RecentActivityList";
+import { RecentActivityExcerpt } from "./RecentActivityExcerpt";
 import { FeatureCardsCarousel } from "./FeatureCardsCarousel";
 import { MarkdownText } from "@/components/MarkdownText";
 import { unwrapRelation } from "@/lib/unwrapRelation";
@@ -100,50 +101,61 @@ export default async function Home() {
   return (
     <div className="flex flex-1 flex-col bg-background">
       <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-12">
-        <section className="py-8 text-center">
-          <h1 className="hero-title-flourish text-5xl font-bold tracking-tight sm:text-6xl">
-            {siteSettings.hero_title}
-          </h1>
-          <p className="mt-4 text-lg text-muted-foreground">{siteSettings.hero_tagline}</p>
-          <div className="mx-auto mt-4 max-w-2xl text-xs text-muted-foreground [&_p]:mt-0 [&_p]:text-xs">
-            <MarkdownText text={siteSettings.disclaimer_content} />
-          </div>
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <Link
-              href="/worlds"
-              className="rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition hover:bg-primary-hover"
-            >
-              探索公開世界觀
-            </Link>
-            {user ? (
+        {/* Hero 改成不對稱雙欄,取代原本「整頁置中」的排版——那種置中大
+            標題+往下堆疊區塊的樣子是最通用的罐頭排版,跟六套手工美術
+            主題的細膩程度不搭。左邊文案,右邊放「即時動態摘錄」卡,
+            讓使用者一打開首頁就感覺到「這裡是活的」,不用先滑到下面
+            才看到動態——把「有 Hero」跟「網站有人在動」合成同一屏。 */}
+        <section className="grid grid-cols-1 items-center gap-10 py-8 lg:grid-cols-[1.1fr_0.9fr]">
+          <div>
+            <p className="text-xs tracking-wide text-muted-foreground">多世界觀共筆平台</p>
+            <h1 className="hero-title-flourish mt-2 text-4xl font-bold tracking-tight sm:text-5xl">
+              {siteSettings.hero_title}
+            </h1>
+            <p className="mt-4 text-lg text-muted-foreground">{siteSettings.hero_tagline}</p>
+            <div className="mt-8 flex flex-wrap items-center gap-3">
               <Link
-                href="/dashboard"
-                className="rounded-lg border border-border px-5 py-2.5 text-sm font-medium transition hover:bg-surface"
+                href="/worlds"
+                className="rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition hover:-translate-y-0.5 hover:bg-primary-hover hover:shadow-lg"
               >
-                前往工作台
+                探索公開世界觀
               </Link>
-            ) : (
-              <Link
-                href="/signup"
-                className="rounded-lg border border-border px-5 py-2.5 text-sm font-medium transition hover:bg-surface"
-              >
-                註冊帳號
-              </Link>
+              {user ? (
+                <Link
+                  href="/dashboard"
+                  className="rounded-lg border border-border px-5 py-2.5 text-sm font-medium transition hover:-translate-y-0.5 hover:bg-surface"
+                >
+                  前往工作台
+                </Link>
+              ) : (
+                <Link
+                  href="/signup"
+                  className="rounded-lg border border-border px-5 py-2.5 text-sm font-medium transition hover:-translate-y-0.5 hover:bg-surface"
+                >
+                  註冊帳號
+                </Link>
+              )}
+            </div>
+            <div className="mt-4 max-w-2xl text-xs text-muted-foreground [&_p]:mt-0 [&_p]:text-xs">
+              <MarkdownText text={siteSettings.disclaimer_content} />
+            </div>
+            {!user && (
+              <p className="mt-3 text-xs text-muted-foreground">
+                目前採邀請制,註冊需要邀請碼——還沒有的話,歡迎洽{" "}
+                <Link href="/staff" className="underline underline-offset-2">
+                  站務人員
+                </Link>
+                。
+              </p>
             )}
           </div>
-          {!user && (
-            <p className="mt-3 text-xs text-muted-foreground">
-              目前採邀請制,註冊需要邀請碼——還沒有的話,歡迎洽{" "}
-              <Link href="/staff" className="underline underline-offset-2">
-                站務人員
-              </Link>
-              。
-            </p>
-          )}
+          <RecentActivityExcerpt items={recentActivity.slice(0, 3)} />
         </section>
 
         <section className="mt-12">
-          <h2 className="text-xl font-semibold">全站最新動態</h2>
+          <h2 id="recent-activity" className="scroll-mt-20 text-xl font-semibold">
+            全站最新動態
+          </h2>
           <RecentActivityList items={recentActivity} />
         </section>
 
@@ -154,6 +166,10 @@ export default async function Home() {
           </section>
         )}
 
+        {/* 底部 CTA 跟 Hero 的訴求做出區別——Hero 已經問過「探索/註冊」,
+            這裡換個角度:已登入的人問要不要建立新世界觀,訪客則是問
+            「已經有邀請碼了嗎,直接登入」,不重複 Hero 的註冊按鈕,
+            免責聲明也只在 Hero 出現一次,這裡不重複貼一次。 */}
         <section className="mt-12 rounded-lg border border-border bg-surface p-8 text-center">
           <h2 className="text-2xl font-semibold">{siteSettings.cta_heading}</h2>
           <p className="mt-2 text-muted-foreground">
@@ -163,36 +179,19 @@ export default async function Home() {
             {user ? (
               <Link
                 href="/dashboard/worlds/new"
-                className="rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition hover:bg-primary-hover"
+                className="rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition hover:-translate-y-0.5 hover:bg-primary-hover hover:shadow-lg"
               >
                 建立新的世界觀
               </Link>
             ) : (
-              <>
-                <Link
-                  href="/signup"
-                  className="rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition hover:bg-primary-hover"
-                >
-                  註冊帳號
-                </Link>
-                <Link
-                  href="/login"
-                  className="rounded-lg border border-border px-5 py-2.5 text-sm font-medium transition hover:bg-surface"
-                >
-                  已有帳號?登入
-                </Link>
-              </>
+              <Link
+                href="/login"
+                className="rounded-lg border border-border px-5 py-2.5 text-sm font-medium transition hover:-translate-y-0.5 hover:bg-background"
+              >
+                已有邀請碼?登入
+              </Link>
             )}
           </div>
-          {!user && (
-            <p className="mt-3 text-xs text-muted-foreground">
-              目前採邀請制,註冊需要邀請碼——還沒有的話,歡迎洽{" "}
-              <Link href="/staff" className="underline underline-offset-2">
-                站務人員
-              </Link>
-              。
-            </p>
-          )}
         </section>
       </main>
     </div>
