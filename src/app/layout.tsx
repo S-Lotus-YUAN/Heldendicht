@@ -7,7 +7,7 @@ import {
   IM_Fell_English_SC,
   Playfair_Display,
   Cormorant_Garamond,
-  Pinyon_Script,
+  Allura,
 } from "next/font/google";
 import { ArtThemeSwitcher } from "@/components/ArtThemeSwitcher";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -59,7 +59,16 @@ const almanac = Cormorant_Garamond({
 // 也不保證每個裝置都有對應字型可顯示)。改成存一般文字,樣式交給這個
 // CSS 字型,只影響首頁大標題,不跟六種美術方向的 --font-display 共用
 // (那組是給各主題標題用的展示字,跟首頁大標題是獨立的裝飾需求)。
-const heroTitleFont = Pinyon_Script({
+//
+// 原本用 Pinyon Script,實測發現它配上 h1 共用規則的強制大寫
+// (globals.css 的 `h1 { text-transform: uppercase }`)幾乎無法辨認——
+// 連寫花體字的大寫字母本來就比小寫誇張很多,全部字母都用大寫字形時,
+// 筆畫會互相纏繞成一團。換成 Allura(同樣是連寫花體,但筆畫比較纖細
+// 流暢,辨識度更好),並且在 globals.css 讓這個標題不要被強制轉大寫、
+// 字距也還原成正常值(見 .hero-title-flourish 那條規則)——花體字本來
+// 就是靠筆畫互相連接成形,硬加字距也會把連接處拆開。Allura 只有一個
+// 字重(400),沒有對應的 bold。
+const heroTitleFont = Allura({
   variable: "--font-hero-title",
   subsets: ["latin"],
   weight: "400",

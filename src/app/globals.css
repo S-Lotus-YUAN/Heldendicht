@@ -567,9 +567,25 @@ body {
    花體效果交給這個 CSS 字型。只有拉丁字母有對應字形,中文字元會自動
    退回 font-display(跟著美術方向換的展示字),混合中英文標題也不會
    出現缺字方塊。
-============================================================= */
+
+   這裡刻意蓋掉 h1/h2/h3 共用規則(含各主題自己的 h1 覆寫版本,例如
+   製圖師手記也是 uppercase)的 font-family/text-transform/letter-spacing:
+   那組規則是為了各主題自己的標題排版習慣設計的,套在連寫花體字上會
+   造成問題——(1) font-family 被蓋掉的話,六個主題裡有自己 h1 覆寫版本
+   的主題(全部,除了預設的劇本手稿沒有另外覆寫)會整個退回該主題的
+   --font-display,看不到這個花體字;(2) 連寫花體的大寫字形比小寫誇張
+   很多,全部字母都轉大寫時筆畫會纏在一起幾乎無法辨認;(3) 花體字靠
+   筆畫連接成形,額外加字距會把本來該連在一起的筆畫拆開。這個標題
+   本來就是獨立於六套主題之外的裝飾需求(見上面的說明),三個屬性都
+   不該跟著任何主題的標題規則走,所以都用 !important——各主題的 h1
+   覆寫版本用 `:root[data-art-theme=...] h1` 這種組合選擇器,特異度比
+   單一 class 高,光靠調整特異度沒辦法穩定贏過全部六個主題,直接用
+   !important 明確表示「這個標題永遠不跟著主題的字型/大寫/字距走」,
+   比疊 class 去拚特異度更好懂。 */
 .hero-title-flourish {
-  font-family: var(--font-hero-title), var(--font-display), serif;
+  font-family: var(--font-hero-title), var(--font-display), serif !important;
+  text-transform: none !important;
+  letter-spacing: normal !important;
 }
 
 /* ============================================================
