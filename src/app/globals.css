@@ -85,6 +85,8 @@
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --font-display: var(--font-display);
+
+  --radius-lg: var(--radius-card);
 }
 
 /* 標題字體跟著主題換——每種主題各自載入自己的西文顯示字,中文
@@ -109,6 +111,55 @@
 }
 :root[data-art-theme="almanac"] {
   --font-display: var(--font-almanac);
+}
+
+/* 邊框/圓角也跟著主題走,不然 border-border + rounded-lg 全站用了
+   四百多次,六個美術主題卻長得一模一樣,看起來很制式。做法跟上面
+   --font-display 一樣:先給預設值,再給其他五個主題各自覆寫。
+   --radius-card 透過 @theme inline 接到 Tailwind 的 --radius-lg,
+   全站 rounded-lg 直接套用,不用改任何元件的 className。
+   --border-style-card / --border-width-card 則是直接套在 Tailwind
+   產生的 .border-border 這個顏色 utility 上(見下面那條規則)——
+   這條規則寫在 @import "tailwindcss" 之後、沒有包在任何 @layer 裡,
+   屬於「unlayered」,一定蓋得過 Tailwind 自己 @layer utilities 裡的
+   border-style(例如少數手動加的 border-dashed),不需要 !important。 */
+:root {
+  --radius-card: 10px;
+  --border-style-card: double;
+  --border-width-card: 3px;
+}
+:root[data-art-theme="field"] {
+  --radius-card: 10px;
+  --border-style-card: dashed;
+  --border-width-card: 1.5px;
+}
+:root[data-art-theme="wuxia"] {
+  --radius-card: 3px;
+  --border-style-card: solid;
+  --border-width-card: 2px;
+}
+:root[data-art-theme="scroll"] {
+  --radius-card: 16px 4px 16px 4px / 4px 16px 4px 16px;
+  --border-style-card: solid;
+  --border-width-card: 1px;
+}
+:root[data-art-theme="cartographer"] {
+  --radius-card: 2px;
+  --border-style-card: dotted;
+  --border-width-card: 2px;
+}
+:root[data-art-theme="almanac"] {
+  --radius-card: 14px;
+  --border-style-card: double;
+  --border-width-card: 3px;
+}
+
+/* 只套在同時有 border(四邊)+ border-border(顏色)的元素上——
+   border-b/border-t 這類只畫單邊的分隔線(像頁首下緣那條線)維持
+   原本單邊細線就好,不應該被改成四邊都有、還變粗的雙線/虛線。 */
+.border.border-border {
+  border-width: var(--border-width-card);
+  border-style: var(--border-style-card);
 }
 
 @media (prefers-color-scheme: dark) {
