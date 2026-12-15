@@ -1,7 +1,9 @@
 "use client";
 
 import { useActionState, useRef, useState } from "react";
+import Link from "next/link";
 import { formatRelativeTime } from "@/lib/formatRelativeTime";
+import { isLongAnnouncement, buildAnnouncementExcerpt } from "@/lib/announcementExcerpt";
 import { MarkdownText, type MarkdownImage } from "@/components/MarkdownText";
 import { MarkdownToolbar, type MarkdownImageUploadResult } from "@/components/MarkdownToolbar";
 import { createClient } from "@/lib/supabase/client";
@@ -230,9 +232,23 @@ function AnnouncementRow({
           </button>
         </div>
       </div>
-      <div className="mt-2">
-        <MarkdownText text={announcement.content} images={images} />
-      </div>
+      {isLongAnnouncement(announcement.content) ? (
+        <div className="mt-2">
+          <p className="whitespace-pre-wrap text-sm text-muted-foreground">
+            {buildAnnouncementExcerpt(announcement.content)}
+          </p>
+          <Link
+            href={`/worlds/${worldSlug}/announcements/${announcement.id}`}
+            className="mt-1 inline-block text-sm text-badge-info-fg underline decoration-badge-info-fg/50"
+          >
+            閱讀全文 →
+          </Link>
+        </div>
+      ) : (
+        <div className="mt-2">
+          <MarkdownText text={announcement.content} images={images} />
+        </div>
+      )}
     </div>
   );
 }

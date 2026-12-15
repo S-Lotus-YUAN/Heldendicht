@@ -1,5 +1,7 @@
+import Link from "next/link";
 import { formatRelativeTime } from "@/lib/formatRelativeTime";
 import { MarkdownText, type MarkdownImage } from "@/components/MarkdownText";
+import { isLongAnnouncement, buildAnnouncementExcerpt } from "@/lib/announcementExcerpt";
 
 export type WorldAnnouncement = {
   id: string;
@@ -17,9 +19,11 @@ export type WorldAnnouncement = {
  * 就是可有可無的補充內容,公開頁面空著比硬擠一張空卡片自然。
  */
 export function WorldAnnouncementsSection({
+  worldSlug,
   announcements,
   images,
 }: {
+  worldSlug: string;
   announcements: WorldAnnouncement[];
   images?: Map<string, MarkdownImage>;
 }) {
@@ -28,20 +32,23 @@ export function WorldAnnouncementsSection({
   return (
     <div className="flex flex-col gap-4">
       {announcements.map((a) => (
-        <AnnouncementItem key={a.id} announcement={a} images={images} />
+        <AnnouncementItem key={a.id} worldSlug={worldSlug} announcement={a} images={images} />
       ))}
     </div>
   );
 }
 
 export function AnnouncementItem({
+  worldSlug,
   announcement,
   images,
 }: {
+  worldSlug: string;
   announcement: WorldAnnouncement;
   images?: Map<string, MarkdownImage>;
 }) {
   const edited = announcement.updated_at !== announcement.created_at;
+  const isLong = isLongAnnouncement(announcement.content);
   return (
     <div className="sticky-note rounded-lg border border-border bg-surface p-4">
       <div className="flex flex-wrap items-baseline gap-2">
@@ -51,9 +58,23 @@ export function AnnouncementItem({
           {edited && " (已編輯)"}
         </span>
       </div>
-      <div className="mt-2">
-        <MarkdownText text={announcement.content} images={images} />
-      </div>
+      {isLong ? (
+        <div className="mt-2">
+          <p className="whitespace-pre-wrap text-sm text-muted-foreground">
+            {buildAnnouncementExcerpt(announcement.content)}
+          </p>
+          <Link
+            href={`/worlds/${worldSlug}/announcements/${announcement.id}`}
+            className="mt-1 inline-block text-sm text-badge-info-fg underline decoration-badge-info-fg/50"
+          >
+            閱讀全文 →
+          </Link>
+        </div>
+      ) : (
+        <div className="mt-2">
+          <MarkdownText text={announcement.content} images={images} />
+        </div>
+      )}
     </div>
   );
 }

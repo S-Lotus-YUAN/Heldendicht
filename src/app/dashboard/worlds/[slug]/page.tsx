@@ -155,6 +155,7 @@ export default async function WorldDashboardPage({
     />
   ) : (
     <WorldAnnouncementsSection
+      worldSlug={world.slug}
       announcements={announcements ?? []}
       images={announcementImages}
     />

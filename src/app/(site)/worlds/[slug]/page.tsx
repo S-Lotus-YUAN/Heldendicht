@@ -161,6 +161,7 @@ export default async function WorldPage({
 
   const announcementsContent = (
     <WorldAnnouncementsSection
+      worldSlug={slug}
       announcements={announcements ?? []}
       images={announcementImages}
     />
