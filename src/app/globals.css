@@ -1233,15 +1233,20 @@ h3,
 }
 
 /* ============================================================
-   報紙手帳(試裝中的第七種主題)專屬裝飾——其他六個主題沒有這些
-   class,不影響它們。.sticky-note / .btn-ink / 首頁動態列的
-   data-node-type 屬性都是「加在既有元素上的額外 hook」,其他主題
-   套用時這些屬性/class 存在但沒有對應規則,等於沒作用。
+   .sticky-note / .btn-ink 專屬裝飾——加在既有元素上的額外 hook
+   (首頁免責聲明、WorldAnnouncementsSection 的公告清單、後台公告
+   管理列表、首頁 4 顆 CTA 按鈕),class 本身對沒有對應規則的主題沒有
+   作用。這兩個 class 一開始是報紙手帳(第七種主題)試裝時加的,
+   下面先是報紙手帳自己的版本,再來是其他六個主題各自的版本——
+   每個主題用自己的 --primary/--border/--font-display 等 token,
+   只加一個該主題獨有的小裝飾(迴紋針/縫線/硃砂印/火漆章/測點記號/
+   金星),不複製貼上同一套外觀。
 
-   .sticky-note 是共用的便利貼樣式,不是只給首頁免責聲明用——世界觀
-   主頁的「公告」(WorldAnnouncementsSection)清單也套這個 class,
-   同一份規則,列表裡用 :nth-child 讓相鄰便利貼的傾斜角度交錯,
-   看起來不是印出來的一排,而是分次貼上去的。 */
+   .sticky-note 不是只給首頁免責聲明用——世界觀主頁的「公告」清單、
+   後台公告管理列表都套這個 class,同一份規則,部分主題用 :nth-child
+   讓相鄰便利貼的傾斜角度交錯,看起來不是印出來的一排,而是分次貼
+   上去的;比較正式/莊重的主題(東方玄幻、羊皮紙卷軸、占星曆書)刻意
+   不歪斜,維持告示/卷軸/星曆該有的端正感。 */
 :root[data-art-theme="gazette"] .sticky-note {
   position: relative;
   background: #fef08a;
@@ -1291,6 +1296,160 @@ h3,
 }
 :root[data-art-theme="gazette"] .btn-ink:hover {
   transform: rotate(-0.6deg) translateY(0) !important;
+}
+
+/* ---------- 劇本手稿(預設主題):紅筆修訂便箋 + 迴紋針 ---------- */
+:root:not([data-art-theme]) .sticky-note,
+:root[data-art-theme="script"] .sticky-note {
+  position: relative;
+  transform: rotate(-0.6deg);
+}
+:root:not([data-art-theme]) .sticky-note:nth-child(even),
+:root[data-art-theme="script"] .sticky-note:nth-child(even) {
+  transform: rotate(0.6deg);
+}
+:root:not([data-art-theme]) .sticky-note::before,
+:root[data-art-theme="script"] .sticky-note::before {
+  content: "";
+  position: absolute;
+  top: -9px;
+  left: 1rem;
+  width: 18px;
+  height: 24px;
+  border: 2px solid var(--primary);
+  border-bottom: none;
+  border-radius: 9px 9px 0 0;
+  transform: rotate(-8deg);
+}
+:root:not([data-art-theme]) .sticky-note h3,
+:root[data-art-theme="script"] .sticky-note h3 {
+  text-decoration: underline;
+  text-decoration-color: var(--primary);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+:root:not([data-art-theme]) .btn-ink,
+:root[data-art-theme="script"] .btn-ink {
+  font-family: var(--font-display), "Courier New", "Heiti TC", monospace !important;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* ---------- 田野筆記:撕下來的標本吊牌 + 虛線縫邊 ---------- */
+:root[data-art-theme="field"] .sticky-note {
+  position: relative;
+  padding-left: 1.6rem;
+  transform: rotate(-0.8deg);
+}
+:root[data-art-theme="field"] .sticky-note:nth-child(even) {
+  transform: rotate(0.8deg);
+}
+:root[data-art-theme="field"] .sticky-note::before {
+  content: "";
+  position: absolute;
+  left: 0.55rem;
+  top: 0.8rem;
+  bottom: 0.8rem;
+  border-left: 1.5px dashed var(--primary);
+}
+:root[data-art-theme="field"] .sticky-note h3 {
+  color: var(--primary);
+}
+:root[data-art-theme="field"] .btn-ink {
+  font-family: var(--font-display), "Noto Sans TC", "Heiti TC", sans-serif !important;
+}
+
+/* ---------- 東方玄幻:宣紙告示牌 + 硃砂方印 ---------- */
+:root[data-art-theme="wuxia"] .sticky-note {
+  position: relative;
+}
+:root[data-art-theme="wuxia"] .sticky-note::after {
+  content: "印";
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--primary);
+  border: 1.5px solid var(--primary);
+  border-radius: 2px;
+  font-size: 0.8rem;
+  font-family: var(--font-display), "Kaiti TC", serif;
+  transform: rotate(-6deg);
+  opacity: 0.85;
+}
+:root[data-art-theme="wuxia"] .btn-ink {
+  font-family: var(--font-display), "Kaiti TC", "BiauKai", "STKaiti", serif !important;
+  letter-spacing: 0.06em;
+}
+
+/* ---------- 羊皮紙卷軸:卷軸批注 + 火漆封印 ---------- */
+:root[data-art-theme="scroll"] .sticky-note {
+  position: relative;
+}
+:root[data-art-theme="scroll"] .sticky-note::after {
+  content: "";
+  position: absolute;
+  bottom: 0.5rem;
+  right: 0.6rem;
+  width: 22px;
+  height: 22px;
+  border-radius: 50% 50% 45% 55% / 55% 45% 55% 45%;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--primary) 65%, white), var(--primary) 70%);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
+}
+:root[data-art-theme="scroll"] .btn-ink {
+  font-family: var(--font-display), "Songti TC", "PMingLiU", serif !important;
+  letter-spacing: 0.02em;
+}
+
+/* ---------- 製圖師手記:方格野帳標籤卡 + 十字測點記號 ---------- */
+:root[data-art-theme="cartographer"] .sticky-note {
+  position: relative;
+  padding-left: 1.7rem;
+  transform: rotate(-0.5deg);
+}
+:root[data-art-theme="cartographer"] .sticky-note:nth-child(even) {
+  transform: rotate(0.5deg);
+}
+:root[data-art-theme="cartographer"] .sticky-note::before {
+  content: "+";
+  position: absolute;
+  left: 0.5rem;
+  top: 0.75rem;
+  color: var(--primary);
+  font-family: ui-monospace, monospace;
+  font-size: 1rem;
+}
+:root[data-art-theme="cartographer"] .btn-ink {
+  font-family: var(--font-display), "Heiti TC", "PMingLiU", serif !important;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* ---------- 占星曆書:星圖紙籤 + 描金星點 ---------- */
+:root[data-art-theme="almanac"] .sticky-note {
+  position: relative;
+}
+:root[data-art-theme="almanac"] .sticky-note::after {
+  content: "✦";
+  position: absolute;
+  top: 0.5rem;
+  right: 0.7rem;
+  color: var(--border);
+  font-size: 0.85rem;
+  font-style: normal;
+}
+:root[data-art-theme="almanac"] .sticky-note h3 {
+  color: var(--primary);
+}
+:root[data-art-theme="almanac"] .btn-ink {
+  font-family: var(--font-display), "Kaiti TC", "BiauKai", "STKaiti", "DFKai-SB", "KaiTi",
+    "Songti TC", serif !important;
+  letter-spacing: 0.02em;
 }
 
 /* 首頁「全站最新動態」的分類標籤——跟關係圖譜圖例共用同一組
