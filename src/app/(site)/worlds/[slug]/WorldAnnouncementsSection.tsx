@@ -1,5 +1,5 @@
 import { formatRelativeTime } from "@/lib/formatRelativeTime";
-import { MarkdownText } from "@/components/MarkdownText";
+import { MarkdownText, type MarkdownImage } from "@/components/MarkdownText";
 
 export type WorldAnnouncement = {
   id: string;
@@ -18,21 +18,29 @@ export type WorldAnnouncement = {
  */
 export function WorldAnnouncementsSection({
   announcements,
+  images,
 }: {
   announcements: WorldAnnouncement[];
+  images?: Map<string, MarkdownImage>;
 }) {
   if (announcements.length === 0) return null;
 
   return (
     <div className="flex flex-col gap-4">
       {announcements.map((a) => (
-        <AnnouncementItem key={a.id} announcement={a} />
+        <AnnouncementItem key={a.id} announcement={a} images={images} />
       ))}
     </div>
   );
 }
 
-export function AnnouncementItem({ announcement }: { announcement: WorldAnnouncement }) {
+export function AnnouncementItem({
+  announcement,
+  images,
+}: {
+  announcement: WorldAnnouncement;
+  images?: Map<string, MarkdownImage>;
+}) {
   const edited = announcement.updated_at !== announcement.created_at;
   return (
     <div className="sticky-note rounded-lg border border-border bg-surface p-4">
@@ -44,7 +52,7 @@ export function AnnouncementItem({ announcement }: { announcement: WorldAnnounce
         </span>
       </div>
       <div className="mt-2">
-        <MarkdownText text={announcement.content} />
+        <MarkdownText text={announcement.content} images={images} />
       </div>
     </div>
   );

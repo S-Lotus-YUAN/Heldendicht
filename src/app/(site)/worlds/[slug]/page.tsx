@@ -17,6 +17,7 @@ import { WorldSidebar } from "./WorldSidebar";
 import { WorldQuickBar } from "./WorldQuickBar";
 import { WorldAnnouncementsSection } from "./WorldAnnouncementsSection";
 import { unwrapRelation } from "@/lib/unwrapRelation";
+import { resolveAnnouncementImages } from "@/lib/announcementImages";
 
 const RECENT_CHANGES_LIMIT = 8;
 
@@ -133,6 +134,10 @@ export default async function WorldPage({
     ]);
 
   const mapPreviewUrl = firstMapLayer ? await getWorldMapSignedUrl(firstMapLayer.image_path) : null;
+  const announcementImages = await resolveAnnouncementImages(
+    supabase,
+    (announcements ?? []).map((a) => a.id),
+  );
 
   // 開放共筆節點的比例——edit_mode 是 nodes 表自己的欄位(每個節點各自
   // 決定要不要開放協作編輯),不是世界觀或成員層級的設定,所以從這裡查出
@@ -155,7 +160,10 @@ export default async function WorldPage({
   );
 
   const announcementsContent = (
-    <WorldAnnouncementsSection announcements={announcements ?? []} />
+    <WorldAnnouncementsSection
+      announcements={announcements ?? []}
+      images={announcementImages}
+    />
   );
 
   const overviewTabContent = (

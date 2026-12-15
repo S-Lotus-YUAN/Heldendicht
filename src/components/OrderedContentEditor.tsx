@@ -2,6 +2,7 @@
 
 import { useActionState, useRef, useState, type ReactNode } from "react";
 import { MarkdownText } from "./MarkdownText";
+import { MarkdownToolbar } from "./MarkdownToolbar";
 
 export type OrderedContentItem = { id: string; label: string; content: string };
 
@@ -56,6 +57,7 @@ export function OrderedContentEditor({
     undefined,
   );
   const formRef = useRef<HTMLFormElement>(null);
+  const contentRef = useRef<HTMLTextAreaElement>(null);
 
   return (
     <div className="mt-6">
@@ -98,16 +100,15 @@ export function OrderedContentEditor({
             className="rounded-lg border border-border bg-surface px-3 py-1.5 text-sm"
           />
         </div>
+        <MarkdownToolbar textareaRef={contentRef} />
         <textarea
+          ref={contentRef}
           name="content"
           placeholder="規則的說明內容"
           required
           rows={3}
-          className="rounded-lg border border-border bg-surface px-3 py-1.5 text-sm"
+          className="rounded-b-lg border border-border bg-surface px-3 py-1.5 text-sm"
         />
-        <p className="text-xs text-muted-foreground">
-          支援簡易 markdown:段落、- 清單、**粗體**、*斜體*、[文字](網址) 連結。
-        </p>
         <button
           type="submit"
           disabled={createPending}
@@ -150,6 +151,7 @@ function OrderedContentItemRow({
 }) {
   const [isEditing, setIsEditing] = useState(false);
   const [state, formAction, pending] = useActionState(updateAction, undefined);
+  const contentRef = useRef<HTMLTextAreaElement>(null);
 
   if (isEditing) {
     return (
@@ -168,16 +170,15 @@ function OrderedContentItemRow({
           required
           className="rounded-lg border border-border bg-background px-2 py-1 text-sm font-medium"
         />
+        <MarkdownToolbar textareaRef={contentRef} />
         <textarea
+          ref={contentRef}
           name="content"
           defaultValue={item.content}
           required
           rows={4}
-          className="rounded-lg border border-border bg-background px-2 py-1.5 text-sm"
+          className="rounded-b-lg border border-border bg-background px-2 py-1.5 text-sm"
         />
-        <p className="text-xs text-muted-foreground">
-          支援簡易 markdown:段落、- 清單、**粗體**、*斜體*、[文字](網址) 連結。
-        </p>
         <div className="flex items-center gap-2">
           <button
             type="submit"

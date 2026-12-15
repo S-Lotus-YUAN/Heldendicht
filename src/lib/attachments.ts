@@ -16,10 +16,27 @@ export const NODE_ATTACHMENT_ALLOWED_TYPES: Record<
 };
 
 /**
- * node-attachments bucket 是 private 的,沒有任何 anon/authenticated 的
- * storage RLS policy。呼叫這裡之前,呼叫端應該已經透過一般 RLS-gated
- * client 讀過 node_attachments 這張表(SELECT policy 會先把不可見的
- * 附件濾掉),所以這裡只負責簽短效期(10 分鐘)的 signed URL,不重複判斷權限。
+ * 世界觀公告內文可以嵌入的圖片——跟節點附件是分開的 bucket/資料表
+ * (announcement_attachments,見 supabase 那份手動 migration SQL),因為
+ * 權限模型不一樣:節點附件比照「誰能編輯這個節點」(can_edit_node),公告
+ * 附件比照「誰是這個世界觀的 staff」(is_world_staff)。只接受圖片,不像
+ * 節點附件還能傳 PDF——公告是嵌在內文裡的圖,不是給人下載的檔案。
+ */
+export const ANNOUNCEMENT_ATTACHMENTS_BUCKET = "announcement-attachments";
+export const ANNOUNCEMENT_ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
+
+export const ANNOUNCEMENT_ATTACHMENT_ALLOWED_TYPES: Record<string, { ext: string }> = {
+  "image/png": { ext: "png" },
+  "image/jpeg": { ext: "jpg" },
+  "image/webp": { ext: "webp" },
+};
+
+/**
+ * node-attachments / announcement-attachments 這些 bucket 都是 private 的,
+ * 沒有任何 anon/authenticated 的 storage RLS policy。呼叫這裡之前,呼叫端
+ * 應該已經透過一般 RLS-gated client 讀過對應的資料表(SELECT policy 會先
+ * 把不可見的附件濾掉),所以這裡只負責簽短效期(10 分鐘)的 signed URL,
+ * 不重複判斷權限。
  *
  * `download` 帶檔名時,瀏覽器會強制下載而不是直接開啟(給一般檔案附件用);
  * 圖片不用帶,讓它可以直接當 <img src> 顯示。
@@ -27,10 +44,11 @@ export const NODE_ATTACHMENT_ALLOWED_TYPES: Record<
 export async function getAttachmentSignedUrl(
   path: string,
   download?: string,
+  bucket: string = NODE_ATTACHMENTS_BUCKET,
 ): Promise<string | null> {
   const admin = createAdminClient();
   const { data } = await admin.storage
-    .from(NODE_ATTACHMENTS_BUCKET)
+    .from(bucket)
     .createSignedUrl(path, 600, download ? { download } : undefined);
   return data?.signedUrl ?? null;
 }

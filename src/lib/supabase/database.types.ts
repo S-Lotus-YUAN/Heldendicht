@@ -855,6 +855,54 @@ export type Database = {
           },
         ];
       };
+      announcement_attachments: {
+        Row: {
+          id: string;
+          announcement_id: string;
+          world_id: string;
+          storage_path: string;
+          file_name: string;
+          content_type: string;
+          file_size: number;
+          uploader_id: string;
+          created_at: string;
+        };
+        Insert: Partial<
+          Database["public"]["Tables"]["announcement_attachments"]["Row"]
+        > & {
+          announcement_id: string;
+          world_id: string;
+          storage_path: string;
+          file_name: string;
+          content_type: string;
+          file_size: number;
+          uploader_id: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["announcement_attachments"]["Row"]>;
+        Relationships: [
+          {
+            foreignKeyName: "announcement_attachments_announcement_id_fkey";
+            columns: ["announcement_id"];
+            isOneToOne: false;
+            referencedRelation: "world_announcements";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "announcement_attachments_world_id_fkey";
+            columns: ["world_id"];
+            isOneToOne: false;
+            referencedRelation: "worlds";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "announcement_attachments_uploader_id_fkey";
+            columns: ["uploader_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       relationships: {
         Row: {
           id: string;

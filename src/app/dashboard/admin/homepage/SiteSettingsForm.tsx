@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { updateSiteSettings } from "@/lib/actions/siteSettings";
 import { MarkdownText } from "@/components/MarkdownText";
+import { MarkdownToolbar } from "@/components/MarkdownToolbar";
 
 type Props = {
   heroTitle: string;
@@ -38,6 +39,7 @@ export function SiteSettingsForm({
   const [ctaDescriptionGuest, setCtaDescriptionGuest] = useState(initialCtaDescriptionGuest);
   const [ctaDescriptionMember, setCtaDescriptionMember] = useState(initialCtaDescriptionMember);
   const [staffContactUsername, setStaffContactUsername] = useState(initialStaffContactUsername);
+  const disclaimerRef = useRef<HTMLTextAreaElement>(null);
 
   const fieldError = (key: string) =>
     state && "fieldErrors" in state ? state.fieldErrors[key]?.[0] : undefined;
@@ -90,19 +92,17 @@ export function SiteSettingsForm({
             <label htmlFor="disclaimerContent" className="text-sm font-medium">
               公告文字
             </label>
+            <MarkdownToolbar textareaRef={disclaimerRef} />
             <textarea
               id="disclaimerContent"
+              ref={disclaimerRef}
               name="disclaimerContent"
               required
               rows={6}
               value={disclaimerContent}
               onChange={(e) => setDisclaimerContent(e.target.value)}
-              className="rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+              className="rounded-b-lg border border-border bg-surface px-3 py-2 text-sm"
             />
-            <p className="text-xs text-muted-foreground">
-              支援簡易 markdown:[文字](/站內路徑)、[文字](https://外部網址)、[文字](mailto:信箱)
-              連結、**粗體**、*斜體*。
-            </p>
             {fieldError("disclaimerContent") && (
               <p className="text-sm text-danger">{fieldError("disclaimerContent")}</p>
             )}

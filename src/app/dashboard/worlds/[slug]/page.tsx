@@ -20,6 +20,7 @@ import { WorldAdminLinks } from "./WorldAdminLinks";
 import { WorldAnnouncementsEditor } from "./WorldAnnouncementsEditor";
 import { WorldAnnouncementsSection } from "@/app/(site)/worlds/[slug]/WorldAnnouncementsSection";
 import { unwrapRelation } from "@/lib/unwrapRelation";
+import { resolveAnnouncementImages } from "@/lib/announcementImages";
 
 const RECENT_CHANGES_LIMIT = 8;
 
@@ -115,6 +116,10 @@ export default async function WorldDashboardPage({
   const mapPreviewUrl = firstMapLayer
     ? await getWorldMapSignedUrl(firstMapLayer.image_path)
     : null;
+  const announcementImages = await resolveAnnouncementImages(
+    supabase,
+    (announcements ?? []).map((a) => a.id),
+  );
 
   const nodeRows = nodes ?? [];
   const totalNodeCount = nodeRows.length;
@@ -146,9 +151,13 @@ export default async function WorldDashboardPage({
       worldId={world.id}
       worldSlug={world.slug}
       announcements={announcements ?? []}
+      images={announcementImages}
     />
   ) : (
-    <WorldAnnouncementsSection announcements={announcements ?? []} />
+    <WorldAnnouncementsSection
+      announcements={announcements ?? []}
+      images={announcementImages}
+    />
   );
 
   const overviewTabContent = (

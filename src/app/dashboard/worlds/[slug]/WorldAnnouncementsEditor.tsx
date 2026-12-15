@@ -2,14 +2,22 @@
 
 import { useActionState, useRef, useState } from "react";
 import { formatRelativeTime } from "@/lib/formatRelativeTime";
-import { MarkdownText } from "@/components/MarkdownText";
+import { MarkdownText, type MarkdownImage } from "@/components/MarkdownText";
+import { MarkdownToolbar, type MarkdownImageUploadResult } from "@/components/MarkdownToolbar";
+import { createClient } from "@/lib/supabase/client";
 import {
   createWorldAnnouncement,
   updateWorldAnnouncement,
   deleteWorldAnnouncement,
   type AnnouncementFormState,
 } from "@/lib/actions/worldAnnouncements";
+import {
+  createAnnouncementAttachmentUploadTicket,
+  finalizeAnnouncementAttachmentUpload,
+} from "@/lib/actions/announcementAttachments";
 import type { WorldAnnouncement } from "@/app/(site)/worlds/[slug]/WorldAnnouncementsSection";
+
+const ANNOUNCEMENT_ATTACHMENTS_BUCKET = "announcement-attachments";
 
 /**
  * 世界觀公告的後台管理——跟 OrderedContentEditor(規則欄位用)外觀類似,
@@ -21,16 +29,19 @@ export function WorldAnnouncementsEditor({
   worldId,
   worldSlug,
   announcements,
+  images,
 }: {
   worldId: string;
   worldSlug: string;
   announcements: WorldAnnouncement[];
+  images?: Map<string, MarkdownImage>;
 }) {
   const [createState, createAction, createPending] = useActionState(
     createWorldAnnouncement,
     undefined,
   );
   const formRef = useRef<HTMLFormElement>(null);
+  const createContentRef = useRef<HTMLTextAreaElement>(null);
 
   return (
     <div className="flex flex-col gap-4">
@@ -39,6 +50,7 @@ export function WorldAnnouncementsEditor({
           key={a.id}
           announcement={a}
           worldSlug={worldSlug}
+          images={images}
           onDelete={deleteWorldAnnouncement.bind(null, worldSlug)}
         />
       ))}
@@ -65,15 +77,17 @@ export function WorldAnnouncementsEditor({
             className="rounded-lg border border-border bg-surface px-3 py-1.5 text-sm"
           />
         </div>
+        <MarkdownToolbar textareaRef={createContentRef} />
         <textarea
+          ref={createContentRef}
           name="content"
           placeholder="公告內容"
           required
           rows={4}
-          className="rounded-lg border border-border bg-surface px-3 py-1.5 text-sm"
+          className="rounded-b-lg border border-border bg-surface px-3 py-1.5 text-sm"
         />
         <p className="text-xs text-muted-foreground">
-          支援簡易 markdown:段落、- 清單、**粗體**、*斜體*、[文字](網址) 連結。
+          發布後可以點進「編輯」插入圖片。
         </p>
         <button
           type="submit"
@@ -98,10 +112,12 @@ export function WorldAnnouncementsEditor({
 function AnnouncementRow({
   announcement,
   worldSlug,
+  images,
   onDelete,
 }: {
   announcement: WorldAnnouncement;
   worldSlug: string;
+  images?: Map<string, MarkdownImage>;
   onDelete: (announcementId: string) => void;
 }) {
   const [isEditing, setIsEditing] = useState(false);
@@ -109,6 +125,33 @@ function AnnouncementRow({
     updateWorldAnnouncement,
     undefined,
   );
+  const editContentRef = useRef<HTMLTextAreaElement>(null);
+
+  async function handleUploadImage(file: File): Promise<MarkdownImageUploadResult> {
+    const ticket = await createAnnouncementAttachmentUploadTicket(
+      announcement.id,
+      file.type,
+      file.size,
+    );
+    if ("error" in ticket) return ticket;
+
+    const supabase = createClient();
+    const { error: uploadError } = await supabase.storage
+      .from(ANNOUNCEMENT_ATTACHMENTS_BUCKET)
+      .uploadToSignedUrl(ticket.path, ticket.token, file, { contentType: file.type });
+    if (uploadError) return { error: "上傳失敗,請稍後再試" };
+
+    const result = await finalizeAnnouncementAttachmentUpload(
+      announcement.id,
+      worldSlug,
+      ticket.path,
+      file.name,
+      file.type,
+      file.size,
+    );
+    if ("error" in result) return result;
+    return { token: `{{image:${result.id}}}` };
+  }
 
   if (isEditing) {
     return (
@@ -127,16 +170,15 @@ function AnnouncementRow({
           required
           className="rounded-lg border border-border bg-background px-2 py-1 text-sm font-medium"
         />
+        <MarkdownToolbar textareaRef={editContentRef} onUploadImage={handleUploadImage} />
         <textarea
+          ref={editContentRef}
           name="content"
           defaultValue={announcement.content}
           required
           rows={4}
-          className="rounded-lg border border-border bg-background px-2 py-1.5 text-sm"
+          className="rounded-b-lg border border-border bg-background px-2 py-1.5 text-sm"
         />
-        <p className="text-xs text-muted-foreground">
-          支援簡易 markdown:段落、- 清單、**粗體**、*斜體*、[文字](網址) 連結。
-        </p>
         <div className="flex items-center gap-2">
           <button
             type="submit"
@@ -189,7 +231,7 @@ function AnnouncementRow({
         </div>
       </div>
       <div className="mt-2">
-        <MarkdownText text={announcement.content} />
+        <MarkdownText text={announcement.content} images={images} />
       </div>
     </div>
   );

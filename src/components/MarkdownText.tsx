@@ -5,12 +5,19 @@ type Block =
   | { type: "paragraph"; lines: string[] }
   | { type: "list"; ordered: boolean; items: string[] }
   | { type: "heading"; level: number; text: string }
-  | { type: "hr" };
+  | { type: "hr" }
+  | { type: "image"; id: string };
+
+export type MarkdownImage = { url: string; fileName: string };
 
 const ORDERED_ITEM = /^\s*\d+\.\s+(.*)$/;
 const UNORDERED_ITEM = /^\s*[-*+]\s+(.*)$/;
 const HEADING = /^(#{1,6})\s+(.*)$/;
 const HR = /^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/;
+// 整行只有一個 {{image:<id>}} 語法時,當成獨立的區塊元素(圖片),跟
+// WikiLinkContent.tsx 節點內文的嵌入慣例共用同一套 `{{image:<id>}}`
+// token 格式,方便之後其他地方也要支援圖片嵌入時直接照搬。
+const IMAGE_LINE = /^\s*\{\{image:([0-9a-fA-F-]+)\}\}\s*$/;
 
 function parseBlocks(text: string): Block[] {
   const rawLines = text.split(/\r?\n/);
@@ -33,6 +40,13 @@ function parseBlocks(text: string): Block[] {
 
     if (HR.test(line)) {
       blocks.push({ type: "hr" });
+      i++;
+      continue;
+    }
+
+    const imageLine = IMAGE_LINE.exec(line);
+    if (imageLine) {
+      blocks.push({ type: "image", id: imageLine[1] });
       i++;
       continue;
     }
@@ -62,7 +76,8 @@ function parseBlocks(text: string): Block[] {
       !ORDERED_ITEM.test(rawLines[i]) &&
       !UNORDERED_ITEM.test(rawLines[i]) &&
       !HEADING.test(rawLines[i]) &&
-      !HR.test(rawLines[i])
+      !HR.test(rawLines[i]) &&
+      !IMAGE_LINE.test(rawLines[i])
     ) {
       lines.push(rawLines[i]);
       i++;
@@ -77,9 +92,10 @@ function parseBlocks(text: string): Block[] {
 // 欄位只是簡短說明文字,不需要完整 CommonMark。網址只接受 /開頭的站內
 // 相對路徑、http(s):// 開頭的外部網址,或 mailto: 開頭的信箱連結,其餘
 // 一律當純文字顯示,避免 javascript: 之類的網址被當成連結執行。
-const INLINE_PATTERN = /\[([^[\]]+)\]\(([^\s()]+)\)|\*\*([^*]+)\*\*|\*([^*]+)\*/g;
+const INLINE_PATTERN =
+  /\[([^[\]]+)\]\(([^\s()]+)\)|\*\*([^*]+)\*\*|\*([^*]+)\*|\{\{image:([0-9a-fA-F-]+)\}\}/g;
 
-function renderInline(text: string): ReactNode[] {
+function renderInline(text: string, images?: Map<string, MarkdownImage>): ReactNode[] {
   const parts: ReactNode[] = [];
   let lastIndex = 0;
   let match: RegExpExecArray | null;
@@ -137,6 +153,21 @@ function renderInline(text: string): ReactNode[] {
       );
     } else if (match[4] !== undefined) {
       parts.push(<em key={key++}>{match[4]}</em>);
+    } else if (match[5] !== undefined) {
+      const image = images?.get(match[5]);
+      if (image) {
+        parts.push(
+          // eslint-disable-next-line @next/next/no-img-element -- signed URL,無法用 next/image 白名單網域
+          <img
+            key={key++}
+            src={image.url}
+            alt={image.fileName}
+            className="my-1 inline-block max-h-96 max-w-full rounded-lg border border-border align-middle"
+          />,
+        );
+      } else {
+        parts.push(<Fragment key={key++}>{match[0]}</Fragment>);
+      }
     }
 
     lastIndex = match.index + match[0].length;
@@ -155,8 +186,18 @@ function renderInline(text: string): ReactNode[] {
  * 需要指定要在哪個世界觀底下比對標題)。支援段落、- / 1. 清單、# 到 ###### 標題、
  * 三個以上連續 - 或 _ 的分隔線、粗體、斜體、[文字](網址) 連結;渲染出的
  * 是標題/段落/清單/分隔線這種區塊元素,呼叫端不要再包一層 <p>。
+ *
+ * `images` 是選用的:只有世界觀公告支援內文嵌入圖片,其他呼叫端(站內/
+ * 世界觀規則、首頁免責聲明)不傳就不解析 `{{image:<id>}}`,維持原樣顯示
+ * 純文字,不受影響。
  */
-export function MarkdownText({ text }: { text: string }) {
+export function MarkdownText({
+  text,
+  images,
+}: {
+  text: string;
+  images?: Map<string, MarkdownImage>;
+}) {
   const blocks = parseBlocks(text);
 
   return (
@@ -164,13 +205,15 @@ export function MarkdownText({ text }: { text: string }) {
       {blocks.map((block, i) => {
         switch (block.type) {
           case "list":
-            return <List key={i} ordered={block.ordered} items={block.items} />;
+            return <List key={i} ordered={block.ordered} items={block.items} images={images} />;
           case "heading":
-            return <Heading key={i} level={block.level} text={block.text} />;
+            return <Heading key={i} level={block.level} text={block.text} images={images} />;
           case "hr":
             return <hr key={i} className="mt-4 border-border first:mt-0" />;
           case "paragraph":
-            return <Paragraph key={i} lines={block.lines} />;
+            return <Paragraph key={i} lines={block.lines} images={images} />;
+          case "image":
+            return <BlockImage key={i} id={block.id} images={images} />;
         }
       })}
     </>
@@ -186,37 +229,79 @@ const HEADING_SIZE: Record<number, string> = {
   6: "text-sm font-semibold",
 };
 
-function Heading({ level, text }: { level: number; text: string }) {
+function Heading({
+  level,
+  text,
+  images,
+}: {
+  level: number;
+  text: string;
+  images?: Map<string, MarkdownImage>;
+}) {
   const Tag = `h${Math.min(Math.max(level, 1), 6)}` as "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
   return (
     <Tag className={`mt-4 first:mt-0 ${HEADING_SIZE[level]}`}>
-      {renderInline(text)}
+      {renderInline(text, images)}
     </Tag>
   );
 }
 
-function Paragraph({ lines }: { lines: string[] }) {
+function Paragraph({
+  lines,
+  images,
+}: {
+  lines: string[];
+  images?: Map<string, MarkdownImage>;
+}) {
   return (
     <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground first:mt-0">
       {lines.map((line, i) => (
         <Fragment key={i}>
           {i > 0 && <br />}
-          {renderInline(line)}
+          {renderInline(line, images)}
         </Fragment>
       ))}
     </p>
   );
 }
 
-function List({ ordered, items }: { ordered: boolean; items: string[] }) {
+function List({
+  ordered,
+  items,
+  images,
+}: {
+  ordered: boolean;
+  items: string[];
+  images?: Map<string, MarkdownImage>;
+}) {
   const Tag = ordered ? "ol" : "ul";
   return (
     <Tag
       className={`mt-2 first:mt-0 ${ordered ? "list-decimal" : "list-disc"} pl-5 text-sm text-muted-foreground`}
     >
       {items.map((item, i) => (
-        <li key={i}>{renderInline(item)}</li>
+        <li key={i}>{renderInline(item, images)}</li>
       ))}
     </Tag>
+  );
+}
+
+function BlockImage({ id, images }: { id: string; images?: Map<string, MarkdownImage> }) {
+  const image = images?.get(id);
+  if (!image) {
+    // 附件已經被刪除,或這個嵌入語法根本無效——原樣顯示,不讓內文憑空消失一段。
+    return (
+      <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground first:mt-0">
+        {`{{image:${id}}}`}
+      </p>
+    );
+  }
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- signed URL,無法用 next/image 白名單網域
+    <img
+      src={image.url}
+      alt={image.fileName}
+      className="my-2 block max-h-96 max-w-full rounded-lg border border-border first:mt-0"
+    />
   );
 }
