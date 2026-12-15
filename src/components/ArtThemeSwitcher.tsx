@@ -86,6 +86,7 @@ export function ArtThemeSwitcher() {
       )}
       <button
         type="button"
+        data-tour="theme-switcher"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-label="切換主題"

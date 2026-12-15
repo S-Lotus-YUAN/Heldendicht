@@ -26,6 +26,16 @@ export function SiteFooter() {
         </Link>
         。
       </p>
+      <p className="mt-1">
+        {/* 故意用一般 <a> 而不是 next/link 的 Link——同一頁只改 query
+            string 的 client-side 轉場沒辦法讓 OnboardingTour 可靠地重新
+            顯示(見 OnboardingTour.tsx 的說明),用 <a> 強制整頁重新載入,
+            保證每次點擊都是乾淨的掛載。 */}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- 刻意要整頁重新載入,見上面的註解 */}
+        <a href="/?tour=1" className="underline underline-offset-2 hover:text-foreground">
+          重新看新手導覽
+        </a>
+      </p>
     </footer>
   );
 }
