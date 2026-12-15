@@ -136,7 +136,7 @@ export default async function Home() {
                 </Link>
               )}
             </div>
-            <div className="disclaimer-box mt-4 max-w-2xl text-xs text-muted-foreground [&_p]:mt-0 [&_p]:text-xs">
+            <div className="sticky-note mt-4 max-w-2xl text-xs text-muted-foreground [&_p]:mt-0 [&_p]:text-xs">
               <MarkdownText text={siteSettings.disclaimer_content} />
             </div>
             {!user && (

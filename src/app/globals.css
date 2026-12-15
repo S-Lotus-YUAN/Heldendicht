@@ -1234,14 +1234,17 @@ h3,
 
 /* ============================================================
    報紙手帳(試裝中的第七種主題)專屬裝飾——其他六個主題沒有這些
-   class,不影響它們。.disclaimer-box / .btn-ink / 首頁動態列的
+   class,不影響它們。.sticky-note / .btn-ink / 首頁動態列的
    data-node-type 屬性都是「加在既有元素上的額外 hook」,其他主題
    套用時這些屬性/class 存在但沒有對應規則,等於沒作用。
-============================================================= */
-:root[data-art-theme="gazette"] .disclaimer-box {
+
+   .sticky-note 是共用的便利貼樣式,不是只給首頁免責聲明用——世界觀
+   主頁的「公告」(WorldAnnouncementsSection)清單也套這個 class,
+   同一份規則,列表裡用 :nth-child 讓相鄰便利貼的傾斜角度交錯,
+   看起來不是印出來的一排,而是分次貼上去的。 */
+:root[data-art-theme="gazette"] .sticky-note {
   position: relative;
-  max-width: 28rem;
-  background: var(--sticky, #fef08a);
+  background: #fef08a;
   color: #4a4420;
   padding: 1rem 1.1rem 0.9rem;
   transform: rotate(-1deg);
@@ -1250,7 +1253,10 @@ h3,
   font-size: 1.05rem;
   line-height: 1.5;
 }
-:root[data-art-theme="gazette"] .disclaimer-box::before {
+:root[data-art-theme="gazette"] .sticky-note:nth-child(even) {
+  transform: rotate(1deg);
+}
+:root[data-art-theme="gazette"] .sticky-note::before {
   content: "";
   position: absolute;
   top: -12px;
@@ -1262,8 +1268,15 @@ h3,
   background: linear-gradient(rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.3));
   opacity: 0.9;
 }
+:root[data-art-theme="gazette"] .sticky-note h3 {
+  font-family: var(--font-gazette-hand), "Songti TC", cursive;
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
 @media (prefers-color-scheme: dark) {
-  :root[data-art-theme="gazette"] .disclaimer-box {
+  :root[data-art-theme="gazette"] .sticky-note {
     background: #423b22;
     color: #eae5d9;
   }

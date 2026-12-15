@@ -35,7 +35,7 @@ export function WorldAnnouncementsSection({
 export function AnnouncementItem({ announcement }: { announcement: WorldAnnouncement }) {
   const edited = announcement.updated_at !== announcement.created_at;
   return (
-    <div className="rounded-lg border border-border bg-surface p-4">
+    <div className="sticky-note rounded-lg border border-border bg-surface p-4">
       <div className="flex flex-wrap items-baseline gap-2">
         <h3 className="font-display text-base font-semibold">{announcement.title}</h3>
         <span className="text-xs text-muted-foreground">
