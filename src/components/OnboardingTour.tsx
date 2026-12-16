@@ -38,6 +38,7 @@ type PersistedState = {
   // undefined = 還沒抓過;null = 抓過但整站目前沒有公開世界觀。
   tourWorld?: TourWorld | null;
   checklist: Partial<Record<ChecklistKey, boolean>>;
+  widgetDismissed: boolean;
 };
 
 function emptyState(): PersistedState {
@@ -50,6 +51,7 @@ function emptyState(): PersistedState {
     createdWorldSlug: null,
     tourWorld: undefined,
     checklist: {},
+    widgetDismissed: false,
   };
 }
 
@@ -109,6 +111,7 @@ export function OnboardingTour({
   const fetchingWorldRef = useRef(false);
   const lastPushRef = useRef<string | null>(null);
   const hydratedRef = useRef(false);
+  const lastStepKeyRef = useRef<string | null>(null);
 
   // 換帳號(storageKey 變了)要重新讀一次那個帳號自己的進度,不能沿用
   // 上一個帳號留在 state 裡的東西。這是 React 官方文件說的「換 prop 時
@@ -214,6 +217,13 @@ export function OnboardingTour({
     setState((s) => ({ ...s, checklist: { ...s.checklist, [key]: done } }));
   }
 
+  // 給不打算建立世界觀、只想自己逛逛的人一個明確的「不用再提醒」選項
+  // ——跟單純關掉導覽視窗(closeTour)不一樣,這個會連帶把左下角的任務
+  // 清單也收起來,不然光是略過導覽也沒辦法擺脫那塊浮動清單。
+  function dismissWidget() {
+    setState((s) => ({ ...s, widgetDismissed: true }));
+  }
+
   // 導覽的核心驅動邏輯——每次「目前要顯示哪一步」「在哪一頁」或「身份/
   // 建立完的世界觀 slug」改變,就重新判斷一次:這步現在能不能用、需不需要
   // 先導頁、頁面上找不找得到要指的真實元素。找不到就重試幾次(有些內容
@@ -234,6 +244,16 @@ export function OnboardingTour({
         return;
       }
       const step = steps[index];
+
+      // 换到新的一步(無論接下來是先換頁還是直接在原頁找元素)要馬上把
+      // 舊的聚光燈/提示框收掉,不然使用者會看到框還停在上一步的位置,
+      // 跟已經換掉的提示文字對不上,看起來導覽卡住、跟不上換頁速度。
+      const stepKey = `${chapter}-${index}`;
+      if (lastStepKeyRef.current !== stepKey) {
+        lastStepKeyRef.current = stepKey;
+        setRect(null);
+      }
+
       const ctx: TourRuntimeContext = {
         isLoggedIn: Boolean(currentUserId),
         currentUsername,
@@ -368,11 +388,14 @@ export function OnboardingTour({
       : { top: rect.bottom + TOOLTIP_GAP };
   }
 
+  // 注意:這裡故意不用 state.dismissed——有些人一開始就點「略過,我自己
+  // 摸索」,什麼進度都還沒有,不該因為「導覽視窗被關過一次」就從此一直
+  // 浮著任務清單。真的有進度(勾過幾項、或先休息打算回來繼續第二篇)
+  // 或導覽視窗現在開著,才需要顯示;想徹底不看清單的人可以直接在清單上
+  // 按「不用再提醒」(widgetDismissed)。
   const hasEngaged =
-    state.phase !== "idle" ||
-    state.dismissed ||
-    state.chapter2Pending ||
-    Object.values(state.checklist).some(Boolean);
+    !state.widgetDismissed &&
+    (state.phase !== "idle" || state.chapter2Pending || Object.values(state.checklist).some(Boolean));
 
   return (
     <>
@@ -509,6 +532,7 @@ export function OnboardingTour({
           chapter2Pending={state.chapter2Pending}
           chapter2Started={state.chapter2Started}
           onResumeChapter2={showCh2RoleSelect}
+          onDismiss={dismissWidget}
         />
       )}
     </>
@@ -548,6 +572,7 @@ function OnboardingChecklistWidget({
   chapter2Pending,
   chapter2Started,
   onResumeChapter2,
+  onDismiss,
 }: {
   checklist: Partial<Record<ChecklistKey, boolean>>;
   collapsed: boolean;
@@ -555,6 +580,7 @@ function OnboardingChecklistWidget({
   chapter2Pending: boolean;
   chapter2Started: boolean;
   onResumeChapter2: () => void;
+  onDismiss: () => void;
 }) {
   const totalDone = Object.values(checklist).filter(Boolean).length;
   const totalAll = CHECKLIST_DEFS[1].items.length + CHECKLIST_DEFS[2].items.length;
@@ -568,14 +594,25 @@ function OnboardingChecklistWidget({
         <span className="truncate text-sm font-semibold">
           🧭 新手任務清單 ({totalDone}/{totalAll})
         </span>
-        <button
-          type="button"
-          onClick={onToggleCollapsed}
-          aria-label={collapsed ? "展開任務清單" : "收合任務清單"}
-          className="shrink-0 rounded-full border border-border bg-surface px-2 py-0.5 text-xs"
-        >
-          {collapsed ? "🧭" : "—"}
-        </button>
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={onToggleCollapsed}
+            aria-label={collapsed ? "展開任務清單" : "收合任務清單"}
+            className="shrink-0 rounded-full border border-border bg-surface px-2 py-0.5 text-xs"
+          >
+            {collapsed ? "🧭" : "—"}
+          </button>
+          <button
+            type="button"
+            onClick={onDismiss}
+            aria-label="不用再提醒,我自己探索就好"
+            title="不用再提醒,我自己探索就好"
+            className="shrink-0 rounded-full border border-border bg-surface px-2 py-0.5 text-xs"
+          >
+            ✕
+          </button>
+        </div>
       </div>
       {!collapsed && (
         <div className="flex flex-col gap-3 overflow-y-auto p-3">

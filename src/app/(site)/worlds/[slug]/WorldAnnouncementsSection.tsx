@@ -60,7 +60,7 @@ export function AnnouncementItem({
       </div>
       {isLong ? (
         <div className="mt-2">
-          <p className="whitespace-pre-wrap text-sm text-muted-foreground">
+          <p className="whitespace-pre-wrap text-base text-muted-foreground">
             {buildAnnouncementExcerpt(announcement.content)}
           </p>
           <Link
@@ -72,7 +72,7 @@ export function AnnouncementItem({
         </div>
       ) : (
         <div className="mt-2">
-          <MarkdownText text={announcement.content} images={images} />
+          <MarkdownText text={announcement.content} images={images} size="base" />
         </div>
       )}
     </div>

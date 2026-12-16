@@ -234,7 +234,7 @@ function AnnouncementRow({
       </div>
       {isLongAnnouncement(announcement.content) ? (
         <div className="mt-2">
-          <p className="whitespace-pre-wrap text-sm text-muted-foreground">
+          <p className="whitespace-pre-wrap text-base text-muted-foreground">
             {buildAnnouncementExcerpt(announcement.content)}
           </p>
           <Link
@@ -246,7 +246,7 @@ function AnnouncementRow({
         </div>
       ) : (
         <div className="mt-2">
-          <MarkdownText text={announcement.content} images={images} />
+          <MarkdownText text={announcement.content} images={images} size="base" />
         </div>
       )}
     </div>

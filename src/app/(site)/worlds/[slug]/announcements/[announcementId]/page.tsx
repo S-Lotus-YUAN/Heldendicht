@@ -84,7 +84,7 @@ export default async function AnnouncementDetailPage({
           </span>
         </div>
         <div className="mt-3">
-          <MarkdownText text={announcement.content} images={images} />
+          <MarkdownText text={announcement.content} images={images} size="base" />
         </div>
       </article>
     </div>

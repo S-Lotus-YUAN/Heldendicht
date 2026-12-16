@@ -194,9 +194,13 @@ function renderInline(text: string, images?: Map<string, MarkdownImage>): ReactN
 export function MarkdownText({
   text,
   images,
+  size = "sm",
 }: {
   text: string;
   images?: Map<string, MarkdownImage>;
+  // "sm" 是原本的大小,規則欄位/免責聲明/功能卡片這些地方都沿用;公告
+  // 內文希望字再大一點,呼叫端傳 "base" 就好,不影響其他共用這個元件的地方。
+  size?: "sm" | "base";
 }) {
   const blocks = parseBlocks(text);
 
@@ -205,13 +209,13 @@ export function MarkdownText({
       {blocks.map((block, i) => {
         switch (block.type) {
           case "list":
-            return <List key={i} ordered={block.ordered} items={block.items} images={images} />;
+            return <List key={i} ordered={block.ordered} items={block.items} images={images} size={size} />;
           case "heading":
-            return <Heading key={i} level={block.level} text={block.text} images={images} />;
+            return <Heading key={i} level={block.level} text={block.text} images={images} size={size} />;
           case "hr":
             return <hr key={i} className="mt-4 border-border first:mt-0" />;
           case "paragraph":
-            return <Paragraph key={i} lines={block.lines} images={images} />;
+            return <Paragraph key={i} lines={block.lines} images={images} size={size} />;
           case "image":
             return <BlockImage key={i} id={block.id} images={images} />;
         }
@@ -220,27 +224,39 @@ export function MarkdownText({
   );
 }
 
-const HEADING_SIZE: Record<number, string> = {
-  1: "text-lg font-semibold",
-  2: "text-base font-semibold",
-  3: "text-sm font-semibold",
-  4: "text-sm font-semibold",
-  5: "text-sm font-semibold",
-  6: "text-sm font-semibold",
+const HEADING_SIZE: Record<"sm" | "base", Record<number, string>> = {
+  sm: {
+    1: "text-lg font-semibold",
+    2: "text-base font-semibold",
+    3: "text-sm font-semibold",
+    4: "text-sm font-semibold",
+    5: "text-sm font-semibold",
+    6: "text-sm font-semibold",
+  },
+  base: {
+    1: "text-xl font-semibold",
+    2: "text-lg font-semibold",
+    3: "text-base font-semibold",
+    4: "text-base font-semibold",
+    5: "text-base font-semibold",
+    6: "text-base font-semibold",
+  },
 };
 
 function Heading({
   level,
   text,
   images,
+  size,
 }: {
   level: number;
   text: string;
   images?: Map<string, MarkdownImage>;
+  size: "sm" | "base";
 }) {
   const Tag = `h${Math.min(Math.max(level, 1), 6)}` as "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
   return (
-    <Tag className={`mt-4 first:mt-0 ${HEADING_SIZE[level]}`}>
+    <Tag className={`mt-4 first:mt-0 ${HEADING_SIZE[size][level]}`}>
       {renderInline(text, images)}
     </Tag>
   );
@@ -249,12 +265,14 @@ function Heading({
 function Paragraph({
   lines,
   images,
+  size,
 }: {
   lines: string[];
   images?: Map<string, MarkdownImage>;
+  size: "sm" | "base";
 }) {
   return (
-    <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground first:mt-0">
+    <p className={`mt-2 whitespace-pre-wrap ${size === "base" ? "text-base" : "text-sm"} text-muted-foreground first:mt-0`}>
       {lines.map((line, i) => (
         <Fragment key={i}>
           {i > 0 && <br />}
@@ -269,15 +287,17 @@ function List({
   ordered,
   items,
   images,
+  size,
 }: {
   ordered: boolean;
   items: string[];
   images?: Map<string, MarkdownImage>;
+  size: "sm" | "base";
 }) {
   const Tag = ordered ? "ol" : "ul";
   return (
     <Tag
-      className={`mt-2 first:mt-0 ${ordered ? "list-decimal" : "list-disc"} pl-5 text-sm text-muted-foreground`}
+      className={`mt-2 first:mt-0 ${ordered ? "list-decimal" : "list-disc"} pl-5 ${size === "base" ? "text-base" : "text-sm"} text-muted-foreground`}
     >
       {items.map((item, i) => (
         <li key={i}>{renderInline(item, images)}</li>
