@@ -40,7 +40,7 @@ export function DashboardIdentityCard({
               查看公開頁面
             </Link>
           )}
-          <Link href="/dashboard/profile" className="underline">
+          <Link href="/dashboard/profile/security" className="underline">
             帳號安全設定
           </Link>
         </div>

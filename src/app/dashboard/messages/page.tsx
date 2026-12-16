@@ -17,6 +17,19 @@ type ProfileSummary = {
   avatar_path: string | null;
 };
 
+/** 今天只顯示時間,今年顯示月/日,跨年才顯示完整日期——比起一律顯示完整日期更快掃過最近的對話。 */
+function formatConversationDate(iso: string): string {
+  const date = new Date(iso);
+  const now = new Date();
+  if (date.toDateString() === now.toDateString()) {
+    return date.toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit" });
+  }
+  if (date.getFullYear() === now.getFullYear()) {
+    return date.toLocaleDateString("zh-TW", { month: "numeric", day: "numeric" });
+  }
+  return date.toLocaleDateString("zh-TW");
+}
+
 type MessageRow = {
   sender_id: string;
   recipient_id: string;
@@ -92,24 +105,42 @@ export default async function MessagesInboxPage() {
               convo.counterpart.username ||
               convo.counterpart.email ||
               "未知使用者";
+            const unread = convo.unreadCount > 0;
             return (
               <Link
                 key={counterpartId}
                 href={`/dashboard/messages/${counterpartId}`}
-                className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface px-4 py-3 transition hover:border-primary/50"
+                className={
+                  "flex items-center justify-between gap-3 rounded-lg border px-4 py-3 transition hover:border-primary/50 " +
+                  (unread ? "border-primary/40 bg-primary/5" : "border-border bg-surface")
+                }
               >
-                <Avatar url={getProfileMediaPublicUrl(convo.counterpart.avatar_path)} />
+                <div className="relative shrink-0">
+                  <Avatar url={getProfileMediaPublicUrl(convo.counterpart.avatar_path)} />
+                  {unread && (
+                    <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-badge-danger-bg ring-2 ring-background" />
+                  )}
+                </div>
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium">{label}</p>
-                  <p className="truncate text-sm text-muted-foreground">
+                  <p className={unread ? "font-semibold" : "font-medium"}>{label}</p>
+                  <p
+                    className={
+                      "truncate text-sm " +
+                      (unread ? "font-medium text-foreground" : "text-muted-foreground")
+                    }
+                  >
                     {convo.lastContent || "[附件]"}
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1">
-                  <span className="text-xs text-muted-foreground">
-                    {new Date(convo.lastAt).toLocaleDateString("zh-TW")}
+                  <span
+                    className={
+                      "text-xs " + (unread ? "font-medium text-foreground" : "text-muted-foreground")
+                    }
+                  >
+                    {formatConversationDate(convo.lastAt)}
                   </span>
-                  {convo.unreadCount > 0 && (
+                  {unread && (
                     <span className="rounded-full bg-badge-danger-bg px-2 py-0.5 text-xs text-badge-danger-fg">
                       {convo.unreadCount} 則未讀
                     </span>

@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getProfileMediaPublicUrl } from "@/lib/profileMedia";
 import { getMessageAttachmentSignedUrl } from "@/lib/messageAttachments";
 import { Avatar } from "@/components/Avatar";
+import { ScrollToBottom } from "@/components/ScrollToBottom";
 import { MessageComposeForm } from "./MessageComposeForm";
 
 function formatSize(bytes: number): string {
@@ -175,6 +176,7 @@ export default async function MessageThreadPage({
       </div>
 
       <MessageComposeForm recipientId={counterpart.id} />
+      <ScrollToBottom key={messagesWithAttachmentUrls.length} />
     </div>
   );
 }

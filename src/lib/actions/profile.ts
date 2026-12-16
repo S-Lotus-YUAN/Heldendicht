@@ -62,6 +62,9 @@ export async function updateProfileDetails(
   }
 
   revalidatePath("/dashboard/profile");
+  revalidatePath("/dashboard/profile/security");
+  revalidatePath("/dashboard/profile/worlds");
+  revalidatePath("/dashboard/profile/personas");
   if (parsed.data.username) revalidatePath(`/u/${parsed.data.username}`);
   return undefined;
 }
@@ -93,7 +96,7 @@ export async function updateFeaturedWorld(
     };
   }
 
-  revalidatePath("/dashboard/profile");
+  revalidatePath("/dashboard/profile/worlds");
   const { data: profile } = await supabase
     .from("profiles")
     .select("username")

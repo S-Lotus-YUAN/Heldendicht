@@ -107,14 +107,20 @@ export function MessageComposeForm({ recipientId }: { recipientId: string }) {
     <form
       ref={formRef}
       action={formAction}
-      className="mt-4 flex flex-col gap-2"
+      className="sticky bottom-0 mt-4 flex flex-col gap-2 border-t border-border bg-background pt-3 pb-1"
     >
       <input type="hidden" name="recipientId" value={recipientId} />
       <input type="hidden" name="attachments" value={JSON.stringify(readyAttachments)} />
       <textarea
         name="content"
         rows={3}
-        placeholder="輸入訊息…(也可以只傳附件,不打字)"
+        placeholder="輸入訊息…(Enter 傳送,Shift+Enter 換行,也可以只傳附件不打字)"
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.shiftKey) {
+            e.preventDefault();
+            formRef.current?.requestSubmit();
+          }
+        }}
         className="rounded-lg border border-border bg-surface px-3 py-2 text-sm"
       />
 

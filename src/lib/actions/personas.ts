@@ -80,7 +80,7 @@ export async function createPersona(
     return { error: "建立失敗,請稍後再試" };
   }
 
-  revalidatePath("/dashboard/profile");
+  revalidatePath("/dashboard/profile/personas");
   return undefined;
 }
 
@@ -126,7 +126,7 @@ export async function updatePersona(
     return { error: "更新失敗,請稍後再試" };
   }
 
-  revalidatePath("/dashboard/profile");
+  revalidatePath("/dashboard/profile/personas");
   return undefined;
 }
 
@@ -155,7 +155,7 @@ export async function deletePersona(personaId: string): Promise<void> {
     await admin.storage.from(PROFILE_MEDIA_BUCKET).remove([persona.avatar_path]);
   }
 
-  revalidatePath("/dashboard/profile");
+  revalidatePath("/dashboard/profile/personas");
 }
 
 export type UploadTicketResult =
@@ -243,7 +243,7 @@ export async function finalizePersonaAvatarUpload(
     await admin.storage.from(PROFILE_MEDIA_BUCKET).remove([persona.avatar_path]);
   }
 
-  revalidatePath("/dashboard/profile");
+  revalidatePath("/dashboard/profile/personas");
   return undefined;
 }
 
@@ -320,7 +320,7 @@ export async function unlinkCharacterPersona(
     throw new Error("解除連結失敗,或你沒有權限");
   }
 
-  revalidatePath("/dashboard/profile");
+  revalidatePath("/dashboard/profile/personas");
   revalidatePath(`/dashboard/worlds/${worldSlug}`);
   revalidatePath(`/dashboard/worlds/${worldSlug}/nodes/${nodeSlug}`);
 }
