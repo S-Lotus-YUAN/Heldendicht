@@ -2,8 +2,13 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { sendMessage, createMessageAttachmentUploadTicket } from "@/lib/actions/messages";
+import {
+  sendMessage,
+  createMessageAttachmentUploadTicket,
+  type SendMessageState,
+} from "@/lib/actions/messages";
 import { FilePickerField } from "@/components/FilePickerField";
+import type { DisplayMessage } from "./MessageThread";
 
 const MESSAGE_ATTACHMENTS_BUCKET = "message-attachments";
 
@@ -17,11 +22,58 @@ type PendingAttachment = {
   error?: string;
 };
 
-export function MessageComposeForm({ recipientId }: { recipientId: string }) {
-  const [state, formAction, pending] = useActionState(sendMessage, undefined);
+export function MessageComposeForm({
+  recipientId,
+  addOptimisticMessage,
+}: {
+  recipientId: string;
+  addOptimisticMessage: (message: DisplayMessage) => void;
+}) {
   const formRef = useRef<HTMLFormElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [attachments, setAttachments] = useState<PendingAttachment[]>([]);
+  const nextOptimisticId = useRef(0);
+
+  const stillUploading = attachments.some((a) => a.status === "uploading");
+  const readyAttachments = attachments
+    .filter((a): a is PendingAttachment & { path: string } => a.status === "done" && !!a.path)
+    .map((a) => ({
+      path: a.path,
+      fileName: a.fileName,
+      contentType: a.contentType,
+      fileSize: a.fileSize,
+    }));
+
+  // 包一層再交給 useActionState:送出的當下先樂觀插入訊息,接著照常呼叫
+  // 真正的 sendMessage。用 useActionState(而不是自己手動管 pending 的
+  // useState)是因為 React 的 action transition 不會讓單純的 setState 在
+  // transition 結束前被畫出來,只有 useOptimistic 跟 useActionState 回傳的
+  // pending 有這個「立刻反映」的特殊待遇。
+  async function submitWithOptimisticUpdate(
+    _prevState: SendMessageState,
+    formData: FormData,
+  ): Promise<SendMessageState> {
+    const content = String(formData.get("content") ?? "").trim();
+    if (content || readyAttachments.length > 0) {
+      addOptimisticMessage({
+        id: `optimistic-${nextOptimisticId.current++}`,
+        isMine: true,
+        content,
+        displayTime: "",
+        pending: true,
+        attachments: readyAttachments.map((a, i) => ({
+          id: `optimistic-attachment-${i}`,
+          kind: a.contentType.startsWith("image/") ? "image" : "file",
+          fileName: a.fileName,
+          url: null,
+          fileSize: a.fileSize,
+        })),
+      });
+    }
+    return sendMessage(_prevState, formData);
+  }
+
+  const [state, formAction, pending] = useActionState(submitWithOptimisticUpdate, undefined);
 
   useEffect(() => {
     if (state && "success" in state) {
@@ -94,16 +146,6 @@ export function MessageComposeForm({ recipientId }: { recipientId: string }) {
     setAttachments((prev) => prev.filter((a) => a.key !== key));
   }
 
-  const stillUploading = attachments.some((a) => a.status === "uploading");
-  const readyAttachments = attachments
-    .filter((a): a is PendingAttachment & { path: string } => a.status === "done" && !!a.path)
-    .map((a) => ({
-      path: a.path,
-      fileName: a.fileName,
-      contentType: a.contentType,
-      fileSize: a.fileSize,
-    }));
-
   return (
     <form
       ref={formRef}
@@ -169,9 +211,7 @@ export function MessageComposeForm({ recipientId }: { recipientId: string }) {
         </button>
       </div>
 
-      {state && "error" in state && (
-        <p className="text-sm text-danger">{state.error}</p>
-      )}
+      {state && "error" in state && <p className="text-sm text-danger">{state.error}</p>}
     </form>
   );
 }
