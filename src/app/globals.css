@@ -1243,10 +1243,15 @@ h3,
    金星),不複製貼上同一套外觀。
 
    .sticky-note 不是只給首頁免責聲明用——世界觀主頁的「公告」清單、
-   後台公告管理列表都套這個 class,同一份規則,部分主題用 :nth-child
-   讓相鄰便利貼的傾斜角度交錯,看起來不是印出來的一排,而是分次貼
-   上去的;比較正式/莊重的主題(東方玄幻、羊皮紙卷軸、占星曆書)刻意
-   不歪斜,維持告示/卷軸/星曆該有的端正感。 */
+   公告詳細頁、後台公告管理列表都套這個 class,同一份規則,部分主題用
+   :nth-child 讓相鄰便利貼的傾斜角度交錯,看起來不是印出來的一排,而是
+   分次貼上去的;比較正式/莊重的主題(東方玄幻、羊皮紙卷軸、占星曆書)
+   刻意不歪斜,維持告示/卷軸/星曆該有的端正感。
+
+   公告本身(列表、詳細頁、後台管理)另外多套一個 .announcement-note,
+   蓋掉上面各主題的 rotate(),一律維持端正——歪斜的便利貼效果只留給
+   首頁那則免責聲明當裝飾,公告內容本身用來閱讀,不該歪著看。見本區塊
+   最後面的覆寫規則。 */
 :root[data-art-theme="gazette"] .sticky-note {
   position: relative;
   background: #fef08a;
@@ -1450,6 +1455,16 @@ h3,
   font-family: var(--font-display), "Kaiti TC", "BiauKai", "STKaiti", "DFKai-SB", "KaiTi",
     "Songti TC", serif !important;
   letter-spacing: 0.02em;
+}
+
+/* 公告本身一律端正——蓋掉上面幾個主題(報紙手帳、劇本手稿、田野筆記、
+   製圖師手記)對 .sticky-note 本身套的 rotate()(含 :nth-child(even) 的
+   交錯版本)。用 !important 而不是堆高選擇器優先度去跟每個主題分別
+   對抗,是因為這裡本來就是刻意、一次性的例外,跟上面 .btn-ink 幾條
+   用 !important 蓋字型的做法一致。裝飾用的 ::before/::after(迴紋針、
+   硃砂印、火漆章等)不受影響,只有卡片本身的傾斜被拿掉。 */
+.sticky-note.announcement-note {
+  transform: none !important;
 }
 
 /* 首頁「全站最新動態」的分類標籤——跟關係圖譜圖例共用同一組
