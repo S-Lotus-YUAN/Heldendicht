@@ -146,19 +146,23 @@ export default async function WorldDashboardPage({
   // 公告——介紹文字維持置頂,下面另外給多人共筆世界觀的主辦一個能發布
   // 近況/活動的地方(像部落格文章)。isStaff 一律顯示編輯器(含發布表單),
   // 其他人只顯示唯讀清單,沒有公告就整塊不顯示。
-  const announcementsContent = isStaff ? (
-    <WorldAnnouncementsEditor
-      worldId={world.id}
-      worldSlug={world.slug}
-      announcements={announcements ?? []}
-      images={announcementImages}
-    />
-  ) : (
-    <WorldAnnouncementsSection
-      worldSlug={world.slug}
-      announcements={announcements ?? []}
-      images={announcementImages}
-    />
+  const announcementsContent = (
+    <div data-tour="announcement-editor">
+      {isStaff ? (
+        <WorldAnnouncementsEditor
+          worldId={world.id}
+          worldSlug={world.slug}
+          announcements={announcements ?? []}
+          images={announcementImages}
+        />
+      ) : (
+        <WorldAnnouncementsSection
+          worldSlug={world.slug}
+          announcements={announcements ?? []}
+          images={announcementImages}
+        />
+      )}
+    </div>
   );
 
   const overviewTabContent = (
@@ -264,7 +268,11 @@ export default async function WorldDashboardPage({
         <WorldQuickBar worldSlug={world.slug} />
       </div>
 
-      {isNewlyCreated && <NewWorldOnboarding worldSlug={world.slug} isSolo={world.is_solo} />}
+      {isNewlyCreated && (
+        <div data-tour="new-world-onboarding">
+          <NewWorldOnboarding worldSlug={world.slug} isSolo={world.is_solo} />
+        </div>
+      )}
 
       {/* 電腦版把這幾個數字挪回側邊欄用文字列呈現,這裡的卡片只在手機版顯示。 */}
       <div className="mt-6 lg:hidden">

@@ -45,6 +45,7 @@ export function DashboardWorldsSection({
         <h2 className="text-xl font-semibold">世界觀工作區</h2>
         <Link
           href="/dashboard/worlds/new"
+          data-tour="create-world"
           className="rounded-lg bg-primary px-3 py-1.5 text-sm text-primary-foreground transition hover:bg-primary-hover"
         >
           + 建立新世界觀
@@ -58,7 +59,7 @@ export function DashboardWorldsSection({
         </div>
       </div>
 
-      <div className="mt-6">
+      <div className="mt-6" data-tour="joined-worlds-section">
         <h3 className="text-sm font-medium text-muted-foreground">我參與的世界觀</h3>
         <div className="mt-2">
           <WorldGrid worlds={joinedWorlds} emptyMessage="還沒有加入任何世界觀,請聯絡世界觀主辦邀請你加入。" />

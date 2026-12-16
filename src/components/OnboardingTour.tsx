@@ -1,69 +1,128 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
+import { getTourWorld, type TourWorld } from "@/lib/actions/tour";
+import {
+  CH1_STEPS,
+  CH2_CREATOR_STEPS,
+  CH2_PARTICIPANT_STEPS,
+  CHECKLIST_DEFS,
+  type ChecklistKey,
+  type TourRole,
+  type TourRuntimeContext,
+  type TourStep,
+} from "@/lib/onboardingTour/steps";
 
-const SEEN_STORAGE_KEY = "heldendicht-onboarding-tour-seen";
 const FORCE_QUERY_PARAM = "tour";
-
-type TourStep = {
-  selector: string;
-  title: string;
-  description: string;
-};
-
-const STEPS: TourStep[] = [
-  {
-    selector: '[data-tour="explore-worlds"]',
-    title: "先逛逛別人的世界觀",
-    description: "每個世界觀都是獨立的企劃,點這裡可以瀏覽所有公開的世界觀,看看別人怎麼玩。",
-  },
-  {
-    selector: '[data-tour="theme-switcher"]',
-    title: "換一套排版風格",
-    description:
-      "整個網站有七種不同的美術方向(手稿、田野筆記、東方玄幻……),選你喜歡的風格,隨時可以換。",
-  },
-];
+const STORAGE_PREFIX = "heldendicht-onboarding-tour:";
 
 const SPOTLIGHT_PADDING = 8;
 const TOOLTIP_WIDTH = 288;
 const TOOLTIP_GAP = 12;
 const VIEWPORT_MARGIN = 16;
+const FIND_RETRY_MS = 150;
+const FIND_MAX_ATTEMPTS = 20;
+
+type StepPhase = { chapter: 1 | 2; index: number };
+type Phase = "idle" | "intro" | "checkpoint" | "ch2-role" | "outro" | StepPhase;
+
+type PersistedState = {
+  dismissed: boolean;
+  phase: Phase;
+  userRole: TourRole | null;
+  chapter2Pending: boolean;
+  chapter2Started: boolean;
+  createdWorldSlug: string | null;
+  // undefined = 還沒抓過;null = 抓過但整站目前沒有公開世界觀。
+  tourWorld?: TourWorld | null;
+  checklist: Partial<Record<ChecklistKey, boolean>>;
+};
+
+function emptyState(): PersistedState {
+  return {
+    dismissed: false,
+    phase: "idle",
+    userRole: null,
+    chapter2Pending: false,
+    chapter2Started: false,
+    createdWorldSlug: null,
+    tourWorld: undefined,
+    checklist: {},
+  };
+}
+
+function loadState(key: string): PersistedState {
+  if (typeof window === "undefined") return emptyState();
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return emptyState();
+    return { ...emptyState(), ...(JSON.parse(raw) as Partial<PersistedState>) };
+  } catch {
+    return emptyState();
+  }
+}
+
+function getSteps(chapter: 1 | 2, role: TourRole | null): TourStep[] {
+  if (chapter === 1) return CH1_STEPS;
+  return role === "participant" ? CH2_PARTICIPANT_STEPS : CH2_CREATOR_STEPS;
+}
+
+function isStepPhase(phase: Phase): phase is StepPhase {
+  return typeof phase === "object" && phase !== null;
+}
 
 /**
- * 首頁新手導覽——聚光燈式(背景暗化+目標元素挖一個洞)依序介紹「探索
- * 世界觀連結」「主題切換器」這兩個全站都看得到的入口。只掛在首頁(見
- * (site)/page.tsx),因為「探索公開世界觀」連結只在首頁出現;主題切換器
- * 雖然是全站固定顯示的元件(ArtThemeSwitcher,掛在 RootLayout),但首頁
- * 一樣看得到,兩個目標都在同一頁才能一次導覽完。
+ * 全站新手導覽——取代原本只在首頁、只有兩步的版本。現在分成「探索與
+ * 社交」「建立與協作」兩篇,中間有檢查點,第二篇開頭問一次身份(創作者
+ * /參與者),跨真實頁面導覽(首頁→真的一個公開世界觀→私訊→後台),
+ * 第二篇創作者路線甚至會真的陪使用者送出一次「建立世界觀」表單、在
+ * 新世界觀頁面自動接著繼續。細節見 steps.ts 的註解。
  *
- * localStorage 記錄「看過了」,下次造訪不會自動再跳出來;頁尾的「重新看
- * 新手導覽」連結(SiteFooter.tsx)用 `/?tour=1` 強制重新觸發一次。這裡
- * 故意只在「掛載當下」讀一次網址上的 query param(不是用 next/navigation
- * 的 useSearchParams() 追蹤後續變化)——實測發現同一頁只改 query string
- * 的 client-side 轉場,useSearchParams() 回傳的新值不會確實地讓這個元件
- * 重新顯示導覽(Next.js App Router 對「同頁只改 query」這種轉場的處理
- * 細節跟預期不一致),所以 SiteFooter.tsx 的重新導覽連結改成普通
- * `<a>` 標籤,強制瀏覽器整頁重新載入,保證每次都是乾淨的掛載,行為可預期。
+ * 掛在 RootLayout(見 layout.tsx),不是只掛在首頁——這樣元件實例在
+ * client-side 轉場之間不會被卸載,跨頁的導覽狀態才能直接留在 React
+ * state 裡,不用每次導頁都整個重新讀一次 localStorage。localStorage
+ * 還是有在寫,只是用來撐住「整頁重新整理」或「真的關掉分頁再回來」這種
+ * 會把 React state 砍掉的情況。
  */
-export function OnboardingTour() {
+export function OnboardingTour({
+  currentUserId,
+  currentUsername,
+}: {
+  currentUserId: string | null;
+  currentUsername: string | null;
+}) {
   const shouldReduceMotion = useReducedMotion();
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const storageKey = `${STORAGE_PREFIX}${currentUserId ?? "anon"}`;
 
-  const [stepIndex, setStepIndex] = useState<number | null>(() => {
-    if (typeof window === "undefined") return null;
+  const [state, setState] = useState<PersistedState>(() => {
+    if (typeof window === "undefined") return loadState(storageKey);
     const forced = new URLSearchParams(window.location.search).get(FORCE_QUERY_PARAM) === "1";
-    if (forced) return 0;
-    try {
-      return localStorage.getItem(SEEN_STORAGE_KEY) === "1" ? null : 0;
-    } catch {
-      return 0;
-    }
+    return forced ? { ...emptyState(), phase: "intro" } : loadState(storageKey);
   });
   const [rect, setRect] = useState<DOMRect | null>(null);
+  const [widgetCollapsed, setWidgetCollapsed] = useState(false);
+  const fetchingWorldRef = useRef(false);
+  const lastPushRef = useRef<string | null>(null);
+  const hydratedRef = useRef(false);
+
+  // 換帳號(storageKey 變了)要重新讀一次那個帳號自己的進度,不能沿用
+  // 上一個帳號留在 state 裡的東西。這是 React 官方文件說的「換 prop 時
+  // 調整 state」模式——直接在 render 當下比較、呼叫 setState,不是放進
+  // useEffect 裡再觸發一次额外的渲染。
+  const [lastStorageKey, setLastStorageKey] = useState(storageKey);
+  if (storageKey !== lastStorageKey) {
+    setLastStorageKey(storageKey);
+    setState(loadState(storageKey));
+  }
 
   // 網址上的 `?tour=1` 只是用來觸發一次性的動作,不是這個頁面真正的狀態,
-  // 跟 NodeTabs.tsx 一樣用 history.replaceState 清掉,不留在網址上。
+  // 清掉但不留在網址上(是否要強制重來已經在上面 useState 的惰性初始值
+  // 裡處理掉了,這裡純粹是清網址,不叫 setState)。
   useEffect(() => {
     const url = new URL(window.location.href);
     if (!url.searchParams.has(FORCE_QUERY_PARAM)) return;
@@ -72,135 +131,498 @@ export function OnboardingTour() {
   }, []);
 
   useEffect(() => {
-    if (stepIndex === null) return;
-
-    function updateRect() {
-      if (stepIndex === null) return;
-      const el = document.querySelector(STEPS[stepIndex].selector);
-      setRect(el?.getBoundingClientRect() ?? null);
-    }
-
-    updateRect();
-    window.addEventListener("resize", updateRect);
-    window.addEventListener("scroll", updateRect, true);
-    return () => {
-      window.removeEventListener("resize", updateRect);
-      window.removeEventListener("scroll", updateRect, true);
-    };
-  }, [stepIndex]);
-
-  useEffect(() => {
-    if (stepIndex === null) return;
-    function handleKeydown(e: KeyboardEvent) {
-      if (e.key === "Escape") finish();
-    }
-    window.addEventListener("keydown", handleKeydown);
-    return () => window.removeEventListener("keydown", handleKeydown);
-  }, [stepIndex]);
-
-  function finish() {
-    setStepIndex(null);
-    setRect(null);
-    try {
-      localStorage.setItem(SEEN_STORAGE_KEY, "1");
-    } catch {
-      // 存不進去就算了,下次造訪頂多再看到一次導覽,不影響功能。
-    }
-  }
-
-  function next() {
-    if (stepIndex === null) return;
-    if (stepIndex + 1 >= STEPS.length) {
-      finish();
+    if (!hydratedRef.current) {
+      hydratedRef.current = true;
       return;
     }
-    setStepIndex(stepIndex + 1);
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(state));
+    } catch {
+      // 存不進去就算了,下次造訪頂多重新問一次,不影響功能。
+    }
+  }, [state, storageKey]);
+
+  // 像第一次造訪那樣,掛載後過一下子自動跳出導覽——跟原本兩步版的行為
+  // 一致。`?tour=1` 強制重來的情況下,上面 useState 的惰性初始值已經把
+  // phase 設成 "intro",這裡的檢查自然就不會再觸發一次。
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setState((s) => (!s.dismissed && s.phase === "idle" ? { ...s, phase: "intro" } : s));
+    }, 700);
+    return () => clearTimeout(t);
+  }, []);
+
+  function goToStep(chapter: 1 | 2, index: number) {
+    setState((s) => ({ ...s, phase: { chapter, index } }));
   }
 
-  const active = stepIndex !== null && rect !== null;
-  const transition = shouldReduceMotion
-    ? { duration: 0 }
-    : { type: "spring" as const, stiffness: 300, damping: 30 };
+  function beginChapter1() {
+    setState((s) => ({ ...s, phase: { chapter: 1, index: 0 } }));
+  }
 
-  // 工具提示卡預設貼在目標元素正下方、靠左對齊;下面空間不夠就翻到上面。
-  // 卡片高度會隨文字內容變動,翻到上面時用 `bottom` 定位(量到視窗底部的
-  // 距離)而不是 `top` 減掉一個猜測的高度,才不會因為算錯高度而讓卡片
-  // 蓋住目標元素。
+  function showCheckpoint() {
+    setRect(null);
+    setState((s) => ({ ...s, phase: "checkpoint" }));
+  }
+
+  function showCh2RoleSelect() {
+    setRect(null);
+    setState((s) => {
+      if (s.userRole) {
+        return { ...s, phase: { chapter: 2, index: 0 }, chapter2Started: true, chapter2Pending: false };
+      }
+      return { ...s, phase: "ch2-role" };
+    });
+  }
+
+  function chooseRole(role: TourRole) {
+    setRect(null);
+    setState((s) => ({
+      ...s,
+      userRole: role,
+      phase: { chapter: 2, index: 0 },
+      chapter2Started: true,
+      chapter2Pending: false,
+    }));
+  }
+
+  function deferChapter2() {
+    setRect(null);
+    setState((s) => ({ ...s, phase: "idle", dismissed: true, chapter2Pending: true }));
+  }
+
+  function nextStep() {
+    if (!isStepPhase(state.phase)) return;
+    goToStep(state.phase.chapter, state.phase.index + 1);
+  }
+
+  function finishTour() {
+    setRect(null);
+    setState((s) => ({ ...s, phase: "outro", dismissed: true }));
+  }
+
+  function closeTour() {
+    setRect(null);
+    setState((s) => ({ ...s, phase: "idle", dismissed: true }));
+  }
+
+  function skipToChapter2() {
+    showCh2RoleSelect();
+  }
+
+  function setChecklist(key: ChecklistKey, done: boolean) {
+    setState((s) => ({ ...s, checklist: { ...s.checklist, [key]: done } }));
+  }
+
+  // 導覽的核心驅動邏輯——每次「目前要顯示哪一步」「在哪一頁」或「身份/
+  // 建立完的世界觀 slug」改變,就重新判斷一次:這步現在能不能用、需不需要
+  // 先導頁、頁面上找不找得到要指的真實元素。找不到就重試幾次(有些內容
+  // 是非同步載入的),還是找不到就直接跳過這一步,不讓整趟導覽卡住——
+  // 真實頁面的內容本來就會因為使用者有沒有登入、有沒有追蹤對象、世界觀
+  // 是不是單人模式等情況而不存在,不像原本的範例畫面全部都是假資料。
+  useEffect(() => {
+    if (!isStepPhase(state.phase)) return;
+    const { chapter, index } = state.phase;
+    let cancelled = false;
+
+    async function run() {
+      const steps = getSteps(chapter, state.userRole);
+      if (index < 0) return;
+      if (index >= steps.length) {
+        if (chapter === 1) showCheckpoint();
+        else finishTour();
+        return;
+      }
+      const step = steps[index];
+      const ctx: TourRuntimeContext = {
+        isLoggedIn: Boolean(currentUserId),
+        currentUsername,
+        tourWorld: state.tourWorld ?? null,
+        createdWorldSlug: state.createdWorldSlug,
+      };
+
+      // 「需要先抓一個真實世界觀」的步驟,要先把資料抓回來才能正確判斷
+      // step.available(ctx)——world-directory-tab/follow-creator 的
+      // available 本來就是靠 ctx.tourWorld 判斷,fetch 之前 tourWorld
+      // 必定是 undefined,這時候就先檢查 available 會永遠判定成「不可用」
+      // 而被誤跳過,所以一定要先把這段擺在 available 檢查前面。
+      const needsTourWorld = step.id === "world-directory-tab" || step.id === "follow-creator";
+      if (needsTourWorld && state.tourWorld === undefined) {
+        if (!fetchingWorldRef.current) {
+          fetchingWorldRef.current = true;
+          const w = await getTourWorld();
+          fetchingWorldRef.current = false;
+          if (cancelled) return;
+          setState((s) => ({ ...s, tourWorld: w }));
+        }
+        return; // state 更新完 effect 會自己重跑一次
+      }
+
+      if (step.available && !step.available(ctx)) {
+        goToStep(chapter, index + 1);
+        return;
+      }
+
+      const href = step.href(ctx);
+      const targetPathname = href.split("?")[0];
+      if (pathname !== targetPathname) {
+        if (lastPushRef.current !== href) {
+          lastPushRef.current = href;
+          router.push(href);
+        }
+        return; // 等網址真的換過去,pathname 變了這個 effect 會自己重跑
+      }
+      lastPushRef.current = null;
+
+      if (step.waitForCreation) {
+        const match = pathname.match(/^\/dashboard\/worlds\/([^/]+)$/);
+        if (match && match[1] !== "new" && searchParams.get("new") === "1") {
+          setState((s) => ({
+            ...s,
+            createdWorldSlug: match[1],
+            checklist: { ...s.checklist, create: true },
+          }));
+          goToStep(chapter, index + 1);
+          return;
+        }
+        // 還在等使用者自己填表送出——不用找元素重試迴圈,目標按鈕一定在
+        // 這一頁上,直接定位,渲染端會用 step.waitForCreation 切換成
+        // 「沒有下一步按鈕」的等待樣式。
+        const el = document.querySelector(step.selector);
+        setRect(el?.getBoundingClientRect() ?? null);
+        return;
+      }
+
+      let attempts = 0;
+      function tryFind() {
+        if (cancelled) return;
+        const el = document.querySelector(step.selector);
+        if (el) {
+          setRect(el.getBoundingClientRect());
+          if (step.checklistItem) setChecklist(step.checklistItem, true);
+          return;
+        }
+        attempts += 1;
+        if (attempts > FIND_MAX_ATTEMPTS) {
+          goToStep(chapter, index + 1);
+          return;
+        }
+        setTimeout(tryFind, FIND_RETRY_MS);
+      }
+      setRect(null);
+      tryFind();
+    }
+
+    void run();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.phase, state.userRole, state.tourWorld, state.createdWorldSlug, pathname, searchParams, currentUserId, currentUsername]);
+
+  // 目前這一步顯示中的時候,視窗大小/捲動位置改變要跟著重新定位。
+  useEffect(() => {
+    if (!isStepPhase(state.phase)) return;
+    const steps = getSteps(state.phase.chapter, state.userRole);
+    const step = steps[state.phase.index];
+    if (!step) return;
+    function update() {
+      const el = document.querySelector(step.selector);
+      setRect(el?.getBoundingClientRect() ?? null);
+    }
+    window.addEventListener("resize", update);
+    window.addEventListener("scroll", update, true);
+    return () => {
+      window.removeEventListener("resize", update);
+      window.removeEventListener("scroll", update, true);
+    };
+  }, [state.phase, state.userRole]);
+
+  useEffect(() => {
+    function onKeydown(e: KeyboardEvent) {
+      if (e.key === "Escape" && state.phase !== "idle") closeTour();
+    }
+    window.addEventListener("keydown", onKeydown);
+    return () => window.removeEventListener("keydown", onKeydown);
+  }, [state.phase]);
+
+  const activeStep = isStepPhase(state.phase) ? getSteps(state.phase.chapter, state.userRole)[state.phase.index] : null;
+  const stepActive = Boolean(activeStep && rect);
+  const stepTitle = activeStep ? activeStep.titleByRole?.[state.userRole ?? "creator"] ?? activeStep.title : "";
+  const stepText = activeStep ? activeStep.textByRole?.[state.userRole ?? "creator"] ?? activeStep.text : "";
+  const stepIndex = isStepPhase(state.phase) ? state.phase.index : 0;
+  const stepCount = isStepPhase(state.phase) ? getSteps(state.phase.chapter, state.userRole).length : 0;
+  const chapterLabel = isStepPhase(state.phase) ? (state.phase.chapter === 1 ? "① 探索與社交" : "② 建立與協作") : "";
+
+  const transition = shouldReduceMotion ? { duration: 0 } : { type: "spring" as const, stiffness: 300, damping: 30 };
+
   let showAbove = false;
   let tooltipLeft = 0;
   let tooltipPosition: { top: number } | { bottom: number } = { top: 0 };
-  if (active && rect) {
+  if (stepActive && rect) {
     const spaceBelow = window.innerHeight - rect.bottom;
-    showAbove = spaceBelow < 160 && rect.top > 160;
-    tooltipLeft = Math.min(
-      Math.max(rect.left, VIEWPORT_MARGIN),
-      window.innerWidth - TOOLTIP_WIDTH - VIEWPORT_MARGIN,
-    );
+    showAbove = spaceBelow < 170 && rect.top > 170;
+    tooltipLeft = Math.min(Math.max(rect.left, VIEWPORT_MARGIN), window.innerWidth - TOOLTIP_WIDTH - VIEWPORT_MARGIN);
     tooltipPosition = showAbove
       ? { bottom: window.innerHeight - rect.top + TOOLTIP_GAP }
       : { top: rect.bottom + TOOLTIP_GAP };
   }
 
-  // AnimatePresence 本身要一直掛著不能被整個 unmount(例如直接 `return
-  // null`)——那樣會讓 React 瞬間把 DOM 拔掉,exit 動畫完全沒機會播放。
-  // 要讓「跳過導覽/完成」那一刻的淡出動畫生效,得讓 AnimatePresence
-  // 持續存在,只切換它底下子元素有沒有渲染。
+  const hasEngaged =
+    state.phase !== "idle" ||
+    state.dismissed ||
+    state.chapter2Pending ||
+    Object.values(state.checklist).some(Boolean);
+
   return (
-    <AnimatePresence>
-      {active && rect && (
-        <motion.div
-          key="onboarding-tour-spotlight"
-          aria-hidden
-          className="fixed z-50 rounded-lg"
-          style={{ boxShadow: "0 0 0 9999px rgba(0, 0, 0, 0.6)", pointerEvents: "none" }}
-          initial={shouldReduceMotion ? false : { opacity: 0 }}
-          animate={{
-            opacity: 1,
-            left: rect.left - SPOTLIGHT_PADDING,
-            top: rect.top - SPOTLIGHT_PADDING,
-            width: rect.width + SPOTLIGHT_PADDING * 2,
-            height: rect.height + SPOTLIGHT_PADDING * 2,
-          }}
-          exit={{ opacity: 0 }}
-          transition={transition}
+    <>
+      <AnimatePresence>
+        {stepActive && rect && (
+          <motion.div
+            key="onboarding-tour-spotlight"
+            aria-hidden
+            className="fixed z-50 rounded-lg"
+            style={{ boxShadow: "0 0 0 9999px rgba(0, 0, 0, 0.6)", pointerEvents: "none" }}
+            initial={shouldReduceMotion ? false : { opacity: 0 }}
+            animate={{
+              opacity: 1,
+              left: rect.left - SPOTLIGHT_PADDING,
+              top: rect.top - SPOTLIGHT_PADDING,
+              width: rect.width + SPOTLIGHT_PADDING * 2,
+              height: rect.height + SPOTLIGHT_PADDING * 2,
+            }}
+            exit={{ opacity: 0 }}
+            transition={transition}
+          />
+        )}
+        {stepActive && activeStep && (
+          <motion.div
+            key={`onboarding-tour-tooltip-${activeStep.id}`}
+            role="dialog"
+            aria-label="新手導覽"
+            aria-live="polite"
+            className="fixed z-50 rounded-lg border border-border bg-surface p-4 shadow-lg"
+            style={{ width: TOOLTIP_WIDTH, left: tooltipLeft, ...tooltipPosition }}
+            initial={shouldReduceMotion ? false : { opacity: 0, y: showAbove ? 8 : -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={transition}
+          >
+            <p className="text-xs text-muted-foreground">
+              {chapterLabel} · {stepIndex + 1} / {stepCount}
+            </p>
+            <p className="mt-1 font-semibold">{stepTitle}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{stepText}</p>
+            <div className="mt-3 flex items-center justify-between gap-2">
+              <button type="button" onClick={closeTour} className="text-sm text-muted-foreground underline">
+                跳過導覽
+              </button>
+              {!activeStep.waitForCreation && (
+                <button
+                  type="button"
+                  onClick={nextStep}
+                  className="btn-ink rounded-lg bg-primary px-3 py-1 text-sm text-primary-foreground hover:bg-primary-hover"
+                >
+                  {stepIndex + 1 >= stepCount ? (isStepPhase(state.phase) && state.phase.chapter === 1 ? "下一篇" : "完成") : "下一步"}
+                </button>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <TourFullcard show={state.phase === "intro"}>
+        <span className="text-3xl">🗺️</span>
+        <h2 className="text-lg font-semibold">歡迎來到 Heldendicht</h2>
+        <p className="text-sm text-muted-foreground">
+          這趟導覽分成兩篇:先看「探索與社交」,看完可以選擇休息,或接著走「建立與協作」篇,學怎麼自己動手創作。已經很熟悉怎麼逛網站的話,也可以直接跳到第二篇。
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <button type="button" onClick={beginChapter1} className="btn-ink rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary-hover">
+            開始「探索與社交」篇
+          </button>
+          <button type="button" onClick={skipToChapter2} className="rounded-lg border border-border px-4 py-2 text-sm hover:bg-muted">
+            直接看「建立與協作」篇
+          </button>
+        </div>
+        <button type="button" onClick={closeTour} className="text-sm text-muted-foreground underline">
+          略過,我自己摸索
+        </button>
+      </TourFullcard>
+
+      <TourFullcard show={state.phase === "checkpoint"}>
+        <span className="text-3xl">🧭</span>
+        <h2 className="text-lg font-semibold">「探索與社交」篇完成!</h2>
+        <p className="text-sm text-muted-foreground">
+          接下來是「建立與協作」篇,帶你看怎麼建立自己的世界觀、邀請人一起共編。要現在繼續,還是先休息?
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <button type="button" onClick={showCh2RoleSelect} className="btn-ink rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary-hover">
+            繼續「建立與協作」篇
+          </button>
+          <button type="button" onClick={deferChapter2} className="rounded-lg border border-border px-4 py-2 text-sm hover:bg-muted">
+            先休息,之後再繼續
+          </button>
+        </div>
+      </TourFullcard>
+
+      <TourFullcard show={state.phase === "ch2-role"}>
+        <span className="text-3xl">🎭</span>
+        <h2 className="text-lg font-semibold">你現在比較想⋯</h2>
+        <p className="text-sm text-muted-foreground">
+          「建立與協作」篇接下來的內容,創作者跟參與者會看到不太一樣的重點,選一個最符合你現在狀態的。
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <button
+            type="button"
+            onClick={() => chooseRole("creator")}
+            className="btn-ink rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary-hover"
+          >
+            我想動手建立世界觀
+          </button>
+          <button
+            type="button"
+            onClick={() => chooseRole("participant")}
+            className="rounded-lg border border-border px-4 py-2 text-sm hover:bg-muted"
+          >
+            我主要想參與/共編別人的
+          </button>
+        </div>
+      </TourFullcard>
+
+      <TourFullcard show={state.phase === "outro"}>
+        <span className="text-3xl">🎉</span>
+        <h2 className="text-lg font-semibold">兩篇都導覽完成!</h2>
+        <p className="text-sm text-muted-foreground">
+          基本操作都走過一遍了。左下角的「新手任務清單」會留著,提醒你還有哪些任務沒完成。
+        </p>
+        <button type="button" onClick={closeTour} className="btn-ink rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary-hover">
+          關閉導覽
+        </button>
+      </TourFullcard>
+
+      {hasEngaged && (
+        <OnboardingChecklistWidget
+          checklist={state.checklist}
+          collapsed={widgetCollapsed}
+          onToggleCollapsed={() => setWidgetCollapsed((v) => !v)}
+          chapter2Pending={state.chapter2Pending}
+          chapter2Started={state.chapter2Started}
+          onResumeChapter2={showCh2RoleSelect}
         />
       )}
-      {active && stepIndex !== null && (
+    </>
+  );
+}
+
+function TourFullcard({ show, children }: { show: boolean; children: React.ReactNode }) {
+  return (
+    <AnimatePresence>
+      {show && (
         <motion.div
-          key={`onboarding-tour-tooltip-${stepIndex}`}
-          role="dialog"
-          aria-label="新手導覽"
-          aria-live="polite"
-          className="fixed z-50 rounded-lg border border-border bg-surface p-4 shadow-lg"
-          style={{ width: TOOLTIP_WIDTH, left: tooltipLeft, ...tooltipPosition }}
-          initial={shouldReduceMotion ? false : { opacity: 0, y: showAbove ? 8 : -8 }}
-          animate={{ opacity: 1, y: 0 }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-6"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={transition}
         >
-          <p className="text-xs text-muted-foreground">
-            {stepIndex + 1} / {STEPS.length}
-          </p>
-          <p className="mt-1 font-semibold">{STEPS[stepIndex].title}</p>
-          <p className="mt-1 text-sm text-muted-foreground">{STEPS[stepIndex].description}</p>
-          <div className="mt-3 flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={finish}
-              className="text-sm text-muted-foreground underline"
-            >
-              跳過導覽
-            </button>
-            <button
-              type="button"
-              onClick={next}
-              className="btn-ink rounded-lg bg-primary px-3 py-1 text-sm text-primary-foreground hover:bg-primary-hover"
-            >
-              {stepIndex + 1 >= STEPS.length ? "完成" : "下一步"}
-            </button>
-          </div>
+          <motion.div
+            role="dialog"
+            aria-modal
+            className="flex max-w-sm flex-col items-center gap-3 rounded-lg border border-border bg-surface p-6 text-center shadow-lg"
+            initial={{ opacity: 0, scale: 0.97 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.97 }}
+          >
+            {children}
+          </motion.div>
         </motion.div>
       )}
     </AnimatePresence>
+  );
+}
+
+function OnboardingChecklistWidget({
+  checklist,
+  collapsed,
+  onToggleCollapsed,
+  chapter2Pending,
+  chapter2Started,
+  onResumeChapter2,
+}: {
+  checklist: Partial<Record<ChecklistKey, boolean>>;
+  collapsed: boolean;
+  onToggleCollapsed: () => void;
+  chapter2Pending: boolean;
+  chapter2Started: boolean;
+  onResumeChapter2: () => void;
+}) {
+  const totalDone = Object.values(checklist).filter(Boolean).length;
+  const totalAll = CHECKLIST_DEFS[1].items.length + CHECKLIST_DEFS[2].items.length;
+
+  return (
+    <div
+      id="onboarding-checklist-widget"
+      className="fixed bottom-4 left-4 z-40 flex max-h-[calc(100vh-2rem)] w-72 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-lg border border-border bg-surface shadow-lg"
+    >
+      <div className="flex shrink-0 items-center justify-between gap-2 bg-muted px-3 py-2">
+        <span className="truncate text-sm font-semibold">
+          🧭 新手任務清單 ({totalDone}/{totalAll})
+        </span>
+        <button
+          type="button"
+          onClick={onToggleCollapsed}
+          aria-label={collapsed ? "展開任務清單" : "收合任務清單"}
+          className="shrink-0 rounded-full border border-border bg-surface px-2 py-0.5 text-xs"
+        >
+          {collapsed ? "🧭" : "—"}
+        </button>
+      </div>
+      {!collapsed && (
+        <div className="flex flex-col gap-3 overflow-y-auto p-3">
+          {([1, 2] as const).map((chapterNum) => {
+            const def = CHECKLIST_DEFS[chapterNum];
+            const done = def.items.filter((i) => checklist[i.key]).length;
+            const pct = Math.round((done / def.items.length) * 100);
+            return (
+              <div key={chapterNum} className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
+                  <span>{def.title}</span>
+                  <span>
+                    {done}/{def.items.length}
+                  </span>
+                </div>
+                <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                  <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${pct}%` }} />
+                </div>
+                {chapterNum === 2 && chapter2Pending && !chapter2Started && (
+                  <div className="flex items-center justify-between gap-2 rounded-lg border border-primary/40 bg-primary/5 px-2 py-1.5 text-xs">
+                    <span>還沒開始這篇</span>
+                    <button type="button" onClick={onResumeChapter2} className="font-semibold text-primary underline">
+                      ▶ 繼續導覽
+                    </button>
+                  </div>
+                )}
+                {def.items.map((item) => {
+                  const isDone = Boolean(checklist[item.key]);
+                  return (
+                    <div key={item.key} className="flex items-center gap-2 text-xs">
+                      <span
+                        className={
+                          "flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px] " +
+                          (isDone ? "border-primary bg-primary text-primary-foreground" : "border-border")
+                        }
+                      >
+                        {isDone ? "✓" : ""}
+                      </span>
+                      <span className={isDone ? "text-muted-foreground line-through" : ""}>{item.label}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }

@@ -81,6 +81,7 @@ export function NewWorldOnboarding({
           <li key={step.href}>
             <Link
               href={step.href}
+              data-tour={step.href.includes("/members") ? "invite-members-card" : undefined}
               className="block h-full rounded-lg border border-border bg-surface p-3 hover:bg-muted"
             >
               <p className="text-sm font-medium">{step.title}</p>

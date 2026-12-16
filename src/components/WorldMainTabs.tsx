@@ -48,6 +48,7 @@ export function WorldMainTabs({
             href={href}
             role="tab"
             aria-selected={isActive}
+            data-tour={tab.suffix === "/directory" ? "world-directory-tab" : undefined}
             className={
               "inline-flex min-h-11 shrink-0 items-center whitespace-nowrap border-b-2 px-4 text-sm font-medium transition " +
               (isActive

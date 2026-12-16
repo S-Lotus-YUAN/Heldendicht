@@ -115,6 +115,7 @@ export function NewWorldForm() {
       <button
         type="submit"
         disabled={pending}
+        data-tour="create-world-submit"
         className="mt-2 w-fit rounded-lg bg-primary px-4 py-2 text-primary-foreground transition hover:bg-primary-hover disabled:opacity-50"
       >
         {pending ? "建立中…" : "建立世界觀"}

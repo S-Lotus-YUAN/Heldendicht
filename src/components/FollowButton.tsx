@@ -36,6 +36,7 @@ export function FollowButton({
         type="button"
         onClick={() => void toggle()}
         disabled={pending}
+        data-tour="follow-creator"
         className={
           "w-fit rounded-lg px-4 py-1.5 text-sm transition disabled:opacity-50 " +
           (following

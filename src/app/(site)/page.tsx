@@ -6,7 +6,6 @@ import { RecentActivityList, type RecentActivityItem } from "./RecentActivityLis
 import { RecentActivityExcerpt } from "./RecentActivityExcerpt";
 import { FeatureCardsCarousel } from "./FeatureCardsCarousel";
 import { MarkdownText } from "@/components/MarkdownText";
-import { OnboardingTour } from "@/components/OnboardingTour";
 import { unwrapRelation } from "@/lib/unwrapRelation";
 import {
   fetchSiteSettings,
@@ -101,7 +100,6 @@ export default async function Home() {
 
   return (
     <div className="flex flex-1 flex-col bg-background">
-      <OnboardingTour />
       <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-12">
         {/* Hero 改成不對稱雙欄,取代原本「整頁置中」的排版——那種置中大
             標題+往下堆疊區塊的樣子是最通用的罐頭排版,跟六套手工美術

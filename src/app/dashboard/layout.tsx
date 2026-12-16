@@ -66,7 +66,7 @@ export default async function DashboardLayout({
               reviewSummaries={reviewSummary.worlds}
             />
             <MobileMenu>
-              <Link href="/dashboard/messages" className="hover:underline">
+              <Link href="/dashboard/messages" data-tour="messages-icon" className="hover:underline">
                 私訊
               </Link>
               <Link href="/dashboard/profile" className="hover:underline">

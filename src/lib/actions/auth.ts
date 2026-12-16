@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import * as z from "zod";
 import { createClient } from "@/lib/supabase/server";
@@ -48,6 +49,11 @@ export async function login(
     return { error: "帳號或密碼錯誤" };
   }
 
+  // RootLayout 會抓目前登入的使用者傳給 OnboardingTour(決定要不要顯示
+  // 需要登入的那幾步)——不加這行的話,根 layout 是跨頁共用、不會自動
+  // 重新 render 的內容,登入後第一個畫面仍可能照著登入前「訪客」那份
+  // 舊資料顯示,要等下一次真的整頁重新整理才會更新。
+  revalidatePath("/", "layout");
   redirect("/dashboard");
 }
 
@@ -139,12 +145,14 @@ export async function signup(
     return { error: "邀請碼剛好被搶用完了,請換一組邀請碼再試一次" };
   }
 
+  revalidatePath("/", "layout"); // 見 login() 裡同一行的說明
   redirect("/dashboard");
 }
 
 export async function logout() {
   const supabase = await createClient();
   await supabase.auth.signOut();
+  revalidatePath("/", "layout"); // 見 login() 裡同一行的說明
   redirect("/");
 }
 
@@ -288,5 +296,6 @@ export async function completePasswordReset(
     return { error: "修改密碼失敗,請稍後再試" };
   }
 
+  revalidatePath("/", "layout"); // 見 login() 裡同一行的說明
   redirect("/dashboard");
 }

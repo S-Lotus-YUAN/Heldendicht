@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import {
   Geist,
   Geist_Mono,
@@ -13,6 +14,8 @@ import {
 } from "next/font/google";
 import { ArtThemeSwitcher } from "@/components/ArtThemeSwitcher";
 import { SiteFooter } from "@/components/SiteFooter";
+import { OnboardingTour } from "@/components/OnboardingTour";
+import { getCurrentProfile } from "@/lib/dal";
 import { ART_THEME_ATTR, ART_THEME_IDS, ART_THEME_STORAGE_KEY } from "@/lib/artTheme";
 import "./globals.css";
 
@@ -145,7 +148,15 @@ export const metadata: Metadata = {
 // render 路徑都一定會被瀏覽器解析、執行。
 const bootstrapArtTheme = `(function(){try{var v=localStorage.getItem(${JSON.stringify(ART_THEME_STORAGE_KEY)});if(v&&${JSON.stringify(ART_THEME_IDS)}.indexOf(v)>-1){document.documentElement.setAttribute(${JSON.stringify(ART_THEME_ATTR)},v);}}catch(e){}})();`;
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // 新手導覽掛在這裡(不是只掛在首頁)——元件實例才能在 client-side 轉場
+  // 之間不被卸載,跨頁的導覽狀態才能直接留在 React state 裡,細節見
+  // OnboardingTour.tsx 開頭的說明。要讓它知道「現在是不是登入」「使用者
+  // 是誰」才能決定哪幾步可以顯示,就在這裡順手查一次——跟 dashboard
+  // layout.tsx 用的是同一個、有 React cache() 包過的 getCurrentProfile(),
+  // 同一次 render pass 裡其他地方如果也查了,不會重複打資料庫。
+  const profile = await getCurrentProfile();
+
   return (
     <html
       lang="zh-Hant"
@@ -159,6 +170,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {children}
         <SiteFooter />
         <ArtThemeSwitcher />
+        {/* useSearchParams() 需要包在 Suspense 裡,不然會讓整個 route 被迫
+            de-opt 成只能 client-side render。 */}
+        <Suspense fallback={null}>
+          <OnboardingTour currentUserId={profile?.id ?? null} currentUsername={profile?.username ?? null} />
+        </Suspense>
       </body>
     </html>
   );
