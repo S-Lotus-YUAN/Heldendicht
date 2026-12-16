@@ -9,6 +9,7 @@ import {
   deleteNodeAttachment,
 } from "@/lib/actions/attachments";
 import { insertTextAtCursor } from "@/lib/insertAtCursor";
+import { FilePickerField } from "@/components/FilePickerField";
 
 const NODE_ATTACHMENTS_BUCKET = "node-attachments";
 
@@ -145,12 +146,10 @@ export function AttachmentsSection({
           onSubmit={handleUpload}
           className="mt-3 flex flex-wrap items-center gap-2"
         >
-          <input
-            type="file"
+          <FilePickerField
             name="file"
             accept="image/png,image/jpeg,image/webp,application/pdf"
             required
-            className="text-sm"
           />
           <label className="flex items-center gap-1.5 text-sm">
             <input type="checkbox" name="isSpoiler" />

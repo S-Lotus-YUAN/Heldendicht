@@ -9,6 +9,7 @@ import {
   removeWorldMedia,
   type WorldMediaKind,
 } from "@/lib/actions/worldMedia";
+import { FilePickerField } from "@/components/FilePickerField";
 
 const WORLD_MEDIA_BUCKET = "world-media";
 
@@ -82,13 +83,7 @@ export function WorldMediaUpload({
         <img src={imageUrl} alt={`${label}預覽`} className={previewClassName} />
       )}
       <form ref={formRef} onSubmit={handleSubmit} className="flex flex-wrap items-center gap-2">
-        <input
-          type="file"
-          name="file"
-          accept="image/png,image/jpeg,image/webp"
-          required
-          className="text-xs"
-        />
+        <FilePickerField name="file" accept="image/png,image/jpeg,image/webp" required />
         <button
           type="submit"
           disabled={pending}

@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { sendMessage, createMessageAttachmentUploadTicket } from "@/lib/actions/messages";
+import { FilePickerField } from "@/components/FilePickerField";
 
 const MESSAGE_ATTACHMENTS_BUCKET = "message-attachments";
 
@@ -149,16 +150,15 @@ export function MessageComposeForm({ recipientId }: { recipientId: string }) {
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        <input
+        <FilePickerField
           ref={fileInputRef}
-          type="file"
           multiple
           accept="image/png,image/jpeg,image/webp,application/pdf"
+          label="新增附件"
           onChange={(e) => {
             void handleFilesSelected(e.target.files);
             e.target.value = "";
           }}
-          className="text-sm"
         />
       </div>
 

@@ -2,6 +2,7 @@
 
 import { useActionState, useRef } from "react";
 import { importUsomapGeoJson } from "@/lib/actions/mapImport";
+import { FilePickerField } from "@/components/FilePickerField";
 
 export function ImportMapForm({
   worldId,
@@ -38,12 +39,10 @@ export function ImportMapForm({
         <input type="hidden" name="worldId" value={worldId} />
         <input type="hidden" name="worldSlug" value={worldSlug} />
         <input type="hidden" name="layerId" value={layerId} />
-        <input
-          type="file"
+        <FilePickerField
           name="file"
           accept=".geojson,application/geo+json,application/json"
           required
-          className="text-sm"
         />
         <button
           type="submit"

@@ -12,6 +12,7 @@ import {
   finalizeMapLayerUpload,
   removeMapLayerImage,
 } from "@/lib/actions/worldmap";
+import { FilePickerField } from "@/components/FilePickerField";
 
 const WORLD_MAP_BUCKET = "world-maps";
 
@@ -93,13 +94,7 @@ function LayerImageUpload({
         />
       )}
       <form ref={formRef} onSubmit={handleSubmit} className="flex flex-wrap items-center gap-2">
-        <input
-          type="file"
-          name="file"
-          accept="image/png,image/jpeg,image/webp"
-          required
-          className="text-xs"
-        />
+        <FilePickerField name="file" accept="image/png,image/jpeg,image/webp" required />
         <button
           type="submit"
           disabled={pending}

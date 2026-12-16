@@ -12,6 +12,7 @@ import {
 } from "@/lib/actions/personas";
 import { createClient } from "@/lib/supabase/client";
 import { downscaleImageIfNeeded } from "@/lib/imageResize";
+import { FilePickerField } from "@/components/FilePickerField";
 import { PersonaFieldsEditor } from "./PersonaFieldsEditor";
 import { NODE_STATUS_LABEL } from "@/lib/nodeTypeLabels";
 import type { NodeStatus } from "@/lib/supabase/database.types";
@@ -113,11 +114,11 @@ export function PersonaCard({
           onSubmit={handleAvatarSubmit}
           className="flex flex-col items-center gap-1"
         >
-          <input
-            type="file"
+          <FilePickerField
             name="file"
             accept="image/png,image/jpeg,image/webp"
-            className="w-32 text-xs"
+            label="選擇頭像"
+            className="flex-col items-center"
           />
           <button
             type="submit"

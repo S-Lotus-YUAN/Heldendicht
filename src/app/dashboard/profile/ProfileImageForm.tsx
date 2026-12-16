@@ -8,6 +8,7 @@ import {
   finalizeProfileMediaUpload,
   type ProfileMediaKind,
 } from "@/lib/actions/profile";
+import { FilePickerField } from "@/components/FilePickerField";
 
 const PROFILE_MEDIA_BUCKET = "profile-media";
 
@@ -87,13 +88,7 @@ export function ProfileImageForm({
         onSubmit={handleSubmit}
         className="flex flex-wrap items-center gap-2"
       >
-        <input
-          type="file"
-          name="file"
-          accept="image/png,image/jpeg,image/webp"
-          required
-          className="text-sm"
-        />
+        <FilePickerField name="file" accept="image/png,image/jpeg,image/webp" required />
         <button
           type="submit"
           disabled={pending}
