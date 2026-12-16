@@ -60,6 +60,7 @@ export function MessageComposeForm({
         isMine: true,
         content,
         displayTime: "",
+        createdAtIso: "",
         pending: true,
         attachments: readyAttachments.map((a, i) => ({
           id: `optimistic-attachment-${i}`,
@@ -95,51 +96,49 @@ export function MessageComposeForm({
   // 兩段式上傳(見 lib/actions/messages.ts createMessageAttachmentUploadTicket
   // 的說明):選好檔案就先上傳,不用等按「傳送」才一次處理——這時訊息還
   // 沒建立,票券的路徑只用「自己/對方/時間戳記」定位,不綁 message_id。
+  // 每個檔案各自獨立上傳(Promise.all 平行跑),不用排隊等前一個做完。
+  async function uploadOneFile(supabase: ReturnType<typeof createClient>, file: File) {
+    const key = `${file.name}-${Date.now()}-${Math.random()}`;
+    setAttachments((prev) => [
+      ...prev,
+      {
+        key,
+        fileName: file.name,
+        contentType: file.type,
+        fileSize: file.size,
+        status: "uploading",
+      },
+    ]);
+
+    const ticket = await createMessageAttachmentUploadTicket(recipientId, file.type, file.size);
+    if ("error" in ticket) {
+      setAttachments((prev) =>
+        prev.map((a) => (a.key === key ? { ...a, status: "error", error: ticket.error } : a)),
+      );
+      return;
+    }
+
+    const { error: uploadError } = await supabase.storage
+      .from(MESSAGE_ATTACHMENTS_BUCKET)
+      .uploadToSignedUrl(ticket.path, ticket.token, file, { contentType: file.type });
+    if (uploadError) {
+      setAttachments((prev) =>
+        prev.map((a) =>
+          a.key === key ? { ...a, status: "error", error: "上傳失敗,請稍後再試" } : a,
+        ),
+      );
+      return;
+    }
+
+    setAttachments((prev) =>
+      prev.map((a) => (a.key === key ? { ...a, status: "done", path: ticket.path } : a)),
+    );
+  }
+
   async function handleFilesSelected(files: FileList | null) {
     if (!files || files.length === 0) return;
     const supabase = createClient();
-
-    for (const file of Array.from(files)) {
-      const key = `${file.name}-${Date.now()}-${Math.random()}`;
-      setAttachments((prev) => [
-        ...prev,
-        {
-          key,
-          fileName: file.name,
-          contentType: file.type,
-          fileSize: file.size,
-          status: "uploading",
-        },
-      ]);
-
-      const ticket = await createMessageAttachmentUploadTicket(
-        recipientId,
-        file.type,
-        file.size,
-      );
-      if ("error" in ticket) {
-        setAttachments((prev) =>
-          prev.map((a) => (a.key === key ? { ...a, status: "error", error: ticket.error } : a)),
-        );
-        continue;
-      }
-
-      const { error: uploadError } = await supabase.storage
-        .from(MESSAGE_ATTACHMENTS_BUCKET)
-        .uploadToSignedUrl(ticket.path, ticket.token, file, { contentType: file.type });
-      if (uploadError) {
-        setAttachments((prev) =>
-          prev.map((a) =>
-            a.key === key ? { ...a, status: "error", error: "上傳失敗,請稍後再試" } : a,
-          ),
-        );
-        continue;
-      }
-
-      setAttachments((prev) =>
-        prev.map((a) => (a.key === key ? { ...a, status: "done", path: ticket.path } : a)),
-      );
-    }
+    await Promise.all(Array.from(files).map((file) => uploadOneFile(supabase, file)));
   }
 
   function removeAttachment(key: string) {

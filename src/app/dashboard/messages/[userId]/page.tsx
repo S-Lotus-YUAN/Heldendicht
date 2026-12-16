@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { requireUser, getCurrentProfile } from "@/lib/dal";
 import { createClient } from "@/lib/supabase/server";
 import { getProfileMediaPublicUrl } from "@/lib/profileMedia";
-import { getMessageAttachmentSignedUrl } from "@/lib/messageAttachments";
+import { MESSAGE_PAGE_SIZE } from "@/lib/messageAttachments";
+import { resolveMessagesForDisplay } from "@/lib/actions/messages";
 import { Avatar } from "@/components/Avatar";
 import { MessageThread } from "./MessageThread";
 
@@ -52,6 +53,8 @@ export default async function MessageThreadPage({
     .eq("recipient_id", user.id)
     .is("read_at", null);
 
+  // 只先撈最近 MESSAGE_PAGE_SIZE 則,避免對話一長每次進來都要整串載入;
+  // 多撈一則(+1)用來判斷是否還有更早的訊息,不用另外下一次 count 查詢。
   const { data: messages } = await supabase
     .from("direct_messages")
     .select(
@@ -60,39 +63,17 @@ export default async function MessageThreadPage({
     .or(
       `and(sender_id.eq.${user.id},recipient_id.eq.${counterpart.id}),and(sender_id.eq.${counterpart.id},recipient_id.eq.${user.id})`,
     )
-    .order("created_at", { ascending: true });
+    .order("created_at", { ascending: false })
+    .limit(MESSAGE_PAGE_SIZE + 1);
 
-  const messagesWithAttachmentUrls = await Promise.all(
-    (messages ?? []).map(async (m) => ({
-      ...m,
-      attachments: await Promise.all(
-        m.direct_message_attachments.map(async (a) => ({
-          ...a,
-          url: await getMessageAttachmentSignedUrl(
-            a.storage_path,
-            a.kind === "file" ? a.file_name : undefined,
-          ),
-        })),
-      ),
-    })),
-  );
+  const allRows = messages ?? [];
+  const hasMoreInitially = allRows.length > MESSAGE_PAGE_SIZE;
+  const firstPage = allRows.slice(0, MESSAGE_PAGE_SIZE).reverse();
 
   const label =
     counterpart.display_name || counterpart.username || counterpart.email || "未知使用者";
 
-  const initialMessages = messagesWithAttachmentUrls.map((m) => ({
-    id: m.id,
-    isMine: m.sender_id === user.id,
-    content: m.content,
-    displayTime: new Date(m.created_at).toLocaleString("zh-TW"),
-    attachments: m.attachments.map((a) => ({
-      id: a.id,
-      kind: a.kind,
-      fileName: a.file_name,
-      url: a.url,
-      fileSize: a.file_size,
-    })),
-  }));
+  const initialMessages = await resolveMessagesForDisplay(firstPage, user.id);
 
   return (
     <div>
@@ -114,6 +95,7 @@ export default async function MessageThreadPage({
 
       <MessageThread
         initialMessages={initialMessages}
+        hasMoreInitially={hasMoreInitially}
         recipientId={counterpart.id}
         myAvatarUrl={myAvatarUrl}
         counterpartAvatarUrl={counterpartAvatarUrl}

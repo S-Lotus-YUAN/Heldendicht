@@ -40,11 +40,20 @@ type MessageRow = {
   recipient: ProfileSummary | ProfileSummary[] | null;
 };
 
+/** 收件匣預覽最多往回掃這麼多則訊息來分組——見下面的說明。 */
+const INBOX_SCAN_LIMIT = 500;
+
 /**
  * 站內私訊收件匣。direct_messages 沒有另外的 conversations 表,這裡直接
- * 撈出「所有跟我有關的訊息」(RLS 已經保證只會拿到我是寄件人或收件人的
- * 那些,不用另外加 .or 過濾),在應用層依對話對象分組,取每組最新一則
- * 當預覽、算未讀數。
+ * 撈出「跟我有關的最近 INBOX_SCAN_LIMIT 則訊息」(RLS 已經保證只會拿到我是
+ * 寄件人或收件人的那些,不用另外加 .or 過濾),在應用層依對話對象分組,
+ * 取每組最新一則當預覽、算未讀數。
+ *
+ * 這不是完美的分頁(沒有「上一頁/下一頁」),只是把原本「撈出這輩子所有
+ * 私訊」的查詢設一個上限,避免隨著訊息量成長而越查越慢。代價是:如果某個
+ * 對話的未讀數超過這個掃描範圍、或某個對話完全沒有落在最近 500 則裡,
+ * 可能會被少算/漏掉——真要做到準確無上限,需要另外一張 conversations
+ * 摘要表,這裡先不做這麼大的 schema 改動。
  */
 export default async function MessagesInboxPage() {
   const user = await requireUser();
@@ -56,6 +65,7 @@ export default async function MessagesInboxPage() {
       "sender_id, recipient_id, content, created_at, read_at, sender:profiles!direct_messages_sender_id_fkey(id, username, display_name, email, avatar_path), recipient:profiles!direct_messages_recipient_id_fkey(id, username, display_name, email, avatar_path)",
     )
     .order("created_at", { ascending: false })
+    .limit(INBOX_SCAN_LIMIT)
     .returns<MessageRow[]>();
 
   const conversations = new Map<

@@ -9,7 +9,80 @@ import {
   MESSAGE_ATTACHMENTS_BUCKET,
   MESSAGE_ATTACHMENT_MAX_BYTES,
   MESSAGE_ATTACHMENT_ALLOWED_TYPES,
+  MESSAGE_PAGE_SIZE,
+  getMessageAttachmentSignedUrl,
 } from "@/lib/messageAttachments";
+
+type RawMessageRow = {
+  id: string;
+  sender_id: string;
+  content: string;
+  created_at: string;
+  direct_message_attachments: {
+    id: string;
+    storage_path: string;
+    file_name: string;
+    content_type: string;
+    file_size: number;
+    kind: "image" | "file";
+  }[];
+};
+
+export type ResolvedMessage = {
+  id: string;
+  isMine: boolean;
+  content: string;
+  /** 已經格式化好、可以直接顯示的時間字串,原因見 MessageThread.tsx 的說明。 */
+  displayTime: string;
+  /** 分頁用的原始時間戳記(ISO),不是給畫面顯示的。 */
+  createdAtIso: string;
+  attachments: {
+    id: string;
+    kind: "image" | "file";
+    fileName: string;
+    url: string | null;
+    fileSize: number;
+  }[];
+};
+
+/**
+ * 把查出來的訊息列 + 附件簽名 URL 一起組成畫面要的格式。page.tsx(第一頁)
+ * 跟 loadOlderMessages(往前翻頁)共用這段邏輯,避免兩邊各寫一次。
+ */
+export async function resolveMessagesForDisplay(
+  rows: RawMessageRow[],
+  myUserId: string,
+): Promise<ResolvedMessage[]> {
+  const withUrls = await Promise.all(
+    rows.map(async (m) => ({
+      ...m,
+      attachments: await Promise.all(
+        m.direct_message_attachments.map(async (a) => ({
+          ...a,
+          url: await getMessageAttachmentSignedUrl(
+            a.storage_path,
+            a.kind === "file" ? a.file_name : undefined,
+          ),
+        })),
+      ),
+    })),
+  );
+
+  return withUrls.map((m) => ({
+    id: m.id,
+    isMine: m.sender_id === myUserId,
+    content: m.content,
+    displayTime: new Date(m.created_at).toLocaleString("zh-TW"),
+    createdAtIso: m.created_at,
+    attachments: m.attachments.map((a) => ({
+      id: a.id,
+      kind: a.kind,
+      fileName: a.file_name,
+      url: a.url,
+      fileSize: a.file_size,
+    })),
+  }));
+}
 
 export type SendMessageState =
   | { error: string }
@@ -156,4 +229,41 @@ export async function createMessageAttachmentUploadTicket(
   }
 
   return { path: data.path, token: data.token };
+}
+
+export type LoadOlderMessagesResult = {
+  messages: ResolvedMessage[];
+  hasMore: boolean;
+};
+
+/**
+ * 對話串往前翻頁——頁面第一次載入只撈最近 MESSAGE_PAGE_SIZE 則(見
+ * page.tsx),按「載入更早的訊息」才用這裡再往前撈一批,帶 beforeCreatedAt
+ * (目前畫面上最舊一則的時間戳記)當游標。避免整串對話不管多長每次都要
+ * 整個撈出來。
+ */
+export async function loadOlderMessages(
+  counterpartId: string,
+  beforeCreatedAt: string,
+): Promise<LoadOlderMessagesResult> {
+  const user = await requireUser();
+  const supabase = await createClient();
+
+  const { data: rows } = await supabase
+    .from("direct_messages")
+    .select(
+      "id, sender_id, content, created_at, direct_message_attachments(id, storage_path, file_name, content_type, file_size, kind)",
+    )
+    .or(
+      `and(sender_id.eq.${user.id},recipient_id.eq.${counterpartId}),and(sender_id.eq.${counterpartId},recipient_id.eq.${user.id})`,
+    )
+    .lt("created_at", beforeCreatedAt)
+    .order("created_at", { ascending: false })
+    .limit(MESSAGE_PAGE_SIZE + 1);
+
+  const allRows = rows ?? [];
+  const hasMore = allRows.length > MESSAGE_PAGE_SIZE;
+  const page = allRows.slice(0, MESSAGE_PAGE_SIZE).reverse();
+
+  return { messages: await resolveMessagesForDisplay(page, user.id), hasMore };
 }

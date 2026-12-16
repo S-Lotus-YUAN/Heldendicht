@@ -4,6 +4,12 @@ import type { AttachmentKind } from "@/lib/supabase/database.types";
 
 export const MESSAGE_ATTACHMENTS_BUCKET = "message-attachments";
 export const MESSAGE_ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
+/**
+ * 對話串一次載入幾則訊息——「載入更早的訊息」按一次就再撈這麼多。放在這個
+ * 檔案(而不是 actions/messages.ts)是因為那邊是 "use server",裡面只能
+ * export async function,放不了一般常數。
+ */
+export const MESSAGE_PAGE_SIZE = 40;
 
 export const MESSAGE_ATTACHMENT_ALLOWED_TYPES: Record<
   string,

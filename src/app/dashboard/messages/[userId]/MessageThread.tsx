@@ -1,8 +1,9 @@
 "use client";
 
-import { useOptimistic } from "react";
+import { useOptimistic, useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { ScrollToBottom } from "@/components/ScrollToBottom";
+import { loadOlderMessages } from "@/lib/actions/messages";
 import { MessageComposeForm } from "./MessageComposeForm";
 
 export type DisplayAttachment = {
@@ -24,6 +25,8 @@ export type DisplayMessage = {
    * (React error #418)。樂觀訊息因為 pending 時不會顯示這欄,留空字串即可。
    */
   displayTime: string;
+  /** 分頁用的原始時間戳記(ISO),「載入更早的訊息」要靠它當游標。 */
+  createdAtIso: string;
   attachments: DisplayAttachment[];
   /** 只有樂觀新增、還沒真的送出成功的訊息才會是 true。 */
   pending?: boolean;
@@ -45,23 +48,51 @@ function formatSize(bytes: number): string {
  */
 export function MessageThread({
   initialMessages,
+  hasMoreInitially,
   recipientId,
   myAvatarUrl,
   counterpartAvatarUrl,
 }: {
   initialMessages: DisplayMessage[];
+  hasMoreInitially: boolean;
   recipientId: string;
   myAvatarUrl: string | null;
   counterpartAvatarUrl: string | null;
 }) {
+  const [earlierMessages, setEarlierMessages] = useState<DisplayMessage[]>([]);
+  const [hasMore, setHasMore] = useState(hasMoreInitially);
+  const [loadingMore, setLoadingMore] = useState(false);
+
+  const baseMessages = earlierMessages.concat(initialMessages);
+
   const [messages, addOptimisticMessage] = useOptimistic(
-    initialMessages,
+    baseMessages,
     (state, newMessage: DisplayMessage) => [...state, newMessage],
   );
+
+  async function loadMore() {
+    const cursor = baseMessages[0]?.createdAtIso;
+    if (!cursor) return;
+    setLoadingMore(true);
+    const result = await loadOlderMessages(recipientId, cursor);
+    setEarlierMessages((prev) => [...result.messages, ...prev]);
+    setHasMore(result.hasMore);
+    setLoadingMore(false);
+  }
 
   return (
     <>
       <div className="mt-6 flex flex-col gap-2">
+        {hasMore && (
+          <button
+            type="button"
+            onClick={() => void loadMore()}
+            disabled={loadingMore}
+            className="self-center rounded-lg border border-border bg-surface px-3 py-1.5 text-xs text-muted-foreground transition hover:bg-muted disabled:opacity-50"
+          >
+            {loadingMore ? "載入中…" : "載入更早的訊息"}
+          </button>
+        )}
         {messages.length === 0 ? (
           <p className="text-sm text-muted-foreground">目前還沒有訊息,傳第一則打招呼吧。</p>
         ) : (
@@ -139,7 +170,9 @@ export function MessageThread({
       </div>
 
       <MessageComposeForm recipientId={recipientId} addOptimisticMessage={addOptimisticMessage} />
-      <ScrollToBottom key={messages.length} />
+      {/* key 刻意扣掉 earlierMessages.length——往前翻頁載入更早的訊息時
+          不該被拉回底部,只有新訊息(樂觀或真的)加到尾端時才要捲到底。 */}
+      <ScrollToBottom key={messages.length - earlierMessages.length} />
     </>
   );
 }
