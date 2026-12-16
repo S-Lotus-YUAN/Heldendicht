@@ -149,7 +149,7 @@ export function MessageComposeForm({ recipientId }: { recipientId: string }) {
         </ul>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <FilePickerField
           ref={fileInputRef}
           multiple
@@ -160,18 +160,18 @@ export function MessageComposeForm({ recipientId }: { recipientId: string }) {
             e.target.value = "";
           }}
         />
+        <button
+          type="submit"
+          disabled={pending || stillUploading}
+          className="w-fit shrink-0 rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground transition hover:bg-primary-hover disabled:opacity-50"
+        >
+          {pending ? "傳送中…" : stillUploading ? "附件上傳中…" : "傳送"}
+        </button>
       </div>
 
       {state && "error" in state && (
         <p className="text-sm text-danger">{state.error}</p>
       )}
-      <button
-        type="submit"
-        disabled={pending || stillUploading}
-        className="w-fit rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground transition hover:bg-primary-hover disabled:opacity-50"
-      >
-        {pending ? "傳送中…" : stillUploading ? "附件上傳中…" : "傳送"}
-      </button>
     </form>
   );
 }
