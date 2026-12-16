@@ -8,6 +8,7 @@ import { MESSAGE_PAGE_SIZE } from "@/lib/messageAttachments";
 import { resolveMessagesForDisplay } from "@/lib/actions/messages";
 import { Avatar } from "@/components/Avatar";
 import { MessageThread } from "./MessageThread";
+import { MarkThreadReadOnMount } from "./MarkThreadReadOnMount";
 
 export async function generateMetadata({
   params,
@@ -45,14 +46,6 @@ export default async function MessageThreadPage({
   const counterpartAvatarUrl = getProfileMediaPublicUrl(counterpart.avatar_path);
   const myAvatarUrl = getProfileMediaPublicUrl(myProfile?.avatar_path ?? null);
 
-  // 進到對話串就把對方傳給我、還沒讀的訊息標記已讀。
-  await supabase
-    .from("direct_messages")
-    .update({ read_at: new Date().toISOString() })
-    .eq("sender_id", counterpart.id)
-    .eq("recipient_id", user.id)
-    .is("read_at", null);
-
   // 只先撈最近 MESSAGE_PAGE_SIZE 則,避免對話一長每次進來都要整串載入;
   // 多撈一則(+1)用來判斷是否還有更早的訊息,不用另外下一次 count 查詢。
   const { data: messages } = await supabase
@@ -76,13 +69,18 @@ export default async function MessageThreadPage({
   const initialMessages = await resolveMessagesForDisplay(firstPage, user.id);
 
   return (
-    <div>
-      <Link href="/dashboard/messages" className="text-sm text-muted-foreground hover:underline">
-        ← 私訊
-      </Link>
-      <div className="mt-2 flex items-center gap-2">
+    <div className="flex h-full flex-col rounded-lg border border-border bg-surface">
+      <MarkThreadReadOnMount counterpartId={counterpart.id} />
+      <div className="flex shrink-0 items-center gap-2 border-b border-border p-4">
+        <Link
+          href="/dashboard/messages"
+          aria-label="返回對話列表"
+          className="mr-1 text-muted-foreground hover:text-foreground md:hidden"
+        >
+          ←
+        </Link>
         <Avatar url={counterpartAvatarUrl} />
-        <h1 className="text-2xl font-semibold">
+        <h1 className="text-lg font-semibold">
           {counterpart.username ? (
             <Link href={`/u/${counterpart.username}`} className="hover:underline">
               {label}

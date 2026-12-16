@@ -81,8 +81,8 @@ export function MessageThread({
   }
 
   return (
-    <>
-      <div className="mt-6 flex flex-col gap-2">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4">
         {hasMore && (
           <button
             type="button"
@@ -167,12 +167,13 @@ export function MessageThread({
             </div>
           ))
         )}
+        {/* key 刻意扣掉 earlierMessages.length——往前翻頁載入更早的訊息時
+            不該被拉回底部,只有新訊息(樂觀或真的)加到尾端時才要捲到底。
+            這個錨點留在可捲動區域「裡面」,捲的是訊息清單本身,不是整頁。 */}
+        <ScrollToBottom key={messages.length - earlierMessages.length} />
       </div>
 
       <MessageComposeForm recipientId={recipientId} addOptimisticMessage={addOptimisticMessage} />
-      {/* key 刻意扣掉 earlierMessages.length——往前翻頁載入更早的訊息時
-          不該被拉回底部,只有新訊息(樂觀或真的)加到尾端時才要捲到底。 */}
-      <ScrollToBottom key={messages.length - earlierMessages.length} />
-    </>
+    </div>
   );
 }

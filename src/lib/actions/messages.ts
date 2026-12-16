@@ -231,6 +231,31 @@ export async function createMessageAttachmentUploadTicket(
   return { path: data.path, token: data.token };
 }
 
+/**
+ * 進到對話串就把對方傳給我、還沒讀的訊息標記已讀。獨立成 server action
+ * (而不是像之前那樣直接在 [userId]/page.tsx render 時呼叫 supabase
+ * update)是因為現在私訊側欄的對話清單搬到 layout.tsx,同一個 layout
+ * 在同一組對話之間切換時不會重新 fetch(Next.js 把它當共用的父層
+ * segment 重用,見官方文件 guides/prefetching 的說明)。要讓側欄的未讀數
+ * 即時反映「剛剛點進來已經讀了」,必須透過 Server Action 呼叫
+ * revalidatePath——這個函式只能在 Server Action/Route Handler 裡呼叫,
+ * 不能直接在 Server Component render 過程中呼叫,所以改成由
+ * MarkThreadReadOnMount 這個 client component 在 mount 時呼叫它。
+ */
+export async function markThreadRead(counterpartId: string): Promise<void> {
+  const user = await requireUser();
+  const supabase = await createClient();
+
+  await supabase
+    .from("direct_messages")
+    .update({ read_at: new Date().toISOString() })
+    .eq("sender_id", counterpartId)
+    .eq("recipient_id", user.id)
+    .is("read_at", null);
+
+  revalidatePath("/dashboard/messages");
+}
+
 export type LoadOlderMessagesResult = {
   messages: ResolvedMessage[];
   hasMore: boolean;

@@ -149,7 +149,7 @@ export function MessageComposeForm({
     <form
       ref={formRef}
       action={formAction}
-      className="sticky bottom-0 mt-4 flex flex-col gap-2 border-t border-border bg-background pt-3 pb-1"
+      className="flex shrink-0 flex-col gap-2 border-t border-border p-4"
     >
       <input type="hidden" name="recipientId" value={recipientId} />
       <input type="hidden" name="attachments" value={JSON.stringify(readyAttachments)} />
