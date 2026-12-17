@@ -21,6 +21,7 @@ import { WorldAnnouncementsEditor } from "./WorldAnnouncementsEditor";
 import { WorldAnnouncementsSection } from "@/app/(site)/worlds/[slug]/WorldAnnouncementsSection";
 import { unwrapRelation } from "@/lib/unwrapRelation";
 import { resolveAnnouncementImages } from "@/lib/announcementImages";
+import { deriveWorldType, WORLD_TYPE_LABEL } from "@/lib/worldType";
 
 const RECENT_CHANGES_LIMIT = 8;
 
@@ -51,7 +52,7 @@ export default async function WorldDashboardPage({
   const { data: world } = await supabase
     .from("worlds")
     .select(
-      "id, slug, name, tagline, description, default_pc_quota, is_public, is_solo, banner_path, icon_path, owner_id, profiles!worlds_owner_id_fkey(display_name, username, email)",
+      "id, slug, name, tagline, description, default_pc_quota, is_public, is_solo, pc_auto_approve, npc_auto_approve, banner_path, icon_path, owner_id, profiles!worlds_owner_id_fkey(display_name, username, email)",
     )
     .eq("slug", slug)
     .maybeSingle();
@@ -257,7 +258,7 @@ export default async function WorldDashboardPage({
           <Badge variant={world.is_public ? "info" : "neutral"}>
             {world.is_public ? "公開" : "私人"}
           </Badge>
-          <Badge variant="neutral">{world.is_solo ? "個人寫作(paro)" : "多人共筆"}</Badge>
+          <Badge variant="neutral">{WORLD_TYPE_LABEL[deriveWorldType(world)]}</Badge>
           {collaborativePercent !== null && (
             <span className="hidden lg:inline-flex">
               <Badge variant="info">共筆比例 {collaborativePercent}%</Badge>

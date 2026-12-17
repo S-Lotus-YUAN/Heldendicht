@@ -130,7 +130,7 @@ export const CH2_CREATOR_STEPS: TourStep[] = [
   {
     id: "create-world-submit",
     title: "填好之後送出",
-    text: "名稱、slug 填好,其他欄位都可以先留預設值,按下面的「建立世界觀」送出——我們會在新世界觀頁面自動接著繼續導覽。",
+    text: "名稱、slug 填好,世界觀類型記得照實際情況選:企劃(共筆者的角色跟條目都要你審核過才生效)、Paro(共筆者建立角色直接生效,不用審核)、個人創作(不開放別人加入)。其他欄位可以先留預設值,按下面的「建立世界觀」送出——我們會在新世界觀頁面自動接著繼續導覽。",
     selector: '[data-tour="create-world-submit"]',
     href: () => "/dashboard/worlds/new",
     waitForCreation: true,

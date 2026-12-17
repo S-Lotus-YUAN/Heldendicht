@@ -2,6 +2,9 @@
 
 import { useActionState } from "react";
 import { createWorld } from "@/lib/actions/worlds";
+import { WORLD_TYPE_LABEL, WORLD_TYPE_DESCRIPTION, type WorldType } from "@/lib/worldType";
+
+const WORLD_TYPES: WorldType[] = ["project", "paro", "personal"];
 
 export function NewWorldForm() {
   const [state, formAction, pending] = useActionState(createWorld, undefined);
@@ -82,25 +85,24 @@ export function NewWorldForm() {
       </div>
 
       <fieldset className="flex flex-col gap-2">
-        <legend className="text-sm font-medium">模式</legend>
-        <label className="flex items-start gap-2 text-sm">
-          <input type="radio" name="isSolo" value="off" defaultChecked className="mt-1" />
-          <span>
-            多人共筆
-            <span className="block text-xs text-muted-foreground">
-              可以邀請其他人加入,一起投稿/審核內容。
+        <legend className="text-sm font-medium">世界觀類型</legend>
+        {WORLD_TYPES.map((type, i) => (
+          <label key={type} className="flex items-start gap-2 text-sm">
+            <input
+              type="radio"
+              name="worldType"
+              value={type}
+              defaultChecked={i === 0}
+              className="mt-1"
+            />
+            <span>
+              {WORLD_TYPE_LABEL[type]}
+              <span className="block text-xs text-muted-foreground">
+                {WORLD_TYPE_DESCRIPTION[type]}
+              </span>
             </span>
-          </span>
-        </label>
-        <label className="flex items-start gap-2 text-sm">
-          <input type="radio" name="isSolo" value="on" className="mt-1" />
-          <span>
-            個人寫作(paro)
-            <span className="block text-xs text-muted-foreground">
-              只有自己一個人寫,不開放別人加入,所有內容建立後直接生效,不用審核。
-            </span>
-          </span>
-        </label>
+          </label>
+        ))}
       </fieldset>
 
       <label className="flex items-center gap-2 text-sm">

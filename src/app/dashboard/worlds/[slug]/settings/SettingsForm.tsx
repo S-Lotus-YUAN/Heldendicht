@@ -2,6 +2,9 @@
 
 import { useActionState, useState } from "react";
 import { updateWorldSettings } from "@/lib/actions/worlds";
+import { deriveWorldType, WORLD_TYPE_LABEL, WORLD_TYPE_DESCRIPTION, type WorldType } from "@/lib/worldType";
+
+const WORLD_TYPES: WorldType[] = ["project", "paro", "personal"];
 
 export function SettingsForm({
   world,
@@ -23,7 +26,7 @@ export function SettingsForm({
     updateWorldSettings,
     undefined,
   );
-  const [isSolo, setIsSolo] = useState(world.is_solo);
+  const [worldType, setWorldType] = useState<WorldType>(() => deriveWorldType(world));
 
   return (
     <form action={formAction} className="mt-6 flex max-w-xl flex-col gap-4">
@@ -92,62 +95,28 @@ export function SettingsForm({
       </label>
 
       <fieldset className="flex flex-col gap-2">
-        <legend className="text-sm font-medium">模式</legend>
-        <label className="flex items-start gap-2 text-sm">
-          <input
-            type="radio"
-            name="isSolo"
-            value="off"
-            checked={!isSolo}
-            onChange={() => setIsSolo(false)}
-            className="mt-1"
-          />
-          <span>
-            多人共筆
-            <span className="block text-xs text-muted-foreground">
-              可以邀請其他人加入,一起投稿/審核內容。
+        <legend className="text-sm font-medium">世界觀類型</legend>
+        {WORLD_TYPES.map((type) => (
+          <label key={type} className="flex items-start gap-2 text-sm">
+            <input
+              type="radio"
+              name="worldType"
+              value={type}
+              checked={worldType === type}
+              onChange={() => setWorldType(type)}
+              className="mt-1"
+            />
+            <span>
+              {WORLD_TYPE_LABEL[type]}
+              <span className="block text-xs text-muted-foreground">
+                {WORLD_TYPE_DESCRIPTION[type]}
+                {type === "personal" &&
+                  "要切換成這個模式,世界觀裡不能有除了自己以外的其他成員。"}
+              </span>
             </span>
-          </span>
-        </label>
-        <label className="flex items-start gap-2 text-sm">
-          <input
-            type="radio"
-            name="isSolo"
-            value="on"
-            checked={isSolo}
-            onChange={() => setIsSolo(true)}
-            className="mt-1"
-          />
-          <span>
-            個人寫作(paro)
-            <span className="block text-xs text-muted-foreground">
-              只有自己一個人寫,不開放別人加入,所有內容建立後直接生效,不用審核。要切換成這個模式,世界觀裡不能有除了自己以外的其他成員。
-            </span>
-          </span>
-        </label>
+          </label>
+        ))}
       </fieldset>
-
-      {!isSolo && (
-        <>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              name="pcAutoApprove"
-              defaultChecked={world.pc_auto_approve}
-            />
-            PC 角色條目免審(開啟後,新建立的 PC 條目直接生效,不需要人工過審)
-          </label>
-
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              name="npcAutoApprove"
-              defaultChecked={world.npc_auto_approve}
-            />
-            NPC 角色條目免審(開啟後,新建立的 NPC 條目直接生效,不需要人工過審)
-          </label>
-        </>
-      )}
 
       {state && "error" in state && (
         <p className="text-sm text-danger">{state.error}</p>

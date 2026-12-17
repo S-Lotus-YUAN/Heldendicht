@@ -3,6 +3,7 @@ import Link from "next/link";
 import { requireUser } from "@/lib/dal";
 import { createClient } from "@/lib/supabase/server";
 import { unwrapRelation } from "@/lib/unwrapRelation";
+import { deriveWorldType, WORLD_TYPE_LABEL } from "@/lib/worldType";
 
 export const metadata: Metadata = { title: "全站世界觀列表" };
 
@@ -28,7 +29,7 @@ export default async function AdminWorldsPage() {
   const { data: worlds } = await supabase
     .from("worlds")
     .select(
-      "id, slug, name, is_public, is_solo, created_at, profiles!worlds_owner_id_fkey(display_name, username, email)",
+      "id, slug, name, is_public, is_solo, pc_auto_approve, npc_auto_approve, created_at, profiles!worlds_owner_id_fkey(display_name, username, email)",
     )
     .order("created_at", { ascending: false });
 
@@ -79,11 +80,9 @@ export default async function AdminWorldsPage() {
               >
                 {w.is_public ? "公開" : "私人"}
               </span>
-              {w.is_solo && (
-                <span className="rounded-full bg-badge-neutral-bg px-2 py-0.5 text-xs text-badge-neutral-fg">
-                  個人寫作
-                </span>
-              )}
+              <span className="rounded-full bg-badge-neutral-bg px-2 py-0.5 text-xs text-badge-neutral-fg">
+                {WORLD_TYPE_LABEL[deriveWorldType(w)]}
+              </span>
               <span className="text-xs text-muted-foreground">
                 {nodeCountByWorld.get(w.id) ?? 0} 條目 ・ {memberCountByWorld.get(w.id) ?? 0} 成員 ・ 主辦:
                 {owner?.display_name || owner?.username || owner?.email || "未知"} ・ 建立於{" "}

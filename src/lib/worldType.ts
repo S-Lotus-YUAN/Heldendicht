@@ -1,0 +1,49 @@
+/**
+ * 「企劃 / Paro / 個人創作」是給使用者看的分類,底層其實是 worlds 表
+ * 既有的 is_solo + pc_auto_approve + npc_auto_approve 三個欄位的組合,
+ * 沒有新增資料表欄位——這裡統一做雙向換算,UI(建立表單/設定頁/各種
+ * 徽章)跟 server action 都共用同一份邏輯,不要各自重複判斷。
+ *
+ * 企劃:多人共筆,角色跟條目一律要審核(對應資料庫既有的預設值)。
+ * Paro:多人共筆,但 PC/NPC 角色建立後直接生效,不用審核;角色以外的
+ *       條目(地點/物品等)維持跟企劃一樣要審核。
+ * 個人創作:就是原本的「個人寫作」(is_solo),不開放共筆。
+ */
+export type WorldType = "project" | "paro" | "personal";
+
+export const WORLD_TYPE_LABEL: Record<WorldType, string> = {
+  project: "企劃",
+  paro: "Paro",
+  personal: "個人創作",
+};
+
+export const WORLD_TYPE_DESCRIPTION: Record<WorldType, string> = {
+  project:
+    "可以邀請其他人加入共筆,但共筆者新增的角色跟條目都要先經過所屬創作者審核才會生效——適合共筆內容會直接影響世界觀正史的企劃。",
+  paro: "可以邀請其他人加入共筆,共筆者建立的 PC/NPC 角色直接生效、不用等審核;地點/物品等其他條目一樣要先審核——適合共筆內容主要是角色互動、較少動到世界觀本體的帕羅。",
+  personal: "只有自己一個人寫,不開放別人加入,所有內容建立後直接生效,不用審核。",
+};
+
+export function deriveWorldType(world: {
+  is_solo: boolean;
+  pc_auto_approve: boolean;
+  npc_auto_approve: boolean;
+}): WorldType {
+  if (world.is_solo) return "personal";
+  return world.pc_auto_approve && world.npc_auto_approve ? "paro" : "project";
+}
+
+export function worldTypeToFlags(type: WorldType): {
+  is_solo: boolean;
+  pc_auto_approve: boolean;
+  npc_auto_approve: boolean;
+} {
+  switch (type) {
+    case "personal":
+      return { is_solo: true, pc_auto_approve: false, npc_auto_approve: false };
+    case "paro":
+      return { is_solo: false, pc_auto_approve: true, npc_auto_approve: true };
+    case "project":
+      return { is_solo: false, pc_auto_approve: false, npc_auto_approve: false };
+  }
+}

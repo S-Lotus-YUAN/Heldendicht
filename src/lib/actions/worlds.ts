@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import * as z from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/dal";
+import { worldTypeToFlags } from "@/lib/worldType";
 
 export type WorldFormState =
   | { error: string }
@@ -23,9 +24,9 @@ const CreateWorldSchema = z.object({
   description: z.string(),
   defaultPcQuota: z.coerce.number().int().min(0, { error: "配額不能是負數" }),
   isPublic: z.boolean(),
-  // 「個人寫作」(paro/AU):一個人自己寫、不開放別人加入,所有節點自動
-  // 過審,見 guard_node_solo_auto_approve/guard_solo_world_single_member。
-  isSolo: z.boolean(),
+  // 企劃/Paro/個人創作,底層是 is_solo + pc_auto_approve + npc_auto_approve
+  // 三個欄位的組合,見 worldType.ts 的 worldTypeToFlags()。
+  worldType: z.enum(["project", "paro", "personal"]),
 });
 
 /**
@@ -46,7 +47,7 @@ export async function createWorld(
     description: formData.get("description") ?? "",
     defaultPcQuota: formData.get("defaultPcQuota") || 3,
     isPublic: formData.get("isPublic") === "on",
-    isSolo: formData.get("isSolo") === "on",
+    worldType: formData.get("worldType"),
   });
   if (!parsed.success) {
     return { fieldErrors: parsed.error.flatten().fieldErrors };
@@ -62,7 +63,7 @@ export async function createWorld(
       description: parsed.data.description || null,
       default_pc_quota: parsed.data.defaultPcQuota,
       is_public: parsed.data.isPublic,
-      is_solo: parsed.data.isSolo,
+      ...worldTypeToFlags(parsed.data.worldType),
       owner_id: user.id,
     })
     .select("slug")
@@ -83,8 +84,6 @@ export async function createWorld(
 const UpdateWorldSchema = CreateWorldSchema.omit({ slug: true }).extend({
   worldId: z.uuid(),
   worldSlug: z.string(),
-  pcAutoApprove: z.boolean(),
-  npcAutoApprove: z.boolean(),
 });
 
 /**
@@ -106,9 +105,7 @@ export async function updateWorldSettings(
     description: formData.get("description") ?? "",
     defaultPcQuota: formData.get("defaultPcQuota") || 0,
     isPublic: formData.get("isPublic") === "on",
-    pcAutoApprove: formData.get("pcAutoApprove") === "on",
-    npcAutoApprove: formData.get("npcAutoApprove") === "on",
-    isSolo: formData.get("isSolo") === "on",
+    worldType: formData.get("worldType"),
   });
   if (!parsed.success) {
     return { fieldErrors: parsed.error.flatten().fieldErrors };
@@ -124,9 +121,7 @@ export async function updateWorldSettings(
         description: parsed.data.description || null,
         default_pc_quota: parsed.data.defaultPcQuota,
         is_public: parsed.data.isPublic,
-        pc_auto_approve: parsed.data.pcAutoApprove,
-        npc_auto_approve: parsed.data.npcAutoApprove,
-        is_solo: parsed.data.isSolo,
+        ...worldTypeToFlags(parsed.data.worldType),
       },
       { count: "exact" },
     )
