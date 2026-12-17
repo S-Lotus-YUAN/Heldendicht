@@ -60,7 +60,7 @@ export function AnnouncementItem({
       </div>
       {isLong ? (
         <div className="mt-2">
-          <p className="whitespace-pre-wrap text-base text-muted-foreground">
+          <p className="whitespace-pre-wrap text-lg text-muted-foreground md:text-base">
             {buildAnnouncementExcerpt(announcement.content)}
           </p>
           <Link

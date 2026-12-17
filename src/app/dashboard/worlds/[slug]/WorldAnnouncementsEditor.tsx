@@ -234,7 +234,7 @@ function AnnouncementRow({
       </div>
       {isLongAnnouncement(announcement.content) ? (
         <div className="mt-2">
-          <p className="whitespace-pre-wrap text-base text-muted-foreground">
+          <p className="whitespace-pre-wrap text-lg text-muted-foreground md:text-base">
             {buildAnnouncementExcerpt(announcement.content)}
           </p>
           <Link

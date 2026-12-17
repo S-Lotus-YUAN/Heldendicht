@@ -233,13 +233,15 @@ const HEADING_SIZE: Record<"sm" | "base", Record<number, string>> = {
     5: "text-sm font-semibold",
     6: "text-sm font-semibold",
   },
+  // 行動裝置螢幕小、閱讀距離近,公告內文在手機上即使是 text-base 還是
+  // 偏小,所以行動端再大一號,md 以上斷點再縮回原本的大小。
   base: {
-    1: "text-xl font-semibold",
-    2: "text-lg font-semibold",
-    3: "text-base font-semibold",
-    4: "text-base font-semibold",
-    5: "text-base font-semibold",
-    6: "text-base font-semibold",
+    1: "text-2xl md:text-xl font-semibold",
+    2: "text-xl md:text-lg font-semibold",
+    3: "text-lg md:text-base font-semibold",
+    4: "text-lg md:text-base font-semibold",
+    5: "text-lg md:text-base font-semibold",
+    6: "text-lg md:text-base font-semibold",
   },
 };
 
@@ -272,7 +274,7 @@ function Paragraph({
   size: "sm" | "base";
 }) {
   return (
-    <p className={`mt-2 whitespace-pre-wrap ${size === "base" ? "text-base" : "text-sm"} text-muted-foreground first:mt-0`}>
+    <p className={`mt-2 whitespace-pre-wrap ${size === "base" ? "text-lg md:text-base" : "text-sm"} text-muted-foreground first:mt-0`}>
       {lines.map((line, i) => (
         <Fragment key={i}>
           {i > 0 && <br />}
@@ -297,7 +299,7 @@ function List({
   const Tag = ordered ? "ol" : "ul";
   return (
     <Tag
-      className={`mt-2 first:mt-0 ${ordered ? "list-decimal" : "list-disc"} pl-5 ${size === "base" ? "text-base" : "text-sm"} text-muted-foreground`}
+      className={`mt-2 first:mt-0 ${ordered ? "list-decimal" : "list-disc"} pl-5 ${size === "base" ? "text-lg md:text-base" : "text-sm"} text-muted-foreground`}
     >
       {items.map((item, i) => (
         <li key={i}>{renderInline(item, images)}</li>
