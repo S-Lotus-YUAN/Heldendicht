@@ -2,7 +2,13 @@
 
 import { useActionState, useState } from "react";
 import { updateWorldSettings } from "@/lib/actions/worlds";
-import { deriveWorldType, WORLD_TYPE_LABEL, WORLD_TYPE_DESCRIPTION, type WorldType } from "@/lib/worldType";
+import {
+  deriveWorldType,
+  getWorldTypeChangeWarning,
+  WORLD_TYPE_LABEL,
+  WORLD_TYPE_DESCRIPTION,
+  type WorldType,
+} from "@/lib/worldType";
 
 const WORLD_TYPES: WorldType[] = ["project", "paro", "personal"];
 
@@ -26,7 +32,9 @@ export function SettingsForm({
     updateWorldSettings,
     undefined,
   );
-  const [worldType, setWorldType] = useState<WorldType>(() => deriveWorldType(world));
+  const originalType = deriveWorldType(world);
+  const [worldType, setWorldType] = useState<WorldType>(originalType);
+  const typeChangeWarning = getWorldTypeChangeWarning(originalType, worldType);
 
   return (
     <form action={formAction} className="mt-6 flex max-w-xl flex-col gap-4">
@@ -117,6 +125,12 @@ export function SettingsForm({
           </label>
         ))}
       </fieldset>
+
+      {typeChangeWarning && (
+        <div className="rounded-lg border border-badge-pending-fg/30 bg-badge-pending-bg p-3 text-sm">
+          <p className="text-badge-pending-fg">⚠️ {typeChangeWarning}</p>
+        </div>
+      )}
 
       {state && "error" in state && (
         <p className="text-sm text-danger">{state.error}</p>

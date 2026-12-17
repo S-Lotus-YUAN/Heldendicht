@@ -33,6 +33,26 @@ export function deriveWorldType(world: {
   return world.pc_auto_approve && world.npc_auto_approve ? "paro" : "project";
 }
 
+/**
+ * 設定頁切換世界觀類型時,要提醒主辦這個改動實際上會影響什麼權限——
+ * 不同的轉換方向(企劃⇄Paro、切進/切出個人創作)影響不一樣,所以分開
+ * 寫,不是單一句通用警告。回傳 null 代表沒有實際切換(選到跟現在一樣
+ * 的類型),不用顯示警告。
+ */
+export function getWorldTypeChangeWarning(from: WorldType, to: WorldType): string | null {
+  if (from === to) return null;
+  if (to === "personal") {
+    return "切換成「個人創作」之後,世界觀會變成不開放共筆。如果目前還有除了你以外的其他成員,儲存時會失敗,要先把他們移出世界觀才能切換成功。";
+  }
+  if (from === "personal") {
+    return `切換成「${WORLD_TYPE_LABEL[to]}」之後,世界觀會開放邀請其他人加入共筆。`;
+  }
+  if (to === "paro") {
+    return "切換成「Paro」之後,之後共筆者新建立的 PC/NPC 角色會直接生效,不需要你審核;已經審核過的角色不受影響。";
+  }
+  return "切換成「企劃」之後,之後共筆者新建立的 PC/NPC 角色要先經過你審核才會生效;已經生效的角色不會被收回重新審核。";
+}
+
 export function worldTypeToFlags(type: WorldType): {
   is_solo: boolean;
   pc_auto_approve: boolean;
