@@ -81,8 +81,12 @@ export function ProfileDetailsForm({
             <input
               id={SOCIAL_FIELD_NAME[platform.key]}
               name={SOCIAL_FIELD_NAME[platform.key]}
-              type="url"
-              placeholder="https://"
+              type={platform.key === "discord" ? "text" : "url"}
+              placeholder={
+                platform.key === "discord"
+                  ? "Discord 使用者名稱 / ID 或 https://"
+                  : "https://"
+              }
               defaultValue={socialLinks[platform.key] ?? ""}
               className="rounded-lg border border-border bg-surface px-3 py-2 text-sm"
             />

@@ -10,10 +10,23 @@ import {
   type WorldType,
 } from "@/lib/worldType";
 
+import {
+  WORLD_SOCIAL_PLATFORMS,
+  type WorldSocialLinks,
+  type WorldSocialPlatformKey,
+} from "@/lib/socialLinks";
+
 const WORLD_TYPES: WorldType[] = ["project", "paro", "personal"];
+
+const WORLD_SOCIAL_FIELD_NAME: Record<WorldSocialPlatformKey, string> = {
+  discord: "socialDiscord",
+  instagram: "socialInstagram",
+  facebook: "socialFacebook",
+};
 
 export function SettingsForm({
   world,
+  socialLinks,
 }: {
   world: {
     id: string;
@@ -27,6 +40,7 @@ export function SettingsForm({
     npc_auto_approve: boolean;
     is_solo: boolean;
   };
+  socialLinks: WorldSocialLinks;
 }) {
   const [state, formAction, pending] = useActionState(
     updateWorldSettings,
@@ -77,6 +91,28 @@ export function SettingsForm({
           defaultValue={world.description ?? ""}
           className="rounded-lg border border-border bg-surface px-3 py-2"
         />
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <span className="text-sm font-medium">外部社群連結(選填,會顯示在世界觀主頁)</span>
+        {WORLD_SOCIAL_PLATFORMS.map((platform) => (
+          <div key={platform.key} className="flex flex-col gap-1">
+            <label
+              htmlFor={WORLD_SOCIAL_FIELD_NAME[platform.key]}
+              className="text-xs text-muted-foreground"
+            >
+              {platform.label}
+            </label>
+            <input
+              id={WORLD_SOCIAL_FIELD_NAME[platform.key]}
+              name={WORLD_SOCIAL_FIELD_NAME[platform.key]}
+              type={platform.key === "instagram" ? "text" : "url"}
+              placeholder={platform.placeholder}
+              defaultValue={socialLinks[platform.key] ?? ""}
+              className="rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+            />
+          </div>
+        ))}
       </div>
 
       <div className="flex flex-col gap-1">
@@ -134,6 +170,11 @@ export function SettingsForm({
 
       {state && "error" in state && (
         <p className="text-sm text-danger">{state.error}</p>
+      )}
+      {state && "fieldErrors" in state && (
+        <p className="text-sm text-danger">
+          {Object.values(state.fieldErrors).flat()[0]}
+        </p>
       )}
 
       <button

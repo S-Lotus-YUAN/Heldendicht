@@ -81,9 +81,25 @@ export async function createWorld(
   redirect(`/dashboard/worlds/${data.slug}?new=1`);
 }
 
+const WorldSocialUrlSchema = z.union([
+  z.url({ protocol: /^https?$/, error: "請輸入有效的網址(需包含 http:// 或 https://)" }),
+  z.literal(""),
+]);
+
+const WorldInstagramSchema = z.union([
+  z.url({ protocol: /^https?$/, error: "請輸入有效的網址(需包含 http:// 或 https://)" }),
+  z.string().trim().regex(/^@?[a-zA-Z0-9._]{1,30}$/, {
+    error: "Instagram 請填寫 @帳號 或完整的 https:// 網址",
+  }),
+  z.literal(""),
+]);
+
 const UpdateWorldSchema = CreateWorldSchema.omit({ slug: true }).extend({
   worldId: z.uuid(),
   worldSlug: z.string(),
+  socialDiscord: WorldSocialUrlSchema,
+  socialInstagram: WorldInstagramSchema,
+  socialFacebook: WorldSocialUrlSchema,
 });
 
 /**
@@ -106,10 +122,18 @@ export async function updateWorldSettings(
     defaultPcQuota: formData.get("defaultPcQuota") || 0,
     isPublic: formData.get("isPublic") === "on",
     worldType: formData.get("worldType"),
+    socialDiscord: formData.get("socialDiscord") ?? "",
+    socialInstagram: formData.get("socialInstagram") ?? "",
+    socialFacebook: formData.get("socialFacebook") ?? "",
   });
   if (!parsed.success) {
     return { fieldErrors: parsed.error.flatten().fieldErrors };
   }
+
+  const socialLinks: Record<string, string> = {};
+  if (parsed.data.socialDiscord) socialLinks.discord = parsed.data.socialDiscord;
+  if (parsed.data.socialInstagram) socialLinks.instagram = parsed.data.socialInstagram;
+  if (parsed.data.socialFacebook) socialLinks.facebook = parsed.data.socialFacebook;
 
   const supabase = await createClient();
   const { error, count } = await supabase
@@ -121,6 +145,7 @@ export async function updateWorldSettings(
         description: parsed.data.description || null,
         default_pc_quota: parsed.data.defaultPcQuota,
         is_public: parsed.data.isPublic,
+        social_links: socialLinks,
         ...worldTypeToFlags(parsed.data.worldType),
       },
       { count: "exact" },
@@ -138,6 +163,7 @@ export async function updateWorldSettings(
     return { error: "你沒有權限修改這個世界觀的設定" };
   }
 
+  revalidatePath(`/worlds/${parsed.data.worldSlug}`);
   revalidatePath(`/dashboard/worlds/${parsed.data.worldSlug}`);
   revalidatePath(`/dashboard/worlds/${parsed.data.worldSlug}/settings`);
   return undefined;

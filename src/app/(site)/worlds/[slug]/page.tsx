@@ -15,6 +15,7 @@ import { WorldRulesTab } from "./WorldRulesTab";
 import { WorldRecentChangesTab } from "./WorldRecentChangesTab";
 import { WorldSidebar } from "./WorldSidebar";
 import { WorldQuickBar } from "./WorldQuickBar";
+import { WorldSocialLinksBar } from "@/components/WorldSocialLinksBar";
 import { WorldAnnouncementsSection } from "./WorldAnnouncementsSection";
 import { unwrapRelation } from "@/lib/unwrapRelation";
 import { resolveAnnouncementImages } from "@/lib/announcementImages";
@@ -68,7 +69,7 @@ export default async function WorldPage({
   const { data: world } = await supabase
     .from("worlds")
     .select(
-      "id, name, tagline, description, default_pc_quota, is_public, is_solo, pc_auto_approve, npc_auto_approve, banner_path, icon_path, owner_id, profiles!worlds_owner_id_fkey(display_name, username)",
+      "id, name, tagline, description, default_pc_quota, is_public, is_solo, pc_auto_approve, npc_auto_approve, banner_path, icon_path, social_links, owner_id, profiles!worlds_owner_id_fkey(display_name, username)",
     )
     .eq("slug", slug)
     .maybeSingle();
@@ -220,6 +221,8 @@ export default async function WorldPage({
 
         <WorldQuickBar worldSlug={slug} isLoggedIn={Boolean(user)} />
       </div>
+
+      <WorldSocialLinksBar socialLinks={world.social_links} />
 
       {/* 電腦版把這幾個數字挪回側邊欄用文字列呈現,這裡的卡片只在手機版顯示。 */}
       <div className="mt-6 lg:hidden">

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/dal";
 import { createClient } from "@/lib/supabase/server";
 import { getWorldMediaSignedUrl } from "@/lib/worldMedia";
+import { parseWorldSocialLinks } from "@/lib/socialLinks";
 import { SettingsForm } from "./SettingsForm";
 import { WorldMediaUpload } from "./WorldMediaUpload";
 import { WorldDeletionRequestForm } from "./WorldDeletionRequestForm";
@@ -32,7 +33,7 @@ export default async function WorldSettingsPage({
   const { data: world } = await supabase
     .from("worlds")
     .select(
-      "id, slug, name, tagline, description, default_pc_quota, is_public, pc_auto_approve, npc_auto_approve, is_solo, banner_path, icon_path",
+      "id, slug, name, tagline, description, default_pc_quota, is_public, pc_auto_approve, npc_auto_approve, is_solo, banner_path, icon_path, social_links",
     )
     .eq("slug", slug)
     .maybeSingle();
@@ -70,7 +71,7 @@ export default async function WorldSettingsPage({
     <div>
       <BackLink slug={slug} />
       <h1 className="mt-2 text-2xl font-semibold">世界觀設定</h1>
-      <SettingsForm world={world} />
+      <SettingsForm world={world} socialLinks={parseWorldSocialLinks(world.social_links)} />
 
       <h2 className="mt-10 text-lg font-semibold">世界觀首頁橫幅 / Icon</h2>
       <div className="mt-4 flex flex-wrap gap-6">

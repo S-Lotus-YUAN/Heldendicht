@@ -12,7 +12,7 @@ import { FollowButton } from "@/components/FollowButton";
 import { FollowListCard, type FollowProfile } from "@/components/FollowListCard";
 import { UnfollowButton } from "./UnfollowButton";
 import { unwrapRelation, toRelationArray } from "@/lib/unwrapRelation";
-import { SOCIAL_PLATFORMS, parseSocialLinks } from "@/lib/socialLinks";
+import { SOCIAL_PLATFORMS, isHttpUrl, parseSocialLinks } from "@/lib/socialLinks";
 import { loadProfilePosts } from "@/lib/actions/profilePosts";
 import { ProfilePostsList } from "@/components/ProfilePostsList";
 
@@ -249,17 +249,27 @@ export default async function PublicProfilePage({
           if (entries.length === 0) return null;
           return (
             <div className="mt-3 flex flex-wrap gap-2">
-              {entries.map((p) => (
-                <a
-                  key={p.key}
-                  href={links[p.key]}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="rounded-full border border-border bg-surface px-3 py-1 text-xs transition hover:bg-muted"
-                >
-                  {p.label}
-                </a>
-              ))}
+              {entries.map((p) => {
+                const value = links[p.key]!;
+                return isHttpUrl(value) ? (
+                  <a
+                    key={p.key}
+                    href={value}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rounded-full border border-border bg-surface px-3 py-1 text-xs transition hover:bg-muted"
+                  >
+                    {p.label}
+                  </a>
+                ) : (
+                  <span
+                    key={p.key}
+                    className="rounded-full border border-border bg-surface px-3 py-1 text-xs"
+                  >
+                    {p.label}：{value}
+                  </span>
+                );
+              })}
             </div>
           );
         })()}

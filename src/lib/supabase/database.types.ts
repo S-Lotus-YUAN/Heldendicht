@@ -325,6 +325,7 @@ export type Database = {
           is_solo: boolean;
           story_timeline_year_start: number | null;
           story_timeline_year_end: number | null;
+          social_links: Json;
           created_at: string;
           updated_at: string;
         };

@@ -28,6 +28,14 @@ const SocialUrlSchema = z.union([
   z.literal(""),
 ]);
 
+const DiscordFieldSchema = z.union([
+  z.url({ protocol: /^https?$/, error: "請輸入有效的網址(需包含 http:// 或 https://)" }),
+  z.string().trim().regex(/^[^\s<>:/]{1,100}$/, {
+    error: "Discord 請填寫使用者名稱 / ID(不含空白),或完整的 https:// 網址",
+  }),
+  z.literal(""),
+]);
+
 const UpdateProfileSchema = z.object({
   displayName: z.string().trim().max(50, { error: "暱稱最多 50 字" }),
   username: z.union([UsernameSchema, z.literal("")]),
@@ -35,7 +43,7 @@ const UpdateProfileSchema = z.object({
   socialX: SocialUrlSchema,
   socialInstagram: SocialUrlSchema,
   socialPlurk: SocialUrlSchema,
-  socialDiscord: SocialUrlSchema,
+  socialDiscord: DiscordFieldSchema,
   socialOther: SocialUrlSchema,
 });
 

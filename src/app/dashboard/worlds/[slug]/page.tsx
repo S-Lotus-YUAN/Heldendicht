@@ -15,6 +15,7 @@ import { WorldRulesTab } from "@/app/(site)/worlds/[slug]/WorldRulesTab";
 import { WorldRecentChangesTab } from "@/app/(site)/worlds/[slug]/WorldRecentChangesTab";
 import { WorldSidebar } from "@/app/(site)/worlds/[slug]/WorldSidebar";
 import { WorldQuickBar } from "@/app/(site)/worlds/[slug]/WorldQuickBar";
+import { WorldSocialLinksBar } from "@/components/WorldSocialLinksBar";
 import { NewWorldOnboarding } from "./NewWorldOnboarding";
 import { WorldAdminLinks } from "./WorldAdminLinks";
 import { WorldAnnouncementsEditor } from "./WorldAnnouncementsEditor";
@@ -52,7 +53,7 @@ export default async function WorldDashboardPage({
   const { data: world } = await supabase
     .from("worlds")
     .select(
-      "id, slug, name, tagline, description, default_pc_quota, is_public, is_solo, pc_auto_approve, npc_auto_approve, banner_path, icon_path, owner_id, profiles!worlds_owner_id_fkey(display_name, username, email)",
+      "id, slug, name, tagline, description, default_pc_quota, is_public, is_solo, pc_auto_approve, npc_auto_approve, banner_path, icon_path, social_links, owner_id, profiles!worlds_owner_id_fkey(display_name, username, email)",
     )
     .eq("slug", slug)
     .maybeSingle();
@@ -268,6 +269,8 @@ export default async function WorldDashboardPage({
 
         <WorldQuickBar worldSlug={world.slug} />
       </div>
+
+      <WorldSocialLinksBar socialLinks={world.social_links} />
 
       {isNewlyCreated && (
         <div data-tour="new-world-onboarding">
