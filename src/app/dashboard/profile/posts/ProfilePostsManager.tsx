@@ -7,6 +7,12 @@ import {
   loadProfilePosts,
   type ProfilePostWithMeta,
 } from "@/lib/actions/profilePosts";
+import {
+  createProfilePostAttachmentUploadTicket,
+  finalizeProfilePostAttachmentUpload,
+} from "@/lib/actions/profilePostAttachments";
+import { updateProfilePost } from "@/lib/actions/profilePosts";
+import { createClient } from "@/lib/supabase/client";
 import { ProfilePostCard } from "@/components/ProfilePostCard";
 import type { MarkdownImage } from "@/components/MarkdownText";
 
@@ -30,22 +36,69 @@ export function ProfilePostsManager({
   const formRef = useRef<HTMLFormElement>(null);
   const [createError, setCreateError] = useState<string | null>(null);
   const [createPending, setCreatePending] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [posts, setPosts] = useState(initialPosts);
   const [hasMore, setHasMore] = useState(initialHasMore);
   const [images, setImages] = useState(initialImages);
   const [isLoadingMore, startLoadMore] = useTransition();
 
+  async function uploadImage(
+    postId: string,
+    file: File,
+  ): Promise<{ error: string } | { id: string; url: string; fileName: string }> {
+    const ticket = await createProfilePostAttachmentUploadTicket(postId, file.type, file.size);
+    if ("error" in ticket) return ticket;
+    const supabase = createClient();
+    const { error: uploadError } = await supabase.storage
+      .from("profile-post-attachments")
+      .uploadToSignedUrl(ticket.path, ticket.token, file, { contentType: file.type });
+    if (uploadError) return { error: "上傳失敗,請稍後再試" };
+    return finalizeProfilePostAttachmentUpload(postId, ticket.path, file.name, file.type, file.size);
+  }
+
   async function submitCreate(formData: FormData) {
     setCreatePending(true);
     setCreateError(null);
+    const files = Array.from(fileInputRef.current?.files ?? []);
     const result = await createProfilePost(undefined, formData);
     if (result && "error" in result) {
       setCreateError(result.error);
     } else if (result && "fieldErrors" in result) {
       setCreateError(Object.values(result.fieldErrors).flat()[0]);
     } else if (result && "post" in result) {
-      setPosts((prev) => [result.post, ...prev]);
+      let post = result.post;
+      // 動態要先存在才有 post id 可以掛附件,所以先發文,再逐張上傳並把圖片語法補進內文。
+      if (files.length > 0) {
+        const tokens: string[] = [];
+        const added = new Map<string, MarkdownImage>();
+        let failure: string | null = null;
+        for (const file of files) {
+          const up = await uploadImage(post.id, file);
+          if ("error" in up) {
+            failure = up.error;
+            break;
+          }
+          tokens.push(`{{image:${up.id}}}`);
+          added.set(up.id, { url: up.url, fileName: up.fileName });
+        }
+        if (tokens.length > 0) {
+          const newContent = `${post.content}\n\n${tokens.join("\n\n")}`;
+          const fd = new FormData();
+          fd.set("postId", post.id);
+          fd.set("content", newContent);
+          fd.set("visibility", post.visibility);
+          const upd = await updateProfilePost(undefined, fd);
+          if (upd && ("error" in upd || "fieldErrors" in upd)) {
+            failure = "動態已發布,但圖片無法插入內文";
+          } else {
+            post = { ...post, content: newContent };
+            setImages((prev) => new Map([...prev, ...added]));
+          }
+        }
+        if (failure) setCreateError(`動態已發布,但有圖片上傳失敗:${failure}`);
+      }
+      setPosts((prev) => [post, ...prev]);
       formRef.current?.reset();
     }
     setCreatePending(false);
@@ -87,6 +140,16 @@ export function ProfilePostsManager({
           rows={3}
           className="rounded-lg border border-border bg-surface px-3 py-1.5 text-sm"
         />
+        <label className="flex items-center gap-2 text-sm text-muted-foreground">
+          附加圖片(PNG / JPEG / WebP,每張 10MB 內)
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            accept="image/png,image/jpeg,image/webp"
+            className="text-xs"
+          />
+        </label>
         <fieldset className="flex gap-4 text-sm">
           <label className="flex items-center gap-1">
             <input type="radio" name="visibility" value="public" defaultChecked />
