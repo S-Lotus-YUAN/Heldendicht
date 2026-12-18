@@ -3,9 +3,11 @@
 import { revalidatePath } from "next/cache";
 import * as z from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { requireUser, getCurrentUser } from "@/lib/dal";
 import { unwrapRelation } from "@/lib/unwrapRelation";
 import { resolveProfilePostImages } from "@/lib/profilePostImages";
+import { PROFILE_POST_ATTACHMENTS_BUCKET } from "@/lib/attachments";
 import type { PostVisibility } from "@/lib/supabase/database.types";
 import type { MarkdownImage } from "@/components/MarkdownText";
 
@@ -260,8 +262,14 @@ export async function updateProfilePost(
 }
 
 export async function deleteProfilePost(postId: string): Promise<void> {
-  await requireUser();
+  const user = await requireUser();
   const supabase = await createClient();
+
+  const { data: attachments } = await supabase
+    .from("profile_post_attachments")
+    .select("storage_path")
+    .eq("post_id", postId);
+
   const { error, count } = await supabase
     .from("profile_posts")
     .delete({ count: "exact" })
@@ -270,8 +278,23 @@ export async function deleteProfilePost(postId: string): Promise<void> {
     throw new Error("刪除失敗,或你沒有權限");
   }
 
+  const paths = (attachments ?? []).map((a) => a.storage_path).filter(Boolean);
+  if (paths.length > 0) {
+    const admin = createAdminClient();
+    await admin.storage.from(PROFILE_POST_ATTACHMENTS_BUCKET).remove(paths);
+  }
+
   revalidatePath("/dashboard/profile/posts");
   revalidatePath("/dashboard/feed");
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("username")
+    .eq("id", user.id)
+    .maybeSingle();
+  if (profile?.username) {
+    revalidatePath(`/u/${profile.username}`);
+    revalidatePath(`/u/${profile.username}/posts`);
+  }
 }
 
 export type LikeResult = { error: string } | { ok: true };

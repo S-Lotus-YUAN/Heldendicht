@@ -34,17 +34,27 @@ export default async function WorldsPage({
       : "updated";
 
   const supabase = await createClient();
-  let worldsQuery = supabase
-    .from("worlds")
-    .select("id, slug, name, tagline, description, banner_path, icon_path, created_at, updated_at");
+  const WORLD_SELECT =
+    "id, slug, name, tagline, description, banner_path, icon_path, created_at, updated_at";
+  let worldRows;
   if (q) {
     const escaped = q.replace(/[%_\\]/g, (m) => `\\${m}`);
-    worldsQuery = worldsQuery.or(
-      `name.ilike.%${escaped}%,tagline.ilike.%${escaped}%,description.ilike.%${escaped}%`,
-    );
+    const pattern = `%${escaped}%`;
+    const [{ data: byName }, { data: byTagline }, { data: byDesc }] = await Promise.all([
+      supabase.from("worlds").select(WORLD_SELECT).ilike("name", pattern),
+      supabase.from("worlds").select(WORLD_SELECT).ilike("tagline", pattern),
+      supabase.from("worlds").select(WORLD_SELECT).ilike("description", pattern),
+    ]);
+    const seen = new Set<string>();
+    worldRows = [...(byName ?? []), ...(byTagline ?? []), ...(byDesc ?? [])].filter((w) => {
+      if (seen.has(w.id)) return false;
+      seen.add(w.id);
+      return true;
+    });
+  } else {
+    const { data: worlds } = await supabase.from("worlds").select(WORLD_SELECT);
+    worldRows = worlds ?? [];
   }
-  const { data: worlds } = await worldsQuery;
-  const worldRows = worlds ?? [];
   const worldIds = worldRows.map((w) => w.id);
 
   const [{ data: nodeRows }, { data: memberRows }, mediaUrls] = await Promise.all([

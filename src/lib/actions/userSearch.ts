@@ -29,15 +29,35 @@ export async function searchUsers(query: string): Promise<UserSearchResult[]> {
   const supabase = await createClient();
 
   // 跳脫 ILIKE 萬用字元,避免使用者輸入的 % _ \ 被當成 pattern 語法。
+  // 分兩次參數化 .ilike() 查詢再合併去重,不要把使用者輸入組進 PostgREST
+  // 的 .or() 字串——避免 `,`/`.`/`(` 等保留字元注入額外欄位條件(例如探測 email)。
   const escaped = trimmedQuery.replace(/[%_\\]/g, (m) => `\\${m}`);
-  const { data: profiles } = await supabase
-    .from("profiles")
-    .select("id, username, display_name, avatar_path, bio")
-    .neq("id", user.id)
-    .or(`username.ilike.%${escaped}%,display_name.ilike.%${escaped}%`)
-    .limit(RESULT_LIMIT);
+  const pattern = `%${escaped}%`;
+  const [{ data: byUsername }, { data: byDisplayName }] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("id, username, display_name, avatar_path, bio")
+      .neq("id", user.id)
+      .ilike("username", pattern)
+      .limit(RESULT_LIMIT),
+    supabase
+      .from("profiles")
+      .select("id, username, display_name, avatar_path, bio")
+      .neq("id", user.id)
+      .ilike("display_name", pattern)
+      .limit(RESULT_LIMIT),
+  ]);
 
-  if (!profiles || profiles.length === 0) return [];
+  const seen = new Set<string>();
+  const profiles = [...(byUsername ?? []), ...(byDisplayName ?? [])]
+    .filter((p) => {
+      if (seen.has(p.id)) return false;
+      seen.add(p.id);
+      return true;
+    })
+    .slice(0, RESULT_LIMIT);
+
+  if (profiles.length === 0) return [];
 
   const { data: followingRows } = await supabase
     .from("follows")

@@ -138,7 +138,21 @@ export async function suspendUser(
   }
 
   const admin = createAdminClient();
-  await admin.auth.admin.updateUserById(userId, { ban_duration: "876000h" });
+  const { error: banError } = await admin.auth.admin.updateUserById(userId, {
+    ban_duration: "876000h",
+  });
+  if (banError) {
+    await supabase
+      .from("profiles")
+      .update({
+        is_suspended: false,
+        suspended_at: null,
+        suspended_by: null,
+        suspended_reason: null,
+      })
+      .eq("id", userId);
+    throw new Error("停權失敗,無法鎖定 Auth 帳號");
+  }
 
   await logStaffAction({
     actorId: actor.id,
@@ -159,6 +173,12 @@ export async function unsuspendUser(userId: string, revalidatePathStr: string): 
     throw new Error("只有站務管理員可以使用這個功能");
   }
 
+  const { data: prev } = await supabase
+    .from("profiles")
+    .select("is_suspended, suspended_at, suspended_by, suspended_reason")
+    .eq("id", userId)
+    .maybeSingle();
+
   const { error, count } = await supabase
     .from("profiles")
     .update(
@@ -176,7 +196,23 @@ export async function unsuspendUser(userId: string, revalidatePathStr: string): 
   }
 
   const admin = createAdminClient();
-  await admin.auth.admin.updateUserById(userId, { ban_duration: "none" });
+  const { error: unbanError } = await admin.auth.admin.updateUserById(userId, {
+    ban_duration: "none",
+  });
+  if (unbanError) {
+    if (prev) {
+      await supabase
+        .from("profiles")
+        .update({
+          is_suspended: prev.is_suspended,
+          suspended_at: prev.suspended_at,
+          suspended_by: prev.suspended_by,
+          suspended_reason: prev.suspended_reason,
+        })
+        .eq("id", userId);
+    }
+    throw new Error("解除停權失敗,無法解鎖 Auth 帳號");
+  }
 
   await logStaffAction({
     actorId: actor.id,

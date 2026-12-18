@@ -277,7 +277,7 @@ export function ProfilePostCard({
             (liked ? "border-primary/40 text-primary" : "border-border bg-background hover:bg-muted")
           }
         >
-          <AnimatePresence>
+          <AnimatePresence initial={false}>
             {liked && (
               <motion.span
                 aria-hidden

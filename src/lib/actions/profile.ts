@@ -24,7 +24,7 @@ const UsernameSchema = z
   });
 
 const SocialUrlSchema = z.union([
-  z.url({ error: "請輸入有效的網址(需包含 https://)" }),
+  z.url({ protocol: /^https?$/, error: "請輸入有效的網址(需包含 http:// 或 https://)" }),
   z.literal(""),
 ]);
 

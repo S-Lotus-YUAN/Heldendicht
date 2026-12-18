@@ -110,7 +110,7 @@ function renderInline(text: string, images?: Map<string, MarkdownImage>): ReactN
     if (match[1] !== undefined) {
       const label = match[1];
       const url = match[2];
-      if (url.startsWith("/")) {
+      if (url.startsWith("/") && !url.startsWith("//")) {
         parts.push(
           <Link
             key={key++}

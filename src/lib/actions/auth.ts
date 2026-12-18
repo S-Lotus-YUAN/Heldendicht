@@ -296,6 +296,14 @@ export async function completePasswordReset(
     return { error: "修改密碼失敗,請稍後再試" };
   }
 
+  // 跟 changePassword 一樣清掉可能存在的強制改密碼旗標並換發新 token,
+  // 避免被站務設過強制改密碼的使用者走忘記密碼流程後仍被 proxy.ts 攔截。
+  const admin = createAdminClient();
+  await admin.auth.admin.updateUserById(user.id, {
+    app_metadata: { force_password_change: false },
+  });
+  await supabase.auth.refreshSession();
+
   revalidatePath("/", "layout"); // 見 login() 裡同一行的說明
   redirect("/dashboard");
 }

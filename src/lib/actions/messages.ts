@@ -281,6 +281,9 @@ export async function loadOlderMessages(
   beforeCreatedAt: string,
 ): Promise<LoadOlderMessagesResult> {
   const user = await requireUser();
+  if (!z.uuid().safeParse(counterpartId).success) {
+    return { messages: [], hasMore: false };
+  }
   const supabase = await createClient();
 
   const { data: rows } = await supabase

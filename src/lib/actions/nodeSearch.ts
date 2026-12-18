@@ -69,26 +69,45 @@ export async function searchWorldNodes(
 
   const supabase = await createClient();
 
-  let request = supabase
-    .from("nodes")
-    .select("id, title, slug, node_type, content, updated_at")
-    .eq("world_id", worldId)
-    .eq("is_placeholder", false)
-    .order("updated_at", { ascending: false })
-    .limit(RESULT_LIMIT);
+  const baseQuery = () => {
+    let q = supabase
+      .from("nodes")
+      .select("id, title, slug, node_type, content, updated_at")
+      .eq("world_id", worldId)
+      .eq("is_placeholder", false)
+      .order("updated_at", { ascending: false })
+      .limit(RESULT_LIMIT);
+    if (nodeType !== "all") {
+      q = q.eq("node_type", nodeType);
+    }
+    return q;
+  };
 
+  let data;
   if (trimmedQuery) {
-    // 跳脫 ILIKE 萬用字元,避免使用者輸入的 % _ \ 被當成 pattern 語法。
+    // 跳脫 ILIKE 萬用字元,並分開用參數化 .ilike() 查詢再合併,避免 PostgREST
+    // .or() 字串把輸入裡的 `,`/`(` 等保留字元解析成額外條件。
     const escaped = trimmedQuery.replace(/[%_\\]/g, (m) => `\\${m}`);
-    request = request.or(`title.ilike.%${escaped}%,content.ilike.%${escaped}%`);
+    const pattern = `%${escaped}%`;
+    const [byTitle, byContent] = await Promise.all([
+      baseQuery().ilike("title", pattern),
+      baseQuery().ilike("content", pattern),
+    ]);
+    if (byTitle.error && byContent.error) return [];
+    const seen = new Set<string>();
+    data = [...(byTitle.data ?? []), ...(byContent.data ?? [])]
+      .filter((n) => {
+        if (seen.has(n.id)) return false;
+        seen.add(n.id);
+        return true;
+      })
+      .sort((a, b) => (a.updated_at < b.updated_at ? 1 : a.updated_at > b.updated_at ? -1 : 0))
+      .slice(0, RESULT_LIMIT);
+  } else {
+    const res = await baseQuery();
+    if (res.error || !res.data) return [];
+    data = res.data;
   }
-
-  if (nodeType !== "all") {
-    request = request.eq("node_type", nodeType);
-  }
-
-  const { data, error } = await request;
-  if (error || !data) return [];
 
   return data.map((node) => ({
     id: node.id,

@@ -19,7 +19,7 @@ export function parseSocialLinks(value: unknown): SocialLinks {
   const result: SocialLinks = {};
   for (const { key } of SOCIAL_PLATFORMS) {
     const raw = (value as Record<string, unknown>)[key];
-    if (typeof raw === "string" && raw) result[key] = raw;
+    if (typeof raw === "string" && /^https?:\/\//i.test(raw)) result[key] = raw;
   }
   return result;
 }
