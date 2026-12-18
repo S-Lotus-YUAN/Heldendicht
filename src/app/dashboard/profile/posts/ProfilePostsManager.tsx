@@ -14,6 +14,7 @@ import {
 import { updateProfilePost } from "@/lib/actions/profilePosts";
 import { createClient } from "@/lib/supabase/client";
 import { ProfilePostCard } from "@/components/ProfilePostCard";
+import { FilePickerField } from "@/components/FilePickerField";
 import type { MarkdownImage } from "@/components/MarkdownText";
 
 /**
@@ -140,16 +141,17 @@ export function ProfilePostsManager({
           rows={3}
           className="rounded-lg border border-border bg-surface px-3 py-1.5 text-sm"
         />
-        <label className="flex items-center gap-2 text-sm text-muted-foreground">
-          附加圖片(PNG / JPEG / WebP,每張 10MB 內)
-          <input
+        <div className="flex flex-col gap-1.5">
+          <span className="text-xs text-muted-foreground">
+            附加圖片（PNG / JPEG / WebP，每張 10MB 內）
+          </span>
+          <FilePickerField
             ref={fileInputRef}
-            type="file"
             multiple
             accept="image/png,image/jpeg,image/webp"
-            className="text-xs"
+            label="選擇圖片"
           />
-        </label>
+        </div>
         <fieldset className="flex gap-4 text-sm">
           <label className="flex items-center gap-1">
             <input type="radio" name="visibility" value="public" defaultChecked />
