@@ -738,8 +738,7 @@ body {
   display: none;
 }
 :root:not([data-art-theme]) .hero-script,
-:root[data-art-theme="script"] .hero-script,
-:root[data-art-theme="gazette"] .hero-script {
+:root[data-art-theme="script"] .hero-script {
   display: block;
 }
 :root[data-art-theme="field"] .hero-field {
@@ -755,6 +754,9 @@ body {
   display: block;
 }
 :root[data-art-theme="almanac"] .hero-almanac {
+  display: block;
+}
+:root[data-art-theme="gazette"] .hero-gazette {
   display: block;
 }
 
@@ -1078,8 +1080,7 @@ body {
   display: none;
 }
 :root:not([data-art-theme]) .node-hero-script,
-:root[data-art-theme="script"] .node-hero-script,
-:root[data-art-theme="gazette"] .node-hero-script {
+:root[data-art-theme="script"] .node-hero-script {
   display: block;
 }
 :root[data-art-theme="field"] .node-hero-field {
@@ -1097,6 +1098,9 @@ body {
 :root[data-art-theme="almanac"] .node-hero-almanac {
   display: block;
 }
+:root[data-art-theme="gazette"] .node-hero-gazette {
+  display: block;
+}
 
 .node-hero-script-masthead {
   background: #1a1917;
@@ -1109,14 +1113,13 @@ body {
 
 /* ============================================================
    角色節點的「生平時間線」依主題切換 —— 同上面 node-identity 那組,
-   六份一起渲染,CSS 決定哪份可見。
+   七份一起渲染,CSS 決定哪份可見。
 ============================================================= */
 .char-timeline-variant {
   display: none;
 }
 :root:not([data-art-theme]) .char-timeline-script,
-:root[data-art-theme="script"] .char-timeline-script,
-:root[data-art-theme="gazette"] .char-timeline-script {
+:root[data-art-theme="script"] .char-timeline-script {
   display: block;
 }
 :root[data-art-theme="field"] .char-timeline-field {
@@ -1132,6 +1135,9 @@ body {
   display: block;
 }
 :root[data-art-theme="almanac"] .char-timeline-almanac {
+  display: block;
+}
+:root[data-art-theme="gazette"] .char-timeline-gazette {
   display: block;
 }
 

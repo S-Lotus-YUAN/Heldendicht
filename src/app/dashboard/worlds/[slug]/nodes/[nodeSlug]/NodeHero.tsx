@@ -298,6 +298,34 @@ export function NodeHero({
           {quote}
         </div>
       </div>
+
+      {/* ---------- 07 報紙手帳:專題剪報 ---------- */}
+      <div className="node-hero-variant node-hero-gazette overflow-hidden border border-border bg-surface">
+        <div className="flex items-center justify-between border-b-2 border-border px-4 py-1.5 text-[11px] uppercase tracking-[0.16em] [font-family:var(--font-gazette-mono),ui-monospace,monospace]">
+          <span className="text-muted-foreground">
+            {characterType ? "Character Dossier" : "Archive Dispatch"}
+          </span>
+          <span className="font-bold text-primary">專題報導</span>
+        </div>
+        <HeroFrame
+          outerClassName=""
+          coverUrl={coverUrl}
+          coverWrapperClassName="relative aspect-[16/5] w-full overflow-hidden border-b border-border"
+          coverImgClassName="absolute inset-0 h-full w-full object-cover"
+          avatarUrl={avatarUrl}
+          avatarOverlapClassName="absolute z-10 -bottom-8 left-6 h-20 w-20 border-2 border-border bg-surface p-0.5 object-cover shadow-sm"
+          avatarInlineClassName="mb-3 h-16 w-16 border border-border bg-surface p-0.5 object-cover"
+          bodyClassName="px-6 py-6"
+          bodyWithOverlapClassName="px-6 pt-12 pb-6"
+          name={name}
+          nameClassName="font-display text-2xl font-bold tracking-tight sm:text-3xl"
+          typeBadge={typeBadge}
+          statusBadges={statusBadges}
+          metaLine={metaLine}
+          metaClassName="mt-1 text-xs text-muted-foreground"
+          quote={quote}
+        />
+      </div>
     </>
   );
 }

@@ -224,6 +224,38 @@ export function WorldHero({
           </div>
         </div>
       </div>
+
+      {/* ---------- 07 報紙手帳:報頭專刊 ---------- */}
+      <div className="hero-variant hero-gazette border-y-2 border-border bg-surface px-6 py-7">
+        <div className="flex items-center justify-between border-b border-border pb-2 text-[11px] uppercase tracking-[0.18em] text-muted-foreground [font-family:var(--font-gazette-mono),ui-monospace,monospace]">
+          <span>Heldendicht · World Edition</span>
+          <span className="text-primary font-bold">頭版專刊</span>
+        </div>
+        <div className="mt-4 flex items-center gap-4">
+          {iconUrl && (
+            // eslint-disable-next-line @next/next/no-img-element -- signed URL,無法用 next/image 白名單網域
+            <img
+              src={iconUrl}
+              alt=""
+              className="h-14 w-14 shrink-0 border border-border object-cover"
+            />
+          )}
+          <div>
+            <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">{name}</h1>
+            {tagline && (
+              <p className="mt-2 border-l-2 border-primary pl-3 text-sm italic text-muted-foreground">
+                {tagline}
+              </p>
+            )}
+          </div>
+        </div>
+        {bannerUrl && (
+          <div className="mt-5 border border-border bg-background p-1">
+            {/* eslint-disable-next-line @next/next/no-img-element -- signed URL,無法用 next/image 白名單網域 */}
+            <img src={bannerUrl} alt="" className="max-h-56 w-full object-cover" />
+          </div>
+        )}
+      </div>
     </>
   );
 }

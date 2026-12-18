@@ -264,6 +264,23 @@ export function CharacterTimelineDisplay({ events }: { events: TimelineEventItem
           currentDescriptionClassName="text-sm text-primary"
         />
       </div>
+
+      {/* ---------- 07 報紙手帳:紀事年表 ---------- */}
+      <div className="char-timeline-variant char-timeline-gazette border border-border bg-surface p-5">
+        <div className="mb-4 flex items-baseline justify-between border-b-2 border-border pb-2">
+          <h2 className="font-display text-lg font-bold">生平時間線</h2>
+          <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary [font-family:var(--font-gazette-mono),ui-monospace,monospace]">
+            CHRONICLE
+          </span>
+        </div>
+        <DotTimeline
+          events={events}
+          labelClassName="text-xs uppercase tracking-wider text-muted-foreground [font-family:var(--font-gazette-mono),ui-monospace,monospace]"
+          currentLabelClassName="text-xs font-bold uppercase tracking-wider text-primary [font-family:var(--font-gazette-mono),ui-monospace,monospace]"
+          descriptionClassName="text-sm leading-relaxed"
+          currentDescriptionClassName="text-sm font-medium leading-relaxed text-primary"
+        />
+      </div>
     </>
   );
 }
