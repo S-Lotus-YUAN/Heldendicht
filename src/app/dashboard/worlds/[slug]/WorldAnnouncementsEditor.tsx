@@ -208,7 +208,7 @@ function AnnouncementRow({
   const edited = announcement.updated_at !== announcement.created_at;
 
   return (
-    <div className="sticky-note announcement-note rounded-lg border border-border bg-surface p-3">
+    <div className="sticky-note readable-note rounded-lg border border-border bg-surface p-3">
       <div className="flex flex-wrap items-center gap-3">
         <span className="font-display font-medium">{announcement.title}</span>
         <span className="text-xs text-muted-foreground">

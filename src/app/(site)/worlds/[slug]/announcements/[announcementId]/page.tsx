@@ -75,7 +75,7 @@ export default async function AnnouncementDetailPage({
         ← 返回世界概覽
       </Link>
 
-      <article className="sticky-note announcement-note mt-4 rounded-lg border border-border bg-surface p-6">
+      <article className="sticky-note readable-note mt-4 rounded-lg border border-border bg-surface p-6">
         <div className="flex flex-wrap items-baseline gap-2">
           <h1 className="font-display text-xl font-semibold">{announcement.title}</h1>
           <span className="text-xs text-muted-foreground">

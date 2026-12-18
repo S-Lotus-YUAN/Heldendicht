@@ -169,7 +169,7 @@ export function ProfilePostCard({
   const authorLabel = post.author?.display_name || post.author?.username || "使用者";
 
   return (
-    <div className="sticky-note rounded-lg border border-border bg-surface p-3">
+    <div className="sticky-note readable-note rounded-lg border border-border bg-surface p-3">
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         {showAuthor &&
           (post.author?.username ? (
