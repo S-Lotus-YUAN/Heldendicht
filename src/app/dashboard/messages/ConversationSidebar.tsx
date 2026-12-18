@@ -1,12 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useSelectedLayoutSegment } from "next/navigation";
+import { useSelectedLayoutSegments } from "next/navigation";
 import { useState } from "react";
 import { Avatar } from "@/components/Avatar";
+import { CreateGroupModal } from "./CreateGroupModal";
 
 export type ConversationSummaryForDisplay = {
-  id: string;
+  key: string;
+  kind: "dm" | "group";
+  href: string;
   label: string;
   avatarUrl: string | null;
   lastPreview: string;
@@ -16,7 +19,7 @@ export type ConversationSummaryForDisplay = {
 };
 
 /**
- * 私訊側欄:對話清單。跟右側的訊息串掛在同一個 layout 底下,換對話
+ * 訊息側欄:對話與群組清單。跟右側的訊息串掛在同一個 layout 底下,換對話
  * 不會讓這個清單跟著重新掛載或重新查詢——只有右側的內容換掉。
  */
 export function ConversationSidebar({
@@ -24,8 +27,15 @@ export function ConversationSidebar({
 }: {
   conversations: ConversationSummaryForDisplay[];
 }) {
-  const activeId = useSelectedLayoutSegment();
+  const segments = useSelectedLayoutSegments();
+  const activeKey =
+    segments[0] === "groups" && segments[1]
+      ? `group:${segments[1]}`
+      : segments[0]
+        ? `dm:${segments[0]}`
+        : null;
   const [filter, setFilter] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
 
   const trimmed = filter.trim().toLowerCase();
   const filtered = trimmed
@@ -35,13 +45,22 @@ export function ConversationSidebar({
   return (
     <div className="flex h-full flex-col rounded-lg border border-border bg-surface">
       <div className="shrink-0 border-b border-border p-4">
-        <h1 className="text-xl font-semibold">私訊</h1>
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="text-xl font-semibold">訊息</h1>
+          <button
+            type="button"
+            onClick={() => setCreateOpen(true)}
+            className="rounded-lg border border-border px-2.5 py-1 text-xs font-medium hover:bg-muted"
+          >
+            + 群組
+          </button>
+        </div>
         {conversations.length > 0 && (
           <input
             type="text"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            placeholder="搜尋對話…"
+            placeholder="搜尋對話或群組…"
             className="mt-3 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
           />
         )}
@@ -50,26 +69,32 @@ export function ConversationSidebar({
       <div className="flex-1 overflow-y-auto p-2">
         {conversations.length === 0 ? (
           <p className="p-2 text-sm text-muted-foreground">
-            目前還沒有任何對話。到別人的個人頁面點「私訊」就可以開始。
+            目前還沒有任何對話。到別人的個人頁面點「私訊」，或按右上角「+ 群組」開始。
           </p>
         ) : filtered.length === 0 ? (
           <p className="p-2 text-sm text-muted-foreground">沒有符合的對話。</p>
         ) : (
           <div className="flex flex-col gap-1">
             {filtered.map((c) => {
-              const active = c.id === activeId;
+              const active = c.key === activeKey;
               const unread = c.unreadCount > 0;
               return (
                 <Link
-                  key={c.id}
-                  href={`/dashboard/messages/${c.id}`}
+                  key={c.key}
+                  href={c.href}
                   className={
                     "flex items-center gap-3 rounded-lg px-3 py-2.5 transition hover:bg-muted " +
                     (active ? "bg-muted" : unread ? "bg-primary/5" : "")
                   }
                 >
                   <div className="relative shrink-0">
-                    <Avatar url={c.avatarUrl} />
+                    {c.kind === "group" ? (
+                      <div className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-muted text-xs font-semibold">
+                        群
+                      </div>
+                    ) : (
+                      <Avatar url={c.avatarUrl} />
+                    )}
                     {unread && (
                       <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-badge-danger-bg ring-2 ring-surface" />
                     )}
@@ -107,6 +132,8 @@ export function ConversationSidebar({
           </div>
         )}
       </div>
+
+      <CreateGroupModal open={createOpen} onClose={() => setCreateOpen(false)} />
     </div>
   );
 }

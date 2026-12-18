@@ -22,7 +22,7 @@ export async function generateMetadata({
     .maybeSingle();
   if (!counterpart) return {};
   const name = counterpart.display_name || counterpart.username || counterpart.email || "使用者";
-  return { title: `${name} ｜ 私訊` };
+  return { title: `${name} ｜ 訊息` };
 }
 
 export default async function MessageThreadPage({

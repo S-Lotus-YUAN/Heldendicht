@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { UserSearchBox } from "@/components/UserSearchBox";
 
-export const metadata: Metadata = { title: "私訊" };
+export const metadata: Metadata = { title: "訊息" };
 
 /**
  * 還沒選擇任何對話時,右側顯示的空狀態——對話清單本身在 layout.tsx

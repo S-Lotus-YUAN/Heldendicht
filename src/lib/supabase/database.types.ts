@@ -1682,10 +1682,97 @@ export type Database = {
           },
         ];
       };
+      message_groups: {
+        Row: {
+          id: string;
+          name: string;
+          created_by: string;
+          created_at: string;
+        };
+        Insert: Partial<Database["public"]["Tables"]["message_groups"]["Row"]> & {
+          name: string;
+          created_by: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["message_groups"]["Row"]>;
+        Relationships: [
+          {
+            foreignKeyName: "message_groups_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      message_group_members: {
+        Row: {
+          group_id: string;
+          user_id: string;
+          joined_at: string;
+          last_read_at: string;
+        };
+        Insert: Partial<
+          Database["public"]["Tables"]["message_group_members"]["Row"]
+        > & {
+          group_id: string;
+          user_id: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["message_group_members"]["Row"]
+        >;
+        Relationships: [
+          {
+            foreignKeyName: "message_group_members_group_id_fkey";
+            columns: ["group_id"];
+            isOneToOne: false;
+            referencedRelation: "message_groups";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "message_group_members_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      group_messages: {
+        Row: {
+          id: string;
+          group_id: string;
+          sender_id: string;
+          content: string;
+          created_at: string;
+        };
+        Insert: Partial<Database["public"]["Tables"]["group_messages"]["Row"]> & {
+          group_id: string;
+          sender_id: string;
+          content: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["group_messages"]["Row"]>;
+        Relationships: [
+          {
+            foreignKeyName: "group_messages_group_id_fkey";
+            columns: ["group_id"];
+            isOneToOne: false;
+            referencedRelation: "message_groups";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "group_messages_sender_id_fkey";
+            columns: ["sender_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: Record<string, never>;
     Functions: {
       is_site_admin: { Args: Record<string, never>; Returns: boolean };
+      is_message_group_member: { Args: { p_group_id: string }; Returns: boolean };
       world_role: { Args: { p_world_id: string }; Returns: WorldRole | null };
       is_world_member: { Args: { p_world_id: string }; Returns: boolean };
       is_world_staff: { Args: { p_world_id: string }; Returns: boolean };

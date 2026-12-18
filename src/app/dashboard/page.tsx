@@ -99,7 +99,7 @@ export default async function DashboardPage() {
           className="flex flex-col gap-1 rounded-lg border border-border bg-surface p-4 hover:border-primary"
         >
           <span className="font-medium">
-            ✉️ 私訊
+            ✉️ 訊息
             {(unreadMessageCount ?? 0) > 0 && (
               <span className="ml-2 rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground">
                 {unreadMessageCount} 則未讀

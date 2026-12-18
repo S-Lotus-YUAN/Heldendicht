@@ -58,14 +58,20 @@ export default async function MessagesLayout({
   const user = await requireUser();
   const supabase = await createClient();
 
-  const { data: rows } = await supabase
-    .from("direct_messages")
-    .select(
-      "sender_id, recipient_id, content, created_at, read_at, sender:profiles!direct_messages_sender_id_fkey(id, username, display_name, email, avatar_path), recipient:profiles!direct_messages_recipient_id_fkey(id, username, display_name, email, avatar_path)",
-    )
-    .order("created_at", { ascending: false })
-    .limit(INBOX_SCAN_LIMIT)
-    .returns<MessageRow[]>();
+  const [{ data: rows }, { data: groupMemberships }] = await Promise.all([
+    supabase
+      .from("direct_messages")
+      .select(
+        "sender_id, recipient_id, content, created_at, read_at, sender:profiles!direct_messages_sender_id_fkey(id, username, display_name, email, avatar_path), recipient:profiles!direct_messages_recipient_id_fkey(id, username, display_name, email, avatar_path)",
+      )
+      .order("created_at", { ascending: false })
+      .limit(INBOX_SCAN_LIMIT)
+      .returns<MessageRow[]>(),
+    supabase
+      .from("message_group_members")
+      .select("group_id, last_read_at, message_groups(id, name, created_at)")
+      .eq("user_id", user.id),
+  ]);
 
   const conversations = new Map<
     string,
@@ -92,15 +98,72 @@ export default async function MessagesLayout({
     }
   }
 
-  const summaries: ConversationSummaryForDisplay[] = Array.from(conversations.entries()).map(
-    ([id, c]) => ({
-      id,
+  const groupIds = (groupMemberships ?? []).map((m) => m.group_id);
+  const groupMessagesMap = new Map<
+    string,
+    { lastContent: string; lastAt: string; unreadCount: number }
+  >();
+  if (groupIds.length > 0) {
+    const lastReadByGroup = new Map(
+      (groupMemberships ?? []).map((m) => [m.group_id, m.last_read_at]),
+    );
+    const { data: gRows } = await supabase
+      .from("group_messages")
+      .select("group_id, sender_id, content, created_at")
+      .in("group_id", groupIds)
+      .order("created_at", { ascending: false })
+      .limit(INBOX_SCAN_LIMIT);
+
+    for (const gm of gRows ?? []) {
+      if (!groupMessagesMap.has(gm.group_id)) {
+        groupMessagesMap.set(gm.group_id, {
+          lastContent: gm.content,
+          lastAt: gm.created_at,
+          unreadCount: 0,
+        });
+      }
+      const lastRead = lastReadByGroup.get(gm.group_id);
+      if (gm.sender_id !== user.id && lastRead && gm.created_at > lastRead) {
+        groupMessagesMap.get(gm.group_id)!.unreadCount += 1;
+      }
+    }
+  }
+
+  const combined: Array<ConversationSummaryForDisplay & { sortAt: string }> = [
+    ...Array.from(conversations.entries()).map(([id, c]) => ({
+      key: `dm:${id}`,
+      kind: "dm" as const,
+      href: `/dashboard/messages/${id}`,
       label: c.counterpart.display_name || c.counterpart.username || c.counterpart.email || "未知使用者",
       avatarUrl: getProfileMediaPublicUrl(c.counterpart.avatar_path),
       lastPreview: c.lastContent || "[附件]",
       lastAtDisplay: formatConversationDate(c.lastAt),
       unreadCount: c.unreadCount,
+      sortAt: c.lastAt,
+    })),
+    ...(groupMemberships ?? []).flatMap((m) => {
+      const group = unwrapRelation(m.message_groups);
+      if (!group) return [];
+      const stats = groupMessagesMap.get(group.id);
+      const sortAt = stats?.lastAt ?? group.created_at;
+      return [
+        {
+          key: `group:${group.id}`,
+          kind: "group" as const,
+          href: `/dashboard/messages/groups/${group.id}`,
+          label: group.name,
+          avatarUrl: null,
+          lastPreview: stats?.lastContent || "尚無訊息",
+          lastAtDisplay: formatConversationDate(sortAt),
+          unreadCount: stats?.unreadCount ?? 0,
+          sortAt,
+        },
+      ];
     }),
+  ].sort((a, b) => (a.sortAt < b.sortAt ? 1 : a.sortAt > b.sortAt ? -1 : 0));
+
+  const summaries: ConversationSummaryForDisplay[] = combined.map(
+    ({ sortAt: _sortAt, ...rest }) => rest,
   );
 
   return (
