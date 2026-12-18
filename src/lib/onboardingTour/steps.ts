@@ -94,9 +94,9 @@ export const CH1_STEPS: TourStep[] = [
   {
     id: "messages-icon",
     title: "私下聊聊:站內私訊",
-    text: "想私下跟創作者或其他玩家討論,不想留公開留言的話,可以用私訊——這裡就是入口。",
+    text: "想私下跟創作者或其他玩家討論,不想留公開留言的話,可以用私訊——後台首頁的「私訊」卡片就是入口。",
     selector: '[data-tour="messages-icon"]',
-    href: () => "/dashboard/messages",
+    href: () => "/dashboard",
     available: (ctx) => ctx.isLoggedIn,
     checklistItem: "messages",
   },

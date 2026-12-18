@@ -86,6 +86,31 @@ export default async function DashboardPage() {
         />
       </div>
 
+      <nav aria-label="快速入口" className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Link
+          href="/dashboard/feed"
+          className="flex flex-col gap-1 rounded-lg border border-border bg-surface p-4 hover:border-primary"
+        >
+          <span className="font-medium">📰 動態</span>
+          <span className="text-sm text-muted-foreground">看你追蹤的人與世界觀的最新動態</span>
+        </Link>
+        <Link
+          href="/dashboard/messages"
+          data-tour="messages-icon"
+          className="flex flex-col gap-1 rounded-lg border border-border bg-surface p-4 hover:border-primary"
+        >
+          <span className="font-medium">
+            ✉️ 私訊
+            {(unreadMessageCount ?? 0) > 0 && (
+              <span className="ml-2 rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground">
+                {unreadMessageCount} 則未讀
+              </span>
+            )}
+          </span>
+          <span className="text-sm text-muted-foreground">跟創作者或其他玩家私下聊聊</span>
+        </Link>
+      </nav>
+
       <DashboardWorldsSection ownedWorlds={ownedWorlds} joinedWorlds={joinedWorlds} />
 
       {isSiteAdmin && (
