@@ -11,6 +11,7 @@ import {
   NODE_IMAGE_MAX_BYTES,
   NODE_MEDIA_ALLOWED_TYPES,
 } from "@/lib/nodeMedia";
+import { isOwnedStoragePath } from "@/lib/storagePath";
 
 export type NodeMediaFormState = { error: string } | undefined;
 export type UploadTicketResult =
@@ -102,6 +103,9 @@ export async function finalizeNodeMediaUpload(
 ): Promise<NodeMediaFormState> {
   const { supabase, ok, error } = await requireNodeEditAccess(nodeId, kind);
   if (!ok) return { error: error ?? `只有能編輯這個條目的人可以上傳${KIND_LABEL[kind]}` };
+  if (!isOwnedStoragePath(path, `${nodeId}/${kind}-`)) {
+    return { error: "無效的圖片路徑,請重新上傳" };
+  }
 
   const oldPath =
     kind === "image"
@@ -144,7 +148,7 @@ export async function finalizeNodeMediaUpload(
     return { error: "更新失敗,請稍後再試" };
   }
 
-  if (oldPath) {
+  if (oldPath && oldPath !== path) {
     const admin = createAdminClient();
     await admin.storage.from(NODE_MEDIA_BUCKET).remove([oldPath]);
   }

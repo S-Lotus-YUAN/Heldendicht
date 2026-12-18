@@ -10,6 +10,7 @@ import {
   PROFILE_MEDIA_MAX_BYTES,
   PROFILE_MEDIA_ALLOWED_TYPES,
 } from "@/lib/profileMedia";
+import { isOwnedStoragePath } from "@/lib/storagePath";
 
 export type ProfileFormState =
   | { error: string }
@@ -188,6 +189,9 @@ export async function finalizeProfileMediaUpload(
 ): Promise<ProfileFormState> {
   const user = await requireUser();
   const column = KIND_COLUMN[kind];
+  if (!isOwnedStoragePath(path, `${user.id}/${column}-`)) {
+    return { error: "無效的圖片路徑,請重新上傳" };
+  }
 
   const supabase = await createClient();
   const { data: profile } = await supabase
@@ -211,7 +215,7 @@ export async function finalizeProfileMediaUpload(
   }
 
   const oldPath = profile?.[column];
-  if (oldPath) {
+  if (oldPath && oldPath !== path) {
     const admin = createAdminClient();
     await admin.storage.from(PROFILE_MEDIA_BUCKET).remove([oldPath]);
   }

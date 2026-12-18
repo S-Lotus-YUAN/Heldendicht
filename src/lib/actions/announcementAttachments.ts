@@ -9,6 +9,7 @@ import {
   ANNOUNCEMENT_ATTACHMENT_MAX_BYTES,
   ANNOUNCEMENT_ATTACHMENT_ALLOWED_TYPES,
 } from "@/lib/attachments";
+import { isOwnedStoragePath } from "@/lib/storagePath";
 
 export type FinalizeAnnouncementAttachmentResult =
   | { error: string }
@@ -103,9 +104,10 @@ export async function finalizeAnnouncementAttachmentUpload(
     : { data: false };
 
   if (!announcement || !isStaff) {
-    const admin = createAdminClient();
-    await admin.storage.from(ANNOUNCEMENT_ATTACHMENTS_BUCKET).remove([path]);
     return { error: "你沒有權限編輯這則公告,無法上傳圖片" };
+  }
+  if (!isOwnedStoragePath(path, `${announcement.world_id}/${announcementId}/`)) {
+    return { error: "無效的檔案路徑,請重新上傳" };
   }
 
   const { data: attachment, error: insertError } = await supabase

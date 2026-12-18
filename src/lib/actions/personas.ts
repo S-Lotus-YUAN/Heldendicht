@@ -11,6 +11,7 @@ import {
   PROFILE_MEDIA_MAX_BYTES,
   PROFILE_MEDIA_ALLOWED_TYPES,
 } from "@/lib/profileMedia";
+import { isOwnedStoragePath } from "@/lib/storagePath";
 
 export type PersonaFormState =
   | { error: string }
@@ -225,6 +226,9 @@ export async function finalizePersonaAvatarUpload(
   if (!persona || persona.owner_id !== user.id) {
     return { error: "找不到這個角色,或這不是你的角色" };
   }
+  if (!isOwnedStoragePath(path, `${user.id}/persona-${personaId}-`)) {
+    return { error: "無效的圖片路徑,請重新上傳" };
+  }
 
   const { error: updateError, count } = await supabase
     .from("character_personas")
@@ -238,7 +242,7 @@ export async function finalizePersonaAvatarUpload(
     return { error: "更新失敗,請稍後再試" };
   }
 
-  if (persona.avatar_path) {
+  if (persona.avatar_path && persona.avatar_path !== path) {
     const admin = createAdminClient();
     await admin.storage.from(PROFILE_MEDIA_BUCKET).remove([persona.avatar_path]);
   }

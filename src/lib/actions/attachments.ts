@@ -9,6 +9,7 @@ import {
   NODE_ATTACHMENT_MAX_BYTES,
   NODE_ATTACHMENT_ALLOWED_TYPES,
 } from "@/lib/attachments";
+import { isOwnedStoragePath } from "@/lib/storagePath";
 
 export type AttachmentFormState = { error: string } | undefined;
 
@@ -107,9 +108,10 @@ export async function finalizeNodeAttachmentUpload(
     .eq("id", nodeId)
     .maybeSingle();
   if (!canEdit || !node) {
-    const admin = createAdminClient();
-    await admin.storage.from(NODE_ATTACHMENTS_BUCKET).remove([path]);
     return { error: "你沒有權限編輯這個條目,無法上傳附件" };
+  }
+  if (!isOwnedStoragePath(path, `${node.world_id}/${nodeId}/`)) {
+    return { error: "無效的檔案路徑,請重新上傳" };
   }
 
   const { data: attachment, error: insertError } = await supabase

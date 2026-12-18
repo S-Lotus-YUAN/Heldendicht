@@ -10,6 +10,7 @@ import {
   WORLD_ICON_MAX_BYTES,
   WORLD_MEDIA_ALLOWED_TYPES,
 } from "@/lib/worldMedia";
+import { isOwnedStoragePath } from "@/lib/storagePath";
 
 export type WorldMediaFormState = { error: string } | undefined;
 export type UploadTicketResult =
@@ -85,6 +86,9 @@ export async function finalizeWorldMediaUpload(
   if (!isAdmin) {
     return { error: `只有這個世界觀的主辦(admin)可以上傳${KIND_LABEL[kind]}` };
   }
+  if (!isOwnedStoragePath(path, `${worldId}/${kind}-`)) {
+    return { error: "無效的圖片路徑,請重新上傳" };
+  }
 
   const { data: world } = await supabase
     .from("worlds")
@@ -104,7 +108,7 @@ export async function finalizeWorldMediaUpload(
   }
 
   const oldPath = kind === "banner" ? world?.banner_path : world?.icon_path;
-  if (oldPath) {
+  if (oldPath && oldPath !== path) {
     const admin = createAdminClient();
     await admin.storage.from(WORLD_MEDIA_BUCKET).remove([oldPath]);
   }

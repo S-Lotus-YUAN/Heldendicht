@@ -12,6 +12,7 @@ import {
   MESSAGE_PAGE_SIZE,
   getMessageAttachmentSignedUrl,
 } from "@/lib/messageAttachments";
+import { isOwnedStoragePath } from "@/lib/storagePath";
 
 type RawMessageRow = {
   id: string;
@@ -141,6 +142,11 @@ export async function sendMessage(
     return { error: "不能傳訊息給自己" };
   }
 
+  const expectedPrefix = `${user.id}/${parsed.data.recipientId}/`;
+  if (parsed.data.attachments.some((a) => !isOwnedStoragePath(a.path, expectedPrefix))) {
+    return { error: "無效的附件路徑,請重新選擇檔案" };
+  }
+
   const supabase = await createClient();
   const { data: message, error } = await supabase
     .from("direct_messages")
@@ -208,6 +214,9 @@ export async function createMessageAttachmentUploadTicket(
 ): Promise<MessageAttachmentUploadTicketResult> {
   const user = await requireUser();
 
+  if (!z.uuid().safeParse(recipientId).success || recipientId === user.id) {
+    return { error: "無效的收件者" };
+  }
   if (fileSize <= 0) {
     return { error: "請選擇一個檔案" };
   }

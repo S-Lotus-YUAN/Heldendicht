@@ -11,6 +11,7 @@ import {
   NODE_TIMELINE_IMAGE_MAX_BYTES,
   NODE_MEDIA_ALLOWED_TYPES,
 } from "@/lib/nodeMedia";
+import { isOwnedStoragePath } from "@/lib/storagePath";
 
 export type TimelineEventFormState =
   | { error: string }
@@ -351,9 +352,12 @@ export async function finalizeTimelineEventImage(
   nodeSlug: string,
   path: string,
 ): Promise<TimelineEventFormState> {
-  const { supabase, ok, error, oldImagePath } =
+  const { supabase, ok, error, nodeId, oldImagePath } =
     await requireTimelineEventEditAccess(eventId);
-  if (!ok) return { error: error ?? "沒有編輯權限" };
+  if (!ok || !nodeId) return { error: error ?? "沒有編輯權限" };
+  if (!isOwnedStoragePath(path, `${nodeId}/timeline-${eventId}-`)) {
+    return { error: "無效的圖片路徑,請重新上傳" };
+  }
 
   const { error: updateError, count } = await supabase
     .from("character_timeline_events")
@@ -365,7 +369,7 @@ export async function finalizeTimelineEventImage(
     return { error: "更新失敗,請稍後再試" };
   }
 
-  if (oldImagePath) {
+  if (oldImagePath && oldImagePath !== path) {
     const admin = createAdminClient();
     await admin.storage.from(NODE_MEDIA_BUCKET).remove([oldImagePath]);
   }

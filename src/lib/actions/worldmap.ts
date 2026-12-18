@@ -11,6 +11,7 @@ import {
   WORLD_MAP_MAX_BYTES,
   WORLD_MAP_ALLOWED_TYPES,
 } from "@/lib/worldmap";
+import { isOwnedStoragePath } from "@/lib/storagePath";
 
 export type WorldMapFormState = { error: string } | undefined;
 
@@ -134,12 +135,14 @@ export async function deleteMapLayer(
     .from("world_map_layers")
     .select("image_path")
     .eq("id", layerId)
+    .eq("world_id", worldId)
     .maybeSingle();
 
   const { error } = await supabase
     .from("world_map_layers")
     .delete()
-    .eq("id", layerId);
+    .eq("id", layerId)
+    .eq("world_id", worldId);
   if (error) {
     throw new Error("刪除失敗,請稍後再試");
   }
@@ -235,24 +238,29 @@ export async function finalizeMapLayerUpload(
   if (!isAdmin) {
     return { error: "只有這個世界觀的主辦(admin)可以上傳圖層底圖" };
   }
+  if (!isOwnedStoragePath(path, `${worldId}/${layerId}-`)) {
+    return { error: "無效的圖片路徑,請重新上傳" };
+  }
 
   const { data: layer } = await supabase
     .from("world_map_layers")
     .select("image_path")
     .eq("id", layerId)
+    .eq("world_id", worldId)
     .maybeSingle();
 
   const { error: updateError, count } = await supabase
     .from("world_map_layers")
     .update({ image_path: path }, { count: "exact" })
-    .eq("id", layerId);
+    .eq("id", layerId)
+    .eq("world_id", worldId);
   if (updateError || count === 0) {
     const admin = createAdminClient();
     await admin.storage.from(WORLD_MAP_BUCKET).remove([path]);
     return { error: "更新圖層資料失敗,請稍後再試" };
   }
 
-  if (layer?.image_path) {
+  if (layer?.image_path && layer.image_path !== path) {
     const admin = createAdminClient();
     await admin.storage.from(WORLD_MAP_BUCKET).remove([layer.image_path]);
   }
@@ -277,12 +285,14 @@ export async function removeMapLayerImage(
     .from("world_map_layers")
     .select("image_path")
     .eq("id", layerId)
+    .eq("world_id", worldId)
     .maybeSingle();
 
   const { error, count } = await supabase
     .from("world_map_layers")
     .update({ image_path: null }, { count: "exact" })
-    .eq("id", layerId);
+    .eq("id", layerId)
+    .eq("world_id", worldId);
   if (error || count === 0) {
     throw new Error("移除失敗,請稍後再試");
   }

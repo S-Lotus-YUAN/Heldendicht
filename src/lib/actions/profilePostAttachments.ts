@@ -10,6 +10,7 @@ import {
   PROFILE_POST_ATTACHMENT_ALLOWED_TYPES,
   getAttachmentSignedUrl,
 } from "@/lib/attachments";
+import { isOwnedStoragePath } from "@/lib/storagePath";
 
 export type FinalizeProfilePostAttachmentResult =
   | { error: string }
@@ -90,9 +91,10 @@ export async function finalizeProfilePostAttachmentUpload(
     .maybeSingle();
 
   if (!post || post.author_id !== user.id) {
-    const admin = createAdminClient();
-    await admin.storage.from(PROFILE_POST_ATTACHMENTS_BUCKET).remove([path]);
     return { error: "你沒有權限編輯這則動態,無法上傳圖片" };
+  }
+  if (!isOwnedStoragePath(path, `${user.id}/${postId}/`)) {
+    return { error: "無效的檔案路徑,請重新上傳" };
   }
 
   const { data: attachment, error: insertError } = await supabase
