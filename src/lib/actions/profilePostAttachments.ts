@@ -8,9 +8,12 @@ import {
   PROFILE_POST_ATTACHMENTS_BUCKET,
   PROFILE_POST_ATTACHMENT_MAX_BYTES,
   PROFILE_POST_ATTACHMENT_ALLOWED_TYPES,
+  getAttachmentSignedUrl,
 } from "@/lib/attachments";
 
-export type FinalizeProfilePostAttachmentResult = { error: string } | { id: string };
+export type FinalizeProfilePostAttachmentResult =
+  | { error: string }
+  | { id: string; url: string; fileName: string };
 export type ProfilePostAttachmentUploadTicketResult =
   | { error: string }
   | { path: string; token: string };
@@ -112,5 +115,10 @@ export async function finalizeProfilePostAttachmentUpload(
   }
 
   revalidatePath("/dashboard/profile/posts");
-  return { id: attachment.id };
+
+  // 直接把簽好的 signed URL 一起回傳,讓呼叫端(編輯中的動態卡片,本身是
+  // 獨立持有一份 posts 的 client state,不是直接吃 server 端 revalidate
+  // 後的新 props)可以立刻把圖片加進畫面,不用等重新整頁撈一次資料。
+  const url = await getAttachmentSignedUrl(path, undefined, PROFILE_POST_ATTACHMENTS_BUCKET);
+  return { id: attachment.id, url: url ?? "", fileName: fileName || `圖片.${typeInfo.ext}` };
 }

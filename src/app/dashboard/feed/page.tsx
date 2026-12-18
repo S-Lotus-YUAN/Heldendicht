@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "關注動態" };
  */
 export default async function FollowingFeedPage() {
   const user = await requireUser();
-  const { posts, hasMore } = await loadFollowingFeed();
+  const { posts, hasMore, images } = await loadFollowingFeed();
 
   return (
     <div className="mx-auto w-full max-w-xl">
@@ -26,6 +26,7 @@ export default async function FollowingFeedPage() {
           viewerId={user.id}
           initialPosts={posts}
           initialHasMore={hasMore}
+          initialImages={images}
         />
       </div>
     </div>

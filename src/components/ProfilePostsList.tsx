@@ -7,6 +7,7 @@ import {
   type ProfilePostWithMeta,
 } from "@/lib/actions/profilePosts";
 import { ProfilePostCard } from "@/components/ProfilePostCard";
+import type { MarkdownImage } from "@/components/MarkdownText";
 
 /**
  * 純瀏覽用的動態清單(公開檔案頁的摘要區塊、/u/[username]/posts 整頁、
@@ -17,17 +18,20 @@ export function ProfilePostsList({
   authorId,
   initialPosts,
   initialHasMore,
+  initialImages,
   viewerId,
   emptyMessage = "還沒有發布任何動態。",
 }: {
   authorId: string;
   initialPosts: ProfilePostWithMeta[];
   initialHasMore: boolean;
+  initialImages?: Map<string, MarkdownImage>;
   viewerId?: string;
   emptyMessage?: string;
 }) {
   const [posts, setPosts] = useState(initialPosts);
   const [hasMore, setHasMore] = useState(initialHasMore);
+  const [images, setImages] = useState(initialImages ?? new Map<string, MarkdownImage>());
   const [isLoadingMore, startLoadMore] = useTransition();
 
   function loadMore() {
@@ -37,6 +41,7 @@ export function ProfilePostsList({
       const result = await loadProfilePosts(authorId, last.created_at);
       setPosts((prev) => [...prev, ...result.posts]);
       setHasMore(result.hasMore);
+      setImages((prev) => new Map([...prev, ...result.images]));
     });
   }
 
@@ -55,8 +60,10 @@ export function ProfilePostsList({
         <ProfilePostCard
           key={post.id}
           post={post}
+          images={images}
           viewerId={viewerId}
           canDelete={viewerId != null && viewerId === post.author_id}
+          canEdit={viewerId != null && viewerId === post.author_id}
           onDelete={handleDelete}
         />
       ))}

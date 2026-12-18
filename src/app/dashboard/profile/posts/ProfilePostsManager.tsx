@@ -8,6 +8,7 @@ import {
   type ProfilePostWithMeta,
 } from "@/lib/actions/profilePosts";
 import { ProfilePostCard } from "@/components/ProfilePostCard";
+import type { MarkdownImage } from "@/components/MarkdownText";
 
 /**
  * Dashboard「我的動態」管理頁——跟 WorldAnnouncementsEditor 同一種結構
@@ -19,10 +20,12 @@ export function ProfilePostsManager({
   userId,
   initialPosts,
   initialHasMore,
+  initialImages,
 }: {
   userId: string;
   initialPosts: ProfilePostWithMeta[];
   initialHasMore: boolean;
+  initialImages: Map<string, MarkdownImage>;
 }) {
   const [createState, createAction, createPending] = useActionState(
     createProfilePost,
@@ -32,6 +35,7 @@ export function ProfilePostsManager({
 
   const [posts, setPosts] = useState(initialPosts);
   const [hasMore, setHasMore] = useState(initialHasMore);
+  const [images, setImages] = useState(initialImages);
   const [isLoadingMore, startLoadMore] = useTransition();
 
   function loadMore() {
@@ -41,6 +45,7 @@ export function ProfilePostsManager({
       const result = await loadProfilePosts(userId, last.created_at);
       setPosts((prev) => [...prev, ...result.posts]);
       setHasMore(result.hasMore);
+      setImages((prev) => new Map([...prev, ...result.images]));
     });
   }
 
@@ -105,7 +110,9 @@ export function ProfilePostsManager({
         <ProfilePostCard
           key={post.id}
           post={post}
+          images={images}
           canDelete
+          canEdit
           onDelete={handleDelete}
           viewerId={userId}
         />

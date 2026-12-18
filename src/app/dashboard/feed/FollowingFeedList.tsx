@@ -7,18 +7,22 @@ import {
   type ProfilePostWithMeta,
 } from "@/lib/actions/profilePosts";
 import { ProfilePostCard } from "@/components/ProfilePostCard";
+import type { MarkdownImage } from "@/components/MarkdownText";
 
 export function FollowingFeedList({
   viewerId,
   initialPosts,
   initialHasMore,
+  initialImages,
 }: {
   viewerId: string;
   initialPosts: ProfilePostWithMeta[];
   initialHasMore: boolean;
+  initialImages: Map<string, MarkdownImage>;
 }) {
   const [posts, setPosts] = useState(initialPosts);
   const [hasMore, setHasMore] = useState(initialHasMore);
+  const [images, setImages] = useState(initialImages);
   const [isLoadingMore, startLoadMore] = useTransition();
 
   function loadMore() {
@@ -28,6 +32,7 @@ export function FollowingFeedList({
       const result = await loadFollowingFeed(last.created_at);
       setPosts((prev) => [...prev, ...result.posts]);
       setHasMore(result.hasMore);
+      setImages((prev) => new Map([...prev, ...result.images]));
     });
   }
 
@@ -50,9 +55,11 @@ export function FollowingFeedList({
         <ProfilePostCard
           key={post.id}
           post={post}
+          images={images}
           showAuthor
           viewerId={viewerId}
           canDelete={post.author_id === viewerId}
+          canEdit={post.author_id === viewerId}
           onDelete={handleDelete}
         />
       ))}

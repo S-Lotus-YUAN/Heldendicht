@@ -23,7 +23,7 @@ export default async function PublicPostsPage({
     .maybeSingle();
   if (!profile) notFound();
 
-  const { posts, hasMore } = await loadProfilePosts(profile.id);
+  const { posts, hasMore, images } = await loadProfilePosts(profile.id);
   const label = profile.display_name || profile.username;
 
   return (
@@ -38,6 +38,7 @@ export default async function PublicPostsPage({
           authorId={profile.id}
           initialPosts={posts}
           initialHasMore={hasMore}
+          initialImages={images}
           viewerId={currentUser?.id}
           emptyMessage="還沒有發布任何動態。"
         />

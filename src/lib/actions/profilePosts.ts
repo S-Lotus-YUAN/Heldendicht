@@ -5,7 +5,9 @@ import * as z from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser, getCurrentUser } from "@/lib/dal";
 import { unwrapRelation } from "@/lib/unwrapRelation";
+import { resolveProfilePostImages } from "@/lib/profilePostImages";
 import type { PostVisibility } from "@/lib/supabase/database.types";
+import type { MarkdownImage } from "@/components/MarkdownText";
 
 const PROFILE_POST_PAGE_SIZE = 10;
 
@@ -47,7 +49,11 @@ export type ProfilePostWithMeta = RawPost & {
   likedByViewer: boolean;
 };
 
-export type LoadPostsResult = { posts: ProfilePostWithMeta[]; hasMore: boolean };
+export type LoadPostsResult = {
+  posts: ProfilePostWithMeta[];
+  hasMore: boolean;
+  images: Map<string, MarkdownImage>;
+};
 
 /**
  * 幫一批貼文補上讚數/留言數/目前使用者是否按過讚——這個站的動態牆規模
@@ -115,7 +121,11 @@ export async function loadProfilePosts(
   const hasMore = allRows.length > PROFILE_POST_PAGE_SIZE;
   const page = allRows.slice(0, PROFILE_POST_PAGE_SIZE);
 
-  return { posts: await attachMeta(supabase, page, currentUser?.id ?? null), hasMore };
+  const [posts, images] = await Promise.all([
+    attachMeta(supabase, page, currentUser?.id ?? null),
+    resolveProfilePostImages(supabase, page.map((p) => p.id)),
+  ]);
+  return { posts, hasMore, images };
 }
 
 /**
@@ -146,7 +156,11 @@ export async function loadFollowingFeed(beforeCreatedAt?: string): Promise<LoadP
   const hasMore = allRows.length > PROFILE_POST_PAGE_SIZE;
   const page = allRows.slice(0, PROFILE_POST_PAGE_SIZE);
 
-  return { posts: await attachMeta(supabase, page, user.id), hasMore };
+  const [posts, images] = await Promise.all([
+    attachMeta(supabase, page, user.id),
+    resolveProfilePostImages(supabase, page.map((p) => p.id)),
+  ]);
+  return { posts, hasMore, images };
 }
 
 export async function createProfilePost(
@@ -173,6 +187,51 @@ export async function createProfilePost(
     visibility: visibility.data,
   });
   if (error) return { error: "發布失敗,請稍後再試" };
+
+  revalidatePath("/dashboard/profile/posts");
+  revalidatePath("/dashboard/feed");
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("username")
+    .eq("id", user.id)
+    .maybeSingle();
+  if (profile?.username) {
+    revalidatePath(`/u/${profile.username}`);
+    revalidatePath(`/u/${profile.username}/posts`);
+  }
+  return undefined;
+}
+
+export async function updateProfilePost(
+  _prevState: PostFormState,
+  formData: FormData,
+): Promise<PostFormState> {
+  const user = await requireUser();
+
+  const postId = formData.get("postId");
+  if (typeof postId !== "string") {
+    return { error: "缺少必要欄位" };
+  }
+  const content = ContentSchema.safeParse(formData.get("content") ?? "");
+  const visibility = VisibilitySchema.safeParse(formData.get("visibility") ?? "public");
+  if (!content.success || !visibility.success) {
+    return {
+      fieldErrors: {
+        ...(content.success ? {} : { content: [content.error.issues[0].message] }),
+        ...(visibility.success ? {} : { visibility: ["可見度不正確"] }),
+      },
+    };
+  }
+
+  const supabase = await createClient();
+  const { error, count } = await supabase
+    .from("profile_posts")
+    .update(
+      { content: content.data, visibility: visibility.data, updated_at: new Date().toISOString() },
+      { count: "exact" },
+    )
+    .eq("id", postId);
+  if (error || count === 0) return { error: "更新失敗,或你沒有權限" };
 
   revalidatePath("/dashboard/profile/posts");
   revalidatePath("/dashboard/feed");

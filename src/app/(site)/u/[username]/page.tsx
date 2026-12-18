@@ -72,7 +72,7 @@ export default async function PublicProfilePage({
     { data: followerRows },
     { data: followingRows },
     isFollowing,
-    { posts: recentPosts, hasMore: hasMorePosts },
+    { posts: recentPosts, hasMore: hasMorePosts, images: postImages },
   ] = await Promise.all([
     supabase.rpc("public_world_memberships", { p_user_id: profile.id }),
     supabase
@@ -277,6 +277,7 @@ export default async function PublicProfilePage({
             authorId={profile.id}
             initialPosts={recentPosts.slice(0, POSTS_PREVIEW_LIMIT)}
             initialHasMore={false}
+            initialImages={postImages}
             viewerId={currentUser?.id}
             emptyMessage="還沒有發布任何動態。"
           />

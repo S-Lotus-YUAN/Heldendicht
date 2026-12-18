@@ -11,7 +11,7 @@ export default async function ProfilePostsPage() {
   const user = await requireUser();
   const supabase = await createClient();
 
-  const [{ data: profile }, { posts, hasMore }] = await Promise.all([
+  const [{ data: profile }, { posts, hasMore, images }] = await Promise.all([
     supabase.from("profiles").select("username").eq("id", user.id).single(),
     loadProfilePosts(user.id),
   ]);
@@ -30,6 +30,7 @@ export default async function ProfilePostsPage() {
             userId={user.id}
             initialPosts={posts}
             initialHasMore={hasMore}
+            initialImages={images}
           />
         </div>
       </section>
