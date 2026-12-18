@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import {
   createProfilePost,
   deleteProfilePost,
@@ -27,16 +27,29 @@ export function ProfilePostsManager({
   initialHasMore: boolean;
   initialImages: Map<string, MarkdownImage>;
 }) {
-  const [createState, createAction, createPending] = useActionState(
-    createProfilePost,
-    undefined,
-  );
   const formRef = useRef<HTMLFormElement>(null);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [createPending, setCreatePending] = useState(false);
 
   const [posts, setPosts] = useState(initialPosts);
   const [hasMore, setHasMore] = useState(initialHasMore);
   const [images, setImages] = useState(initialImages);
   const [isLoadingMore, startLoadMore] = useTransition();
+
+  async function submitCreate(formData: FormData) {
+    setCreatePending(true);
+    setCreateError(null);
+    const result = await createProfilePost(undefined, formData);
+    if (result && "error" in result) {
+      setCreateError(result.error);
+    } else if (result && "fieldErrors" in result) {
+      setCreateError(Object.values(result.fieldErrors).flat()[0]);
+    } else if (result && "post" in result) {
+      setPosts((prev) => [result.post, ...prev]);
+      formRef.current?.reset();
+    }
+    setCreatePending(false);
+  }
 
   function loadMore() {
     const last = posts[posts.length - 1];
@@ -58,9 +71,8 @@ export function ProfilePostsManager({
     <div className="flex flex-col gap-4">
       <form
         ref={formRef}
-        action={async (formData) => {
-          await createAction(formData);
-          formRef.current?.reset();
+        action={(formData) => {
+          void submitCreate(formData);
         }}
         className="flex flex-col gap-2 rounded-lg border border-dashed border-border p-3"
       >
@@ -92,14 +104,7 @@ export function ProfilePostsManager({
         >
           {createPending ? "發布中…" : "+ 發布"}
         </button>
-        {createState && "error" in createState && (
-          <p className="text-sm text-danger">{createState.error}</p>
-        )}
-        {createState && "fieldErrors" in createState && (
-          <p className="text-sm text-danger">
-            {Object.values(createState.fieldErrors).flat()[0]}
-          </p>
-        )}
+        {createError && <p className="text-sm text-danger">{createError}</p>}
       </form>
 
       {posts.length === 0 && (

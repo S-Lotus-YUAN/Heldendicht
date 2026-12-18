@@ -14,6 +14,7 @@ const PROFILE_POST_PAGE_SIZE = 10;
 export type PostFormState =
   | { error: string }
   | { fieldErrors: Record<string, string[]> }
+  | { post: ProfilePostWithMeta }
   | undefined;
 
 const ContentSchema = z
@@ -181,12 +182,16 @@ export async function createProfilePost(
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.from("profile_posts").insert({
-    author_id: user.id,
-    content: content.data,
-    visibility: visibility.data,
-  });
-  if (error) return { error: "發布失敗,請稍後再試" };
+  const { data: inserted, error } = await supabase
+    .from("profile_posts")
+    .insert({
+      author_id: user.id,
+      content: content.data,
+      visibility: visibility.data,
+    })
+    .select(POST_SELECT)
+    .single();
+  if (error || !inserted) return { error: "發布失敗,請稍後再試" };
 
   revalidatePath("/dashboard/profile/posts");
   revalidatePath("/dashboard/feed");
@@ -199,7 +204,14 @@ export async function createProfilePost(
     revalidatePath(`/u/${profile.username}`);
     revalidatePath(`/u/${profile.username}/posts`);
   }
-  return undefined;
+
+  const rawPost: RawPost = {
+    ...inserted,
+    author: unwrapRelation(inserted.author) ?? null,
+  };
+  return {
+    post: { ...rawPost, likeCount: 0, commentCount: 0, likedByViewer: false },
+  };
 }
 
 export async function updateProfilePost(
