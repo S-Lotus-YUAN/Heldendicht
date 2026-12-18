@@ -15,6 +15,7 @@ import { unwrapRelation, toRelationArray } from "@/lib/unwrapRelation";
 import { SOCIAL_PLATFORMS, isHttpUrl, parseSocialLinks } from "@/lib/socialLinks";
 import { loadProfilePosts } from "@/lib/actions/profilePosts";
 import { ProfilePostsList } from "@/components/ProfilePostsList";
+import { ProfileMotionGrid, ProfileMotionCard } from "./ProfileMotionGrid";
 
 const WORLD_CARDS_PREVIEW_LIMIT = 6;
 const POSTS_PREVIEW_LIMIT = 3;
@@ -363,32 +364,33 @@ export default async function PublicProfilePage({
             </Link>
           )}
         </div>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <ProfileMotionGrid className="mt-4 grid gap-3 sm:grid-cols-2">
           {worldCards.slice(0, WORLD_CARDS_PREVIEW_LIMIT).map((w) => (
-            <WorldCard
-              key={w.world_id}
-              slug={w.slug}
-              name={w.name}
-              tagline={w.tagline}
-              bannerUrl={w.bannerUrl}
-              iconUrl={w.iconUrl}
-              badge={w.is_owner ? "主辦" : w.role}
-              viewable={w.viewer_can_view}
-            />
+            <ProfileMotionCard key={w.world_id}>
+              <WorldCard
+                slug={w.slug}
+                name={w.name}
+                tagline={w.tagline}
+                bannerUrl={w.bannerUrl}
+                iconUrl={w.iconUrl}
+                badge={w.is_owner ? "主辦" : w.role}
+                viewable={w.viewer_can_view}
+              />
+            </ProfileMotionCard>
           ))}
           {worldCards.length === 0 && (
             <p className="text-sm text-muted-foreground">
               目前沒有公開的參加紀錄。
             </p>
           )}
-        </div>
+        </ProfileMotionGrid>
 
         {personaCards.length > 0 && (
           <>
             <h2 className="mt-10 text-lg font-semibold">PC</h2>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <ProfileMotionGrid className="mt-4 grid gap-4 sm:grid-cols-2">
               {personaCards.map((p) => (
-                <div
+                <ProfileMotionCard
                   key={p.id}
                   className="flex gap-3 rounded-lg border border-border bg-surface p-4"
                 >
@@ -445,9 +447,9 @@ export default async function PublicProfilePage({
                       ))}
                     </ul>
                   </div>
-                </div>
+                </ProfileMotionCard>
               ))}
-            </div>
+            </ProfileMotionGrid>
           </>
         )}
 
