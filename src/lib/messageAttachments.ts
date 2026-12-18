@@ -10,6 +10,7 @@ export const MESSAGE_ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
  * export async function,放不了一般常數。
  */
 export const MESSAGE_PAGE_SIZE = 40;
+export const GROUP_MESSAGE_PAGE_SIZE = 30;
 
 export const MESSAGE_ATTACHMENT_ALLOWED_TYPES: Record<
   string,

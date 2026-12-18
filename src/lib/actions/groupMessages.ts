@@ -12,12 +12,11 @@ import {
   MESSAGE_ATTACHMENTS_BUCKET,
   MESSAGE_ATTACHMENT_MAX_BYTES,
   MESSAGE_ATTACHMENT_ALLOWED_TYPES,
+  GROUP_MESSAGE_PAGE_SIZE,
   getMessageAttachmentSignedUrl,
 } from "@/lib/messageAttachments";
 import { isOwnedStoragePath } from "@/lib/storagePath";
 import type { AttachmentKind } from "@/lib/supabase/database.types";
-
-export const GROUP_MESSAGE_PAGE_SIZE = 30;
 
 const UuidSchema = z.uuid();
 const GroupNameSchema = z

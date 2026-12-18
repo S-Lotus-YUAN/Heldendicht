@@ -6,8 +6,8 @@ import { requireUser, getCurrentProfile } from "@/lib/dal";
 import { createClient } from "@/lib/supabase/server";
 import { getProfileMediaPublicUrl } from "@/lib/profileMedia";
 import { unwrapRelation } from "@/lib/unwrapRelation";
+import { GROUP_MESSAGE_PAGE_SIZE } from "@/lib/messageAttachments";
 import {
-  GROUP_MESSAGE_PAGE_SIZE,
   resolveGroupMessagesForDisplay,
   type RawGroupMessageRow,
 } from "@/lib/actions/groupMessages";
