@@ -100,6 +100,7 @@ const UpdateWorldSchema = CreateWorldSchema.omit({ slug: true }).extend({
   socialDiscord: WorldSocialUrlSchema,
   socialInstagram: WorldInstagramSchema,
   socialFacebook: WorldSocialUrlSchema,
+  socialWebsite: WorldSocialUrlSchema,
 });
 
 /**
@@ -125,6 +126,7 @@ export async function updateWorldSettings(
     socialDiscord: formData.get("socialDiscord") ?? "",
     socialInstagram: formData.get("socialInstagram") ?? "",
     socialFacebook: formData.get("socialFacebook") ?? "",
+    socialWebsite: formData.get("socialWebsite") ?? "",
   });
   if (!parsed.success) {
     return { fieldErrors: parsed.error.flatten().fieldErrors };
@@ -134,6 +136,7 @@ export async function updateWorldSettings(
   if (parsed.data.socialDiscord) socialLinks.discord = parsed.data.socialDiscord;
   if (parsed.data.socialInstagram) socialLinks.instagram = parsed.data.socialInstagram;
   if (parsed.data.socialFacebook) socialLinks.facebook = parsed.data.socialFacebook;
+  if (parsed.data.socialWebsite) socialLinks.website = parsed.data.socialWebsite;
 
   const supabase = await createClient();
   const { error, count } = await supabase

@@ -22,6 +22,7 @@ const WORLD_SOCIAL_FIELD_NAME: Record<WorldSocialPlatformKey, string> = {
   discord: "socialDiscord",
   instagram: "socialInstagram",
   facebook: "socialFacebook",
+  website: "socialWebsite",
 };
 
 export function SettingsForm({

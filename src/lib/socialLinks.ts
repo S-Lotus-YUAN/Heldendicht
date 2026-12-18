@@ -43,6 +43,7 @@ export const WORLD_SOCIAL_PLATFORMS = [
   { key: "discord", label: "Discord 伺服器", placeholder: "https://discord.gg/..." },
   { key: "instagram", label: "Instagram", placeholder: "https://instagram.com/... 或 @帳號" },
   { key: "facebook", label: "Facebook 社團 / 貼文", placeholder: "https://www.facebook.com/..." },
+  { key: "website", label: "官方網站 / GitHub Pages", placeholder: "https://..." },
 ] as const;
 
 export type WorldSocialPlatformKey = (typeof WORLD_SOCIAL_PLATFORMS)[number]["key"];
