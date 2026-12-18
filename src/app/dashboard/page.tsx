@@ -80,7 +80,6 @@ export default async function DashboardPage() {
         </div>
         <DashboardPreferencesPanel
           unreadNotificationCount={unreadNotificationCount ?? 0}
-          unreadMessageCount={unreadMessageCount ?? 0}
           pendingReviewCount={reviewSummary.pendingNodesTotal + reviewSummary.openReportsTotal}
           stubNodesCount={reviewSummary.stubNodesTotal}
         />

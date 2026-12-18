@@ -1,7 +1,5 @@
-import Link from "next/link";
-
 /**
- * 個人偏好與版面設定——未讀通知/私訊概覽入口,都是 Server Component
+ * 個人偏好與版面設定——未讀通知概覽(私訊入口在首頁卡片),都是 Server Component
  * 直接算好傳進來。
  *
  * 「一般通知」(追蹤動態)跟「待審核」(節點審核+檢舉)分開顯示兩行——
@@ -15,12 +13,10 @@ import Link from "next/link";
  */
 export function DashboardPreferencesPanel({
   unreadNotificationCount,
-  unreadMessageCount,
   pendingReviewCount,
   stubNodesCount,
 }: {
   unreadNotificationCount: number;
-  unreadMessageCount: number;
   pendingReviewCount: number;
   stubNodesCount: number;
 }) {
@@ -37,14 +33,6 @@ export function DashboardPreferencesPanel({
       {stubNodesCount > 0 && (
         <p className="text-muted-foreground">✏️ 另有 {stubNodesCount} 個 WikiLink 待撰寫條目</p>
       )}
-      <p>
-        ✉️ {unreadMessageCount} 則未讀私訊
-        {unreadMessageCount > 0 && (
-          <Link href="/dashboard/messages" className="ml-1 underline">
-            前往私訊
-          </Link>
-        )}
-      </p>
     </div>
   );
 }
