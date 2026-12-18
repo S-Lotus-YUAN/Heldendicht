@@ -5,8 +5,17 @@ import { redirect } from "next/navigation";
 import * as z from "zod";
 import { requireUser } from "@/lib/dal";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getProfileMediaPublicUrl } from "@/lib/profileMedia";
 import { unwrapRelation } from "@/lib/unwrapRelation";
+import {
+  MESSAGE_ATTACHMENTS_BUCKET,
+  MESSAGE_ATTACHMENT_MAX_BYTES,
+  MESSAGE_ATTACHMENT_ALLOWED_TYPES,
+  getMessageAttachmentSignedUrl,
+} from "@/lib/messageAttachments";
+import { isOwnedStoragePath } from "@/lib/storagePath";
+import type { AttachmentKind } from "@/lib/supabase/database.types";
 
 export const GROUP_MESSAGE_PAGE_SIZE = 30;
 
@@ -16,11 +25,14 @@ const GroupNameSchema = z
   .trim()
   .min(1, { error: "群組名稱不能是空的" })
   .max(80, { error: "群組名稱最多 80 字" });
-const GroupContentSchema = z
-  .string()
-  .trim()
-  .min(1, { error: "訊息不能是空的" })
-  .max(4000, { error: "訊息最多 4000 字" });
+
+export type DisplayGroupAttachment = {
+  id: string;
+  kind: AttachmentKind;
+  fileName: string;
+  url: string | null;
+  fileSize: number;
+};
 
 export type DisplayGroupMessage = {
   id: string;
@@ -31,16 +43,84 @@ export type DisplayGroupMessage = {
   content: string;
   displayTime: string;
   createdAtIso: string;
+  attachments: DisplayGroupAttachment[];
   pending?: boolean;
 };
 
-export function formatGroupMessageTime(iso: string): string {
+export type RawGroupMessageRow = {
+  id: string;
+  sender_id: string;
+  content: string;
+  created_at: string;
+  sender:
+    | {
+        display_name: string | null;
+        username: string | null;
+        email: string | null;
+        avatar_path: string | null;
+      }
+    | {
+        display_name: string | null;
+        username: string | null;
+        email: string | null;
+        avatar_path: string | null;
+      }[]
+    | null;
+  group_message_attachments: {
+    id: string;
+    storage_path: string;
+    file_name: string;
+    content_type: string;
+    file_size: number;
+    kind: AttachmentKind;
+  }[];
+};
+
+function formatGroupMessageTime(iso: string): string {
   return new Date(iso).toLocaleString("zh-TW", {
     month: "numeric",
     day: "numeric",
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+export async function resolveGroupMessagesForDisplay(
+  rows: RawGroupMessageRow[],
+  currentUserId: string,
+): Promise<DisplayGroupMessage[]> {
+  return Promise.all(
+    rows.map(async (m) => {
+      const sender = unwrapRelation(m.sender);
+      const attachments = await Promise.all(
+        (m.group_message_attachments ?? []).map(async (a) => {
+          const url = await getMessageAttachmentSignedUrl(
+            a.storage_path,
+            a.kind === "file" ? a.file_name : undefined,
+          );
+          return {
+            id: a.id,
+            kind: a.kind,
+            fileName: a.file_name,
+            url,
+            fileSize: a.file_size,
+          };
+        }),
+      );
+      return {
+        id: m.id,
+        isMine: m.sender_id === currentUserId,
+        senderId: m.sender_id,
+        senderLabel:
+          sender?.display_name || sender?.username || sender?.email || "未知使用者",
+        senderAvatarUrl: getProfileMediaPublicUrl(sender?.avatar_path ?? null),
+        content: m.content,
+        displayTime: formatGroupMessageTime(m.created_at),
+        createdAtIso: m.created_at,
+        attachments,
+      };
+    }),
+  );
 }
 
 export async function createMessageGroup(
@@ -88,42 +168,154 @@ export async function createMessageGroup(
   return { groupId: group.id };
 }
 
+export type SendGroupMessageState =
+  | { error: string }
+  | { success: true }
+  | undefined;
+
+const AttachmentSchema = z.object({
+  path: z.string().min(1),
+  fileName: z.string().min(1),
+  contentType: z.string().min(1),
+  fileSize: z.number().int().positive(),
+});
+
+const SendGroupMessageSchema = z
+  .object({
+    groupId: z.uuid(),
+    content: z.string().trim().max(4000, { error: "訊息最多 4000 字" }),
+    attachments: z.array(AttachmentSchema),
+  })
+  .refine((v) => v.content.length > 0 || v.attachments.length > 0, {
+    error: "訊息不能是空的，至少要有文字或一個附件",
+  });
+
 export async function sendGroupMessage(
-  groupId: string,
-  content: string,
-): Promise<{ error?: string }> {
+  _prevState: SendGroupMessageState,
+  formData: FormData,
+): Promise<SendGroupMessageState> {
   const user = await requireUser();
 
-  if (!UuidSchema.safeParse(groupId).success) {
-    return { error: "無效的群組 ID" };
+  let attachments: z.infer<typeof AttachmentSchema>[] = [];
+  const attachmentsRaw = formData.get("attachments");
+  if (typeof attachmentsRaw === "string" && attachmentsRaw) {
+    try {
+      attachments = JSON.parse(attachmentsRaw);
+    } catch {
+      return { error: "附件資料格式錯誤，請重新選擇檔案" };
+    }
   }
-  const parsed = GroupContentSchema.safeParse(content);
+
+  const parsed = SendGroupMessageSchema.safeParse({
+    groupId: formData.get("groupId"),
+    content: formData.get("content") ?? "",
+    attachments,
+  });
   if (!parsed.success) {
-    return { error: parsed.error.issues[0].message };
+    return { error: parsed.error.issues[0]?.message ?? "訊息不能是空的" };
+  }
+
+  const expectedPrefix = `${user.id}/group-${parsed.data.groupId}/`;
+  if (parsed.data.attachments.some((a) => !isOwnedStoragePath(a.path, expectedPrefix))) {
+    return { error: "無效的附件路徑，請重新選擇檔案" };
   }
 
   const supabase = await createClient();
-  const { error } = await supabase
+  const { data: message, error } = await supabase
     .from("group_messages")
     .insert({
-      group_id: groupId,
+      group_id: parsed.data.groupId,
       sender_id: user.id,
-      content: parsed.data,
-    });
+      content: parsed.data.content,
+    })
+    .select("id")
+    .single();
 
-  if (error) {
+  if (error || !message) {
     return { error: "傳送失敗，請確認你仍是群組成員" };
+  }
+
+  if (parsed.data.attachments.length > 0) {
+    const rows = parsed.data.attachments.flatMap((a) => {
+      const typeInfo = MESSAGE_ATTACHMENT_ALLOWED_TYPES[a.contentType];
+      if (!typeInfo) return [];
+      return [
+        {
+          message_id: message.id,
+          storage_path: a.path,
+          file_name: a.fileName,
+          content_type: a.contentType,
+          file_size: a.fileSize,
+          kind: typeInfo.kind,
+          uploader_id: user.id,
+        },
+      ];
+    });
+    const { error: attachError } = await supabase
+      .from("group_message_attachments")
+      .insert(rows);
+    if (attachError) {
+      const admin = createAdminClient();
+      await admin.storage
+        .from(MESSAGE_ATTACHMENTS_BUCKET)
+        .remove(rows.map((r) => r.storage_path));
+      return { error: "訊息已送出，但附件儲存失敗，請重新傳送附件" };
+    }
   }
 
   await supabase
     .from("message_group_members")
     .update({ last_read_at: new Date().toISOString() })
-    .eq("group_id", groupId)
+    .eq("group_id", parsed.data.groupId)
     .eq("user_id", user.id);
 
   revalidatePath("/dashboard/messages");
-  revalidatePath(`/dashboard/messages/groups/${groupId}`);
-  return {};
+  revalidatePath(`/dashboard/messages/groups/${parsed.data.groupId}`);
+  return { success: true };
+}
+
+export async function createGroupMessageAttachmentUploadTicket(
+  groupId: string,
+  contentType: string,
+  fileSize: number,
+): Promise<{ error: string } | { path: string; token: string }> {
+  const user = await requireUser();
+
+  if (!UuidSchema.safeParse(groupId).success) {
+    return { error: "無效的群組" };
+  }
+  if (fileSize <= 0) {
+    return { error: "請選擇一個檔案" };
+  }
+  if (fileSize > MESSAGE_ATTACHMENT_MAX_BYTES) {
+    return { error: "檔案不能超過 10MB" };
+  }
+  const typeInfo = MESSAGE_ATTACHMENT_ALLOWED_TYPES[contentType];
+  if (!typeInfo) {
+    return { error: "只接受 PNG / JPEG / WebP 圖片或 PDF 文件" };
+  }
+
+  const supabase = await createClient();
+  const { data: membership } = await supabase
+    .from("message_group_members")
+    .select("group_id")
+    .eq("group_id", groupId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (!membership) {
+    return { error: "你不是這個群組的成員，無法上傳附件" };
+  }
+
+  const admin = createAdminClient();
+  const path = `${user.id}/group-${groupId}/${Date.now()}-${crypto.randomUUID()}.${typeInfo.ext}`;
+  const { data, error } = await admin.storage
+    .from(MESSAGE_ATTACHMENTS_BUCKET)
+    .createSignedUploadUrl(path);
+  if (error || !data) {
+    return { error: "無法建立上傳票券，請稍後再試" };
+  }
+
+  return { path: data.path, token: data.token };
 }
 
 export async function markGroupRead(groupId: string): Promise<void> {
@@ -200,30 +392,20 @@ export async function loadOlderGroupMessages(
   const { data } = await supabase
     .from("group_messages")
     .select(
-      "id, sender_id, content, created_at, sender:profiles!group_messages_sender_id_fkey(display_name, username, email, avatar_path)",
+      "id, sender_id, content, created_at, sender:profiles!group_messages_sender_id_fkey(display_name, username, email, avatar_path), group_message_attachments(id, storage_path, file_name, content_type, file_size, kind)",
     )
     .eq("group_id", groupId)
     .lt("created_at", beforeIso)
     .order("created_at", { ascending: false })
-    .limit(GROUP_MESSAGE_PAGE_SIZE + 1);
+    .limit(GROUP_MESSAGE_PAGE_SIZE + 1)
+    .returns<RawGroupMessageRow[]>();
 
   const rows = data ?? [];
   const hasMore = rows.length > GROUP_MESSAGE_PAGE_SIZE;
   const page = rows.slice(0, GROUP_MESSAGE_PAGE_SIZE).reverse();
 
-  const messages: DisplayGroupMessage[] = page.map((m) => {
-    const sender = unwrapRelation(m.sender);
-    return {
-      id: m.id,
-      isMine: m.sender_id === user.id,
-      senderId: m.sender_id,
-      senderLabel: sender?.display_name || sender?.username || sender?.email || "未知使用者",
-      senderAvatarUrl: getProfileMediaPublicUrl(sender?.avatar_path ?? null),
-      content: m.content,
-      displayTime: formatGroupMessageTime(m.created_at),
-      createdAtIso: m.created_at,
-    };
-  });
-
-  return { messages, hasMore };
+  return {
+    messages: await resolveGroupMessagesForDisplay(page, user.id),
+    hasMore,
+  };
 }

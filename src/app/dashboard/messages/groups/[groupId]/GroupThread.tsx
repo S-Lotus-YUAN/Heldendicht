@@ -1,13 +1,19 @@
 "use client";
 
-import { useOptimistic, useState, useTransition } from "react";
+import { useOptimistic, useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { ScrollToBottom } from "@/components/ScrollToBottom";
 import {
   loadOlderGroupMessages,
-  sendGroupMessage,
   type DisplayGroupMessage,
 } from "@/lib/actions/groupMessages";
+import { GroupComposeForm } from "./GroupComposeForm";
+
+function formatSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 export function GroupThread({
   groupId,
@@ -24,149 +30,150 @@ export function GroupThread({
   myLabel: string;
   myAvatarUrl: string | null;
 }) {
-  const [olderMessages, setOlderMessages] = useState<DisplayGroupMessage[]>([]);
+  const [earlierMessages, setEarlierMessages] = useState<DisplayGroupMessage[]>([]);
   const [hasMore, setHasMore] = useState(hasMoreInitially);
-  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
 
-  const [draft, setDraft] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [, startSend] = useTransition();
+  const baseMessages = earlierMessages.concat(initialMessages);
 
-  const [optimisticLatest, addOptimistic] = useOptimistic<
-    DisplayGroupMessage[],
-    string
-  >(initialMessages, (state, content) => [
-    ...state,
-    {
-      id: `optimistic-${Date.now()}`,
-      isMine: true,
-      senderId: myId,
-      senderLabel: myLabel,
-      senderAvatarUrl: myAvatarUrl,
-      content,
-      displayTime: "",
-      createdAtIso: new Date().toISOString(),
-      pending: true,
-    },
-  ]);
+  const [messages, addOptimisticMessage] = useOptimistic(
+    baseMessages,
+    (state, newMessage: DisplayGroupMessage) => [...state, newMessage],
+  );
 
-  const messages = [...olderMessages, ...optimisticLatest];
-
-  async function handleLoadOlder() {
-    const oldest = messages[0];
-    if (!oldest || loadingOlder) return;
-    setLoadingOlder(true);
+  async function loadMore() {
+    const cursor = baseMessages[0]?.createdAtIso;
+    if (!cursor) return;
+    setLoadingMore(true);
     try {
-      const res = await loadOlderGroupMessages(groupId, oldest.createdAtIso);
-      setOlderMessages((prev) => [...res.messages, ...prev]);
+      const res = await loadOlderGroupMessages(groupId, cursor);
+      setEarlierMessages((prev) => [...res.messages, ...prev]);
       setHasMore(res.hasMore);
     } finally {
-      setLoadingOlder(false);
+      setLoadingMore(false);
     }
   }
 
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    const trimmed = draft.trim();
-    if (!trimmed) return;
-    setError(null);
-    setDraft("");
-
-    startSend(async () => {
-      addOptimistic(trimmed);
-      const res = await sendGroupMessage(groupId, trimmed);
-      if (res.error) {
-        setError(res.error);
-        setDraft(trimmed);
-      }
-    });
-  }
-
   return (
-    <>
-      <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-4">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4">
         {hasMore && (
           <button
             type="button"
-            onClick={handleLoadOlder}
-            disabled={loadingOlder}
-            className="mx-auto text-xs text-muted-foreground underline disabled:opacity-50"
+            onClick={() => void loadMore()}
+            disabled={loadingMore}
+            className="self-center rounded-lg border border-border bg-surface px-3 py-1.5 text-xs text-muted-foreground transition hover:bg-muted disabled:opacity-50"
           >
-            {loadingOlder ? "載入中…" : "載入更早的訊息"}
+            {loadingMore ? "載入中…" : "載入更早的訊息"}
           </button>
         )}
 
-        {messages.length === 0 && (
+        {messages.length === 0 ? (
           <p className="m-auto text-sm text-muted-foreground">
             還沒有訊息，打個招呼吧！
           </p>
-        )}
-
-        {messages.map((m) => (
-          <div
-            key={m.id}
-            className={
-              "flex items-end gap-2 " +
-              (m.isMine ? "flex-row-reverse" : "flex-row")
-            }
-          >
-            <Avatar url={m.isMine ? myAvatarUrl : m.senderAvatarUrl} />
+        ) : (
+          messages.map((m) => (
             <div
+              key={m.id}
               className={
-                "flex max-w-[75%] flex-col gap-1 " +
-                (m.isMine ? "items-end" : "items-start")
+                "flex items-end gap-2 " + (m.isMine ? "flex-row-reverse" : "flex-row")
               }
             >
-              {!m.isMine && (
-                <span className="px-1 text-[11px] text-muted-foreground">
-                  {m.senderLabel}
-                </span>
-              )}
+              <Avatar url={m.isMine ? myAvatarUrl : m.senderAvatarUrl} />
               <div
                 className={
-                  "rounded-lg px-3 py-2 text-sm whitespace-pre-wrap break-words " +
-                  (m.isMine
-                    ? "bg-primary text-primary-foreground"
-                    : "border border-border bg-background") +
-                  (m.pending ? " opacity-70" : "")
+                  "flex max-w-md flex-col gap-1 " +
+                  (m.isMine ? "items-end" : "items-start")
                 }
               >
-                {m.content}
+                {!m.isMine && (
+                  <span className="px-1 text-[11px] text-muted-foreground">
+                    {m.senderLabel}
+                  </span>
+                )}
+                <div
+                  className={
+                    "whitespace-pre-wrap rounded-lg px-3 py-2 text-sm " +
+                    (m.isMine
+                      ? "bg-primary text-primary-foreground"
+                      : "border border-border bg-surface") +
+                    (m.pending ? " opacity-70" : "")
+                  }
+                >
+                  {m.content && <p>{m.content}</p>}
+                  {m.attachments.length > 0 && (
+                    <div className={"flex flex-wrap gap-2" + (m.content ? " mt-2" : "")}>
+                      {m.attachments.map((a) => {
+                        if (!a.url) {
+                          return (
+                            <span
+                              key={a.id}
+                              className={
+                                "flex items-center gap-2 rounded-md border px-2 py-1.5 text-xs " +
+                                (m.isMine
+                                  ? "border-primary-foreground/30"
+                                  : "border-border")
+                              }
+                            >
+                              <span className="truncate">{a.fileName}</span>
+                            </span>
+                          );
+                        }
+                        return a.kind === "image" ? (
+                          <a key={a.id} href={a.url} target="_blank" rel="noreferrer">
+                            {/* eslint-disable-next-line @next/next/no-img-element -- signed URL,無法用 next/image 白名單網域 */}
+                            <img
+                              src={a.url}
+                              alt={a.fileName}
+                              className="h-32 w-32 rounded-md object-cover"
+                            />
+                          </a>
+                        ) : (
+                          <a
+                            key={a.id}
+                            href={a.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className={
+                              "flex items-center gap-2 rounded-md border px-2 py-1.5 text-xs underline " +
+                              (m.isMine
+                                ? "border-primary-foreground/30"
+                                : "border-border")
+                            }
+                          >
+                            <span className="truncate">{a.fileName}</span>
+                            <span className="shrink-0 opacity-70">
+                              {formatSize(a.fileSize)}
+                            </span>
+                          </a>
+                        );
+                      })}
+                    </div>
+                  )}
+                  <p
+                    className={
+                      "mt-1 text-[10px] " +
+                      (m.isMine ? "text-primary-foreground/70" : "text-muted-foreground")
+                    }
+                  >
+                    {m.pending ? "傳送中…" : m.displayTime}
+                  </p>
+                </div>
               </div>
-              {m.displayTime && (
-                <span className="px-1 text-[10px] text-muted-foreground">
-                  {m.displayTime}
-                </span>
-              )}
             </div>
-          </div>
-        ))}
-        <ScrollToBottom />
+          ))
+        )}
+        <ScrollToBottom key={messages.length - earlierMessages.length} />
       </div>
 
-      <form
-        onSubmit={handleSubmit}
-        className="shrink-0 border-t border-border p-3"
-      >
-        {error && <p className="mb-1.5 text-xs text-danger">{error}</p>}
-        <div className="flex gap-2">
-          <input
-            type="text"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            placeholder="輸入群組訊息…"
-            maxLength={4000}
-            className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm"
-          />
-          <button
-            type="submit"
-            disabled={!draft.trim()}
-            className="shrink-0 rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary-hover disabled:opacity-50"
-          >
-            傳送
-          </button>
-        </div>
-      </form>
-    </>
+      <GroupComposeForm
+        groupId={groupId}
+        myId={myId}
+        myLabel={myLabel}
+        myAvatarUrl={myAvatarUrl}
+        addOptimisticMessage={addOptimisticMessage}
+      />
+    </div>
   );
 }

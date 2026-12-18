@@ -153,7 +153,7 @@ export default async function MessagesLayout({
           href: `/dashboard/messages/groups/${group.id}`,
           label: group.name,
           avatarUrl: null,
-          lastPreview: stats?.lastContent || "尚無訊息",
+          lastPreview: stats ? (stats.lastContent || "[附件]") : "尚無訊息",
           lastAtDisplay: formatConversationDate(sortAt),
           unreadCount: stats?.unreadCount ?? 0,
           sortAt,

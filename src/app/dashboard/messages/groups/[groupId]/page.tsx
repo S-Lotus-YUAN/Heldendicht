@@ -8,8 +8,8 @@ import { getProfileMediaPublicUrl } from "@/lib/profileMedia";
 import { unwrapRelation } from "@/lib/unwrapRelation";
 import {
   GROUP_MESSAGE_PAGE_SIZE,
-  formatGroupMessageTime,
-  type DisplayGroupMessage,
+  resolveGroupMessagesForDisplay,
+  type RawGroupMessageRow,
 } from "@/lib/actions/groupMessages";
 import { GroupThread } from "./GroupThread";
 import { MarkGroupReadOnMount } from "./MarkGroupReadOnMount";
@@ -56,11 +56,12 @@ export default async function GroupThreadPage({
       supabase
         .from("group_messages")
         .select(
-          "id, sender_id, content, created_at, sender:profiles!group_messages_sender_id_fkey(display_name, username, email, avatar_path)",
+          "id, sender_id, content, created_at, sender:profiles!group_messages_sender_id_fkey(display_name, username, email, avatar_path), group_message_attachments(id, storage_path, file_name, content_type, file_size, kind)",
         )
         .eq("group_id", groupId)
         .order("created_at", { ascending: false })
-        .limit(GROUP_MESSAGE_PAGE_SIZE + 1),
+        .limit(GROUP_MESSAGE_PAGE_SIZE + 1)
+        .returns<RawGroupMessageRow[]>(),
     ]);
 
   if (!group) notFound();
@@ -81,20 +82,7 @@ export default async function GroupThreadPage({
   const hasMoreInitially = allRows.length > GROUP_MESSAGE_PAGE_SIZE;
   const firstPage = allRows.slice(0, GROUP_MESSAGE_PAGE_SIZE).reverse();
 
-  const initialMessages: DisplayGroupMessage[] = firstPage.map((m) => {
-    const sender = unwrapRelation(m.sender);
-    return {
-      id: m.id,
-      isMine: m.sender_id === user.id,
-      senderId: m.sender_id,
-      senderLabel:
-        sender?.display_name || sender?.username || sender?.email || "未知使用者",
-      senderAvatarUrl: getProfileMediaPublicUrl(sender?.avatar_path ?? null),
-      content: m.content,
-      displayTime: formatGroupMessageTime(m.created_at),
-      createdAtIso: m.created_at,
-    };
-  });
+  const initialMessages = await resolveGroupMessagesForDisplay(firstPage, user.id);
 
   const myLabel =
     myProfile?.display_name || myProfile?.username || myProfile?.email || "我";

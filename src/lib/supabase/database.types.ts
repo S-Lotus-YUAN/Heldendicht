@@ -1768,6 +1768,49 @@ export type Database = {
           },
         ];
       };
+      group_message_attachments: {
+        Row: {
+          id: string;
+          message_id: string;
+          storage_path: string;
+          file_name: string;
+          content_type: string;
+          file_size: number;
+          kind: AttachmentKind;
+          uploader_id: string;
+          created_at: string;
+        };
+        Insert: Partial<
+          Database["public"]["Tables"]["group_message_attachments"]["Row"]
+        > & {
+          message_id: string;
+          storage_path: string;
+          file_name: string;
+          content_type: string;
+          file_size: number;
+          kind: AttachmentKind;
+          uploader_id: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["group_message_attachments"]["Row"]
+        >;
+        Relationships: [
+          {
+            foreignKeyName: "group_message_attachments_message_id_fkey";
+            columns: ["message_id"];
+            isOneToOne: false;
+            referencedRelation: "group_messages";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "group_message_attachments_uploader_id_fkey";
+            columns: ["uploader_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: Record<string, never>;
     Functions: {
