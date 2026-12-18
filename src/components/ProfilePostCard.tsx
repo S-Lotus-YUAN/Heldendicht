@@ -2,6 +2,8 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
+import * as motion from "motion/react-client";
+import { AnimatePresence, useReducedMotion } from "motion/react";
 import { formatRelativeTime } from "@/lib/formatRelativeTime";
 import { MarkdownText, type MarkdownImage } from "@/components/MarkdownText";
 import { MarkdownToolbar, type MarkdownImageUploadResult } from "@/components/MarkdownToolbar";
@@ -52,6 +54,7 @@ export function ProfilePostCard({
   /** 用來判斷留言的「刪除」按鈕該不該顯示(自己的留言,或這則動態的作者)。 */
   viewerId?: string;
 }) {
+  const shouldReduceMotion = useReducedMotion();
   const [liked, setLiked] = useState(post.likedByViewer);
   const [likeCount, setLikeCount] = useState(post.likeCount);
   const [likePending, setLikePending] = useState(false);
@@ -264,19 +267,58 @@ export function ProfilePostCard({
 
       {!isEditing && (
       <div className="mt-3 flex items-center gap-4 text-sm">
-        <button
+        <motion.button
           type="button"
           onClick={() => void toggleLike()}
           disabled={likePending}
+          whileTap={shouldReduceMotion ? undefined : { scale: 0.88 }}
           className={
-            "flex items-center gap-1 rounded-lg border px-2 py-1 transition disabled:opacity-50 " +
-            (liked
-              ? "border-primary/40 bg-primary/10 text-primary"
-              : "border-border bg-background hover:bg-muted")
+            "relative flex items-center gap-1 overflow-hidden rounded-lg border px-2 py-1 transition disabled:opacity-50 " +
+            (liked ? "border-primary/40 text-primary" : "border-border bg-background hover:bg-muted")
           }
         >
-          {liked ? "已讚" : "讚"} {likeCount > 0 && likeCount}
-        </button>
+          <AnimatePresence>
+            {liked && (
+              <motion.span
+                aria-hidden
+                className="absolute inset-0 bg-primary/10"
+                initial={shouldReduceMotion ? false : { scale: 0, borderRadius: "50%" }}
+                animate={
+                  shouldReduceMotion
+                    ? { scale: 1 }
+                    : {
+                        scale: [0, 1.3, 0.95, 1.05, 1],
+                        borderRadius: ["50%", "45%", "35%", "30%", "0.5rem"],
+                      }
+                }
+                exit={shouldReduceMotion ? { opacity: 0 } : { scale: 0, borderRadius: "50%" }}
+                transition={
+                  shouldReduceMotion
+                    ? { duration: 0.1 }
+                    : { duration: 0.55, times: [0, 0.4, 0.65, 0.85, 1], ease: "easeOut" }
+                }
+              />
+            )}
+          </AnimatePresence>
+          <motion.span
+            className="relative"
+            animate={!shouldReduceMotion && liked ? { scale: [1, 1.35, 1] } : undefined}
+            transition={{ type: "spring", stiffness: 500, damping: 15 }}
+          >
+            {liked ? "已讚" : "讚"}
+          </motion.span>
+          {likeCount > 0 && (
+            <motion.span
+              key={likeCount}
+              className="relative"
+              initial={shouldReduceMotion ? false : { y: -6, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              transition={{ type: "spring", stiffness: 400, damping: 20 }}
+            >
+              {likeCount}
+            </motion.span>
+          )}
+        </motion.button>
         <button
           type="button"
           onClick={() => void openComments()}
