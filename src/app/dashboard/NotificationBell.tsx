@@ -558,6 +558,70 @@ export function NotificationBell({
             )}
           </div>
           )}
+
+          {/* ---------- 報紙手帳:號外快訊 ---------- */}
+          {theme === "gazette" && (
+          <div className="bell-variant bell-gazette absolute right-0 z-20 mt-2 w-80 border border-border bg-surface p-3 shadow-lg">
+            <div className="flex items-center justify-between border-b-2 border-border pb-2">
+              <span className="font-display text-lg font-bold tracking-wide">號外快訊</span>
+              {unreadCount > 0 && (
+                <form action={markAllNotificationsRead}>
+                  <button type="submit" className="text-xs underline">
+                    全部標記已讀
+                  </button>
+                </form>
+              )}
+            </div>
+            {reviewSummaries.length === 0 && notifications.length === 0 ? (
+              <p className="px-2 py-4 text-center text-sm text-muted-foreground">目前沒有通知。</p>
+            ) : (
+              <div className="mt-1 flex max-h-96 flex-col overflow-y-auto">
+                {reviewSummaries.map((w) => (
+                  <div key={w.worldSlug} className="bell-gazette-entry">
+                    <span className="bell-gazette-kicker">{w.worldName}</span>
+                    {w.pendingNodesCount > 0 && (
+                      <Link href={`/dashboard/worlds/${w.worldSlug}/reviews`} onClick={close} className="mt-0.5 block text-sm hover:underline">
+                        {w.pendingNodesCount} 個條目待審核
+                      </Link>
+                    )}
+                    {w.stubNodesCount > 0 && (
+                      <Link href={`/dashboard/worlds/${w.worldSlug}/reviews`} onClick={close} className="mt-0.5 block text-sm hover:underline">
+                        {w.stubNodesCount} 個條目待補完
+                      </Link>
+                    )}
+                    {w.openReportsCount > 0 && (
+                      <Link
+                        href={`/dashboard/worlds/${w.worldSlug}/reports`}
+                        onClick={close}
+                        className="mt-0.5 block text-sm hover:underline"
+                      >
+                        {w.openReportsCount} 個檢舉未結案
+                      </Link>
+                    )}
+                  </div>
+                ))}
+                {notifications.map((n) => {
+                  const { text, href } = describe(n);
+                  const inner = (
+                    <div className={"bell-gazette-entry" + (n.isRead ? " opacity-60" : "")}>
+                      <span className="bell-gazette-kicker">{n.worldName ?? "動態"}</span>
+                      <div className="mt-0.5 text-sm">{text}</div>
+                    </div>
+                  );
+                  return href ? (
+                    <Link key={n.id} href={href} onClick={() => onNotifClick(n)}>
+                      {inner}
+                    </Link>
+                  ) : (
+                    <div key={n.id} role="button" tabIndex={0} onClick={() => onNotifClick(n)}>
+                      {inner}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+          )}
         </>
       )}
     </div>

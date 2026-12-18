@@ -738,7 +738,8 @@ body {
   display: none;
 }
 :root:not([data-art-theme]) .hero-script,
-:root[data-art-theme="script"] .hero-script {
+:root[data-art-theme="script"] .hero-script,
+:root[data-art-theme="gazette"] .hero-script {
   display: block;
 }
 :root[data-art-theme="field"] .hero-field {
@@ -982,6 +983,9 @@ body {
 :root[data-art-theme="almanac"] .bell-almanac {
   display: block;
 }
+:root[data-art-theme="gazette"] .bell-gazette {
+  display: block;
+}
 
 .bell-field-tag {
   position: relative;
@@ -1047,6 +1051,24 @@ body {
   margin-bottom: 4px;
 }
 
+/* ---------- 報紙手帳通知:號外快訊 ---------- */
+.bell-gazette-entry {
+  border-bottom: 1px solid var(--border);
+  padding: 8px 2px;
+}
+.bell-gazette-entry:last-child {
+  border-bottom: none;
+}
+.bell-gazette-kicker {
+  display: inline-block;
+  font-family: var(--font-gazette-mono), ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--primary);
+}
+
 /* ============================================================
    節點頁面最上方的「身分橫幅」(封面橫跨全寬、頭貼疊在橫幅底部、
    標題+引言在下面)依主題切換 —— 同 hero/bell,六份一起渲染,
@@ -1056,7 +1078,8 @@ body {
   display: none;
 }
 :root:not([data-art-theme]) .node-hero-script,
-:root[data-art-theme="script"] .node-hero-script {
+:root[data-art-theme="script"] .node-hero-script,
+:root[data-art-theme="gazette"] .node-hero-script {
   display: block;
 }
 :root[data-art-theme="field"] .node-hero-field {
@@ -1092,7 +1115,8 @@ body {
   display: none;
 }
 :root:not([data-art-theme]) .char-timeline-script,
-:root[data-art-theme="script"] .char-timeline-script {
+:root[data-art-theme="script"] .char-timeline-script,
+:root[data-art-theme="gazette"] .char-timeline-script {
   display: block;
 }
 :root[data-art-theme="field"] .char-timeline-field {
