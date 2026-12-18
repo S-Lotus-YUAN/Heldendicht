@@ -43,7 +43,10 @@ export type AttachmentKind = "image" | "file";
 export type NotificationType =
   | "new_follower"
   | "followed_node"
-  | "followed_world_join";
+  | "followed_world_join"
+  | "post_like"
+  | "post_comment";
+export type PostVisibility = "public" | "followers";
 export type FieldInputType = "text" | "select" | "range";
 export type StoryChapterSubmissionStatus =
   | "draft"
@@ -72,6 +75,7 @@ export type Database = {
           suspended_at: string | null;
           suspended_by: string | null;
           suspended_reason: string | null;
+          social_links: Json;
         };
         Insert: Partial<Database["public"]["Tables"]["profiles"]["Row"]> & {
           id: string;
@@ -171,6 +175,132 @@ export type Database = {
           {
             foreignKeyName: "follows_followee_id_fkey";
             columns: ["followee_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      profile_posts: {
+        Row: {
+          id: string;
+          author_id: string;
+          content: string;
+          visibility: PostVisibility;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: Partial<Database["public"]["Tables"]["profile_posts"]["Row"]> & {
+          author_id: string;
+          content: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["profile_posts"]["Row"]>;
+        Relationships: [
+          {
+            foreignKeyName: "profile_posts_author_id_fkey";
+            columns: ["author_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      profile_post_attachments: {
+        Row: {
+          id: string;
+          post_id: string;
+          author_id: string;
+          storage_path: string;
+          file_name: string;
+          content_type: string;
+          file_size: number;
+          created_at: string;
+        };
+        Insert: Partial<
+          Database["public"]["Tables"]["profile_post_attachments"]["Row"]
+        > & {
+          post_id: string;
+          author_id: string;
+          storage_path: string;
+          file_name: string;
+          content_type: string;
+          file_size: number;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["profile_post_attachments"]["Row"]
+        >;
+        Relationships: [
+          {
+            foreignKeyName: "profile_post_attachments_post_id_fkey";
+            columns: ["post_id"];
+            isOneToOne: false;
+            referencedRelation: "profile_posts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "profile_post_attachments_author_id_fkey";
+            columns: ["author_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      profile_post_likes: {
+        Row: {
+          post_id: string;
+          user_id: string;
+          created_at: string;
+        };
+        Insert: Partial<Database["public"]["Tables"]["profile_post_likes"]["Row"]> & {
+          post_id: string;
+          user_id: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["profile_post_likes"]["Row"]>;
+        Relationships: [
+          {
+            foreignKeyName: "profile_post_likes_post_id_fkey";
+            columns: ["post_id"];
+            isOneToOne: false;
+            referencedRelation: "profile_posts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "profile_post_likes_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      profile_post_comments: {
+        Row: {
+          id: string;
+          post_id: string;
+          author_id: string;
+          content: string;
+          created_at: string;
+        };
+        Insert: Partial<
+          Database["public"]["Tables"]["profile_post_comments"]["Row"]
+        > & {
+          post_id: string;
+          author_id: string;
+          content: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["profile_post_comments"]["Row"]>;
+        Relationships: [
+          {
+            foreignKeyName: "profile_post_comments_post_id_fkey";
+            columns: ["post_id"];
+            isOneToOne: false;
+            referencedRelation: "profile_posts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "profile_post_comments_author_id_fkey";
+            columns: ["author_id"];
             isOneToOne: false;
             referencedRelation: "profiles";
             referencedColumns: ["id"];
@@ -1427,6 +1557,7 @@ export type Database = {
           actor_id: string | null;
           node_id: string | null;
           world_id: string | null;
+          post_id: string | null;
           is_read: boolean;
           created_at: string;
         };
@@ -1462,6 +1593,13 @@ export type Database = {
             columns: ["world_id"];
             isOneToOne: false;
             referencedRelation: "worlds";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "notifications_post_id_fkey";
+            columns: ["post_id"];
+            isOneToOne: false;
+            referencedRelation: "profile_posts";
             referencedColumns: ["id"];
           },
         ];

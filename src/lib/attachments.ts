@@ -32,6 +32,19 @@ export const ANNOUNCEMENT_ATTACHMENT_ALLOWED_TYPES: Record<string, { ext: string
 };
 
 /**
+ * 個人動態(profile_posts)內文嵌入的圖片——跟公告附件同一套模式,只是
+ * 權限比照「是不是這則動態的作者本人」,不是世界觀 staff。
+ */
+export const PROFILE_POST_ATTACHMENTS_BUCKET = "profile-post-attachments";
+export const PROFILE_POST_ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
+
+export const PROFILE_POST_ATTACHMENT_ALLOWED_TYPES: Record<string, { ext: string }> = {
+  "image/png": { ext: "png" },
+  "image/jpeg": { ext: "jpg" },
+  "image/webp": { ext: "webp" },
+};
+
+/**
  * node-attachments / announcement-attachments 這些 bucket 都是 private 的,
  * 沒有任何 anon/authenticated 的 storage RLS policy。呼叫這裡之前,呼叫端
  * 應該已經透過一般 RLS-gated client 讀過對應的資料表(SELECT policy 會先

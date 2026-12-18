@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { requireUser } from "@/lib/dal";
 import { createClient } from "@/lib/supabase/server";
 import { getProfileMediaPublicUrl } from "@/lib/profileMedia";
+import { parseSocialLinks } from "@/lib/socialLinks";
 import { ProfileDetailsForm } from "./ProfileDetailsForm";
 import { ProfileImageForm } from "./ProfileImageForm";
 import { ProfileHeader } from "./ProfileHeader";
@@ -14,7 +15,7 @@ export default async function ProfilePage() {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("display_name, username, bio, avatar_path, banner_path")
+    .select("display_name, username, bio, avatar_path, banner_path, social_links")
     .eq("id", user.id)
     .single();
 
@@ -44,6 +45,7 @@ export default async function ProfilePage() {
         displayName={profile?.display_name ?? null}
         username={profile?.username ?? null}
         bio={profile?.bio ?? null}
+        socialLinks={parseSocialLinks(profile?.social_links)}
       />
     </div>
   );

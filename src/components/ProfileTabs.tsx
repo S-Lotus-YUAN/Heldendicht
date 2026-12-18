@@ -8,6 +8,7 @@ const TABS = [
   { suffix: "/security", label: "帳號安全" },
   { suffix: "/worlds", label: "世界觀" },
   { suffix: "/personas", label: "角色身分" },
+  { suffix: "/posts", label: "我的動態" },
 ] as const;
 
 const BASE_PATH = "/dashboard/profile";

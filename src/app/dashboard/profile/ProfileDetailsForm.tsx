@@ -2,15 +2,26 @@
 
 import { useActionState } from "react";
 import { updateProfileDetails } from "@/lib/actions/profile";
+import { SOCIAL_PLATFORMS, type SocialLinks } from "@/lib/socialLinks";
+
+const SOCIAL_FIELD_NAME: Record<string, string> = {
+  x: "socialX",
+  instagram: "socialInstagram",
+  plurk: "socialPlurk",
+  discord: "socialDiscord",
+  other: "socialOther",
+};
 
 export function ProfileDetailsForm({
   displayName,
   username,
   bio,
+  socialLinks,
 }: {
   displayName: string | null;
   username: string | null;
   bio: string | null;
+  socialLinks: SocialLinks;
 }) {
   const [state, formAction, pending] = useActionState(
     updateProfileDetails,
@@ -55,6 +66,28 @@ export function ProfileDetailsForm({
           defaultValue={bio ?? ""}
           className="rounded-lg border border-border bg-surface px-3 py-2"
         />
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <span className="text-sm font-medium">社群連結(選填,會顯示在公開檔案頁)</span>
+        {SOCIAL_PLATFORMS.map((platform) => (
+          <div key={platform.key} className="flex flex-col gap-1">
+            <label
+              htmlFor={SOCIAL_FIELD_NAME[platform.key]}
+              className="text-xs text-muted-foreground"
+            >
+              {platform.label}
+            </label>
+            <input
+              id={SOCIAL_FIELD_NAME[platform.key]}
+              name={SOCIAL_FIELD_NAME[platform.key]}
+              type="url"
+              placeholder="https://"
+              defaultValue={socialLinks[platform.key] ?? ""}
+              className="rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+            />
+          </div>
+        ))}
       </div>
 
       {state && "error" in state && (

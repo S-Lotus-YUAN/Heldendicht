@@ -12,8 +12,12 @@ import { FollowButton } from "@/components/FollowButton";
 import { FollowListCard, type FollowProfile } from "@/components/FollowListCard";
 import { UnfollowButton } from "./UnfollowButton";
 import { unwrapRelation, toRelationArray } from "@/lib/unwrapRelation";
+import { SOCIAL_PLATFORMS, parseSocialLinks } from "@/lib/socialLinks";
+import { loadProfilePosts } from "@/lib/actions/profilePosts";
+import { ProfilePostsList } from "@/components/ProfilePostsList";
 
 const WORLD_CARDS_PREVIEW_LIMIT = 6;
+const POSTS_PREVIEW_LIMIT = 3;
 
 /** 分頁標題「暱稱/帳號 ｜ Heldendicht」+ 分享預覽卡,頭貼走 profile-media
  * 的公開網址,不需要簽名。 */
@@ -54,7 +58,7 @@ export default async function PublicProfilePage({
   const { data: profile } = await supabase
     .from("profiles")
     .select(
-      "id, username, display_name, bio, avatar_path, banner_path, featured_world_id",
+      "id, username, display_name, bio, avatar_path, banner_path, featured_world_id, social_links",
     )
     .eq("username", username)
     .maybeSingle();
@@ -68,6 +72,7 @@ export default async function PublicProfilePage({
     { data: followerRows },
     { data: followingRows },
     isFollowing,
+    { posts: recentPosts, hasMore: hasMorePosts },
   ] = await Promise.all([
     supabase.rpc("public_world_memberships", { p_user_id: profile.id }),
     supabase
@@ -103,6 +108,7 @@ export default async function PublicProfilePage({
           .maybeSingle()
           .then(({ data }) => Boolean(data))
       : Promise.resolve(false),
+    loadProfilePosts(profile.id),
   ]);
 
   const isOwnProfile = currentUser?.id === profile.id;
@@ -236,6 +242,45 @@ export default async function PublicProfilePage({
             {profile.bio}
           </p>
         )}
+
+        {(() => {
+          const links = parseSocialLinks(profile.social_links);
+          const entries = SOCIAL_PLATFORMS.filter((p) => links[p.key]);
+          if (entries.length === 0) return null;
+          return (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {entries.map((p) => (
+                <a
+                  key={p.key}
+                  href={links[p.key]}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-full border border-border bg-surface px-3 py-1 text-xs transition hover:bg-muted"
+                >
+                  {p.label}
+                </a>
+              ))}
+            </div>
+          );
+        })()}
+
+        <div className="mt-10 flex items-center justify-between">
+          <h2 className="text-lg font-semibold">動態</h2>
+          {(recentPosts.length > POSTS_PREVIEW_LIMIT || hasMorePosts) && (
+            <Link href={`/u/${username}/posts`} className="text-sm underline">
+              查看全部 →
+            </Link>
+          )}
+        </div>
+        <div className="mt-4">
+          <ProfilePostsList
+            authorId={profile.id}
+            initialPosts={recentPosts.slice(0, POSTS_PREVIEW_LIMIT)}
+            initialHasMore={false}
+            viewerId={currentUser?.id}
+            emptyMessage="還沒有發布任何動態。"
+          />
+        </div>
 
         {featuredWorld && (
           <div className="mt-8">

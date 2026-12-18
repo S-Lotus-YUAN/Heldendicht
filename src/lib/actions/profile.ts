@@ -22,10 +22,20 @@ const UsernameSchema = z
     error: "網址代號只能用小寫英文、數字、底線與連字號,長度 3~20",
   });
 
+const SocialUrlSchema = z.union([
+  z.url({ error: "請輸入有效的網址(需包含 https://)" }),
+  z.literal(""),
+]);
+
 const UpdateProfileSchema = z.object({
   displayName: z.string().trim().max(50, { error: "暱稱最多 50 字" }),
   username: z.union([UsernameSchema, z.literal("")]),
   bio: z.string().trim().max(1000, { error: "自我介紹最多 1000 字" }),
+  socialX: SocialUrlSchema,
+  socialInstagram: SocialUrlSchema,
+  socialPlurk: SocialUrlSchema,
+  socialDiscord: SocialUrlSchema,
+  socialOther: SocialUrlSchema,
 });
 
 /** 更新個人頁面的暱稱/網址代號/自我介紹。 */
@@ -39,10 +49,22 @@ export async function updateProfileDetails(
     displayName: formData.get("displayName") ?? "",
     username: formData.get("username") ?? "",
     bio: formData.get("bio") ?? "",
+    socialX: formData.get("socialX") ?? "",
+    socialInstagram: formData.get("socialInstagram") ?? "",
+    socialPlurk: formData.get("socialPlurk") ?? "",
+    socialDiscord: formData.get("socialDiscord") ?? "",
+    socialOther: formData.get("socialOther") ?? "",
   });
   if (!parsed.success) {
     return { fieldErrors: parsed.error.flatten().fieldErrors };
   }
+
+  const socialLinks: Record<string, string> = {};
+  if (parsed.data.socialX) socialLinks.x = parsed.data.socialX;
+  if (parsed.data.socialInstagram) socialLinks.instagram = parsed.data.socialInstagram;
+  if (parsed.data.socialPlurk) socialLinks.plurk = parsed.data.socialPlurk;
+  if (parsed.data.socialDiscord) socialLinks.discord = parsed.data.socialDiscord;
+  if (parsed.data.socialOther) socialLinks.other = parsed.data.socialOther;
 
   const supabase = await createClient();
   const { error } = await supabase
@@ -51,6 +73,7 @@ export async function updateProfileDetails(
       display_name: parsed.data.displayName || null,
       username: parsed.data.username || null,
       bio: parsed.data.bio || null,
+      social_links: socialLinks,
     })
     .eq("id", user.id);
 

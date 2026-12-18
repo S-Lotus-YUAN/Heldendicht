@@ -10,7 +10,7 @@ import { ART_THEME_ATTR, type ArtTheme } from "@/lib/artTheme";
 
 export type NotificationItem = {
   id: string;
-  type: "new_follower" | "followed_node" | "followed_world_join";
+  type: "new_follower" | "followed_node" | "followed_world_join" | "post_like" | "post_comment";
   isRead: boolean;
   createdAt: string;
   actorLabel: string;
@@ -42,6 +42,10 @@ function describe(n: NotificationItem): { text: string; href: string | null } {
             ? `/u/${n.actorUsername}`
             : null,
       };
+    case "post_like":
+      return { text: `${n.actorLabel} 幫你的動態按讚`, href: "/dashboard/profile/posts" };
+    case "post_comment":
+      return { text: `${n.actorLabel} 在你的動態留言`, href: "/dashboard/profile/posts" };
   }
 }
 
