@@ -1347,10 +1347,10 @@ h3,
 :root[data-art-theme="script"] .sticky-note::before {
   content: "";
   position: absolute;
-  top: -9px;
+  top: -13px;
   left: 1rem;
   width: 18px;
-  height: 24px;
+  height: 20px;
   border: 2px solid var(--primary);
   border-bottom: none;
   border-radius: 9px 9px 0 0;

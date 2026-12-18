@@ -11,7 +11,7 @@ import Link from "next/link";
  */
 export function SiteFooter() {
   return (
-    <footer className="border-t border-border px-6 py-4 text-center text-xs text-muted-foreground">
+    <footer className="border-t border-border px-6 pt-4 pb-16 text-center text-xs text-muted-foreground sm:pb-4">
       <p>
         © 2026 Heldendicht。若發現違規條目或系統錯誤,請洽{" "}
         <a
