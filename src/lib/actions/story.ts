@@ -506,25 +506,42 @@ export async function updateChapterParticipants(
 
   const supabase = await createClient();
 
-  const { error: deleteError } = await supabase
+  const wanted = Array.from(new Set(parsed.data.characterNodeIds));
+
+  const { data: existingRows, error: existingError } = await supabase
     .from("story_chapter_participants")
-    .delete()
+    .select("character_node_id")
     .eq("chapter_id", parsed.data.chapterId);
-  if (deleteError) {
+  if (existingError) {
     return { error: "更新參與角色失敗,請稍後再試" };
   }
+  const existing = new Set((existingRows ?? []).map((r) => r.character_node_id));
 
-  if (parsed.data.characterNodeIds.length > 0) {
+  const toAdd = wanted.filter((id) => !existing.has(id));
+  const toRemove = Array.from(existing).filter((id) => !wanted.includes(id));
+
+  if (toAdd.length > 0) {
     const { error: insertError } = await supabase
       .from("story_chapter_participants")
       .insert(
-        parsed.data.characterNodeIds.map((characterNodeId) => ({
+        toAdd.map((characterNodeId) => ({
           chapter_id: parsed.data.chapterId,
           character_node_id: characterNodeId,
         })),
       );
     if (insertError) {
       return { error: "更新參與角色失敗,你可能沒有權限編輯這條時間軸" };
+    }
+  }
+
+  if (toRemove.length > 0) {
+    const { error: deleteError } = await supabase
+      .from("story_chapter_participants")
+      .delete()
+      .eq("chapter_id", parsed.data.chapterId)
+      .in("character_node_id", toRemove);
+    if (deleteError) {
+      return { error: "更新參與角色失敗,請稍後再試" };
     }
   }
 

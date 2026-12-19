@@ -173,24 +173,62 @@ export async function updateFeaturedWorlds(
 
   const supabase = await createClient();
 
-  const { error: deleteError } = await supabase
+  const wanted = Array.from(new Set(parsed.data));
+  const failMsg = "更新失敗,請確認你是站方管理員";
+
+  const { data: existingCards, error: existingError } = await supabase
     .from("site_feature_cards")
-    .delete()
+    .select("id, world_id")
     .eq("card_type", "world");
-  if (deleteError) {
-    return { error: "更新失敗,請確認你是站方管理員" };
+  if (existingError) {
+    return { error: failMsg };
   }
 
-  if (parsed.data.length > 0) {
+  const keptByWorld = new Map<string, string>();
+  const removeIds: string[] = [];
+  for (const row of existingCards ?? []) {
+    if (row.world_id && wanted.includes(row.world_id) && !keptByWorld.has(row.world_id)) {
+      keptByWorld.set(row.world_id, row.id);
+    } else {
+      removeIds.push(row.id);
+    }
+  }
+
+  const toAdd = wanted
+    .map((worldId, i) => ({ worldId, i }))
+    .filter(({ worldId }) => !keptByWorld.has(worldId));
+  if (toAdd.length > 0) {
     const { error: insertError } = await supabase.from("site_feature_cards").insert(
-      parsed.data.map((worldId, i) => ({
+      toAdd.map(({ worldId, i }) => ({
         card_type: "world",
         world_id: worldId,
         order_index: i,
       })),
     );
     if (insertError) {
-      return { error: "更新失敗,請確認你是站方管理員" };
+      return { error: failMsg };
+    }
+  }
+
+  for (const [i, worldId] of wanted.entries()) {
+    const id = keptByWorld.get(worldId);
+    if (!id) continue;
+    const { error: orderError } = await supabase
+      .from("site_feature_cards")
+      .update({ order_index: i })
+      .eq("id", id);
+    if (orderError) {
+      return { error: failMsg };
+    }
+  }
+
+  if (removeIds.length > 0) {
+    const { error: deleteError } = await supabase
+      .from("site_feature_cards")
+      .delete()
+      .in("id", removeIds);
+    if (deleteError) {
+      return { error: failMsg };
     }
   }
 

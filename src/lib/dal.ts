@@ -38,8 +38,23 @@ export async function requireUser() {
   if (!user) {
     redirect("/login");
   }
+  // JWT 是本地驗證,被停權的人手上的 token 最多還能用約 1 小時
+  // (ban_duration 只擋登入/refresh),所以這裡再查一次停權旗標。
+  if (await isUserSuspended(user.id)) {
+    redirect("/login?suspended=1");
+  }
   return user;
 }
+
+const isUserSuspended = cache(async (userId: string) => {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("profiles")
+    .select("is_suspended")
+    .eq("id", userId)
+    .maybeSingle();
+  return data?.is_suspended === true;
+});
 
 export const getCurrentProfile = cache(async () => {
   const user = await getCurrentUser();

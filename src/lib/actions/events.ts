@@ -190,24 +190,51 @@ export async function updateEvent(
     return { error: "你沒有權限編輯這個公告" };
   }
 
-  const { error: deleteError } = await supabase
+  const ruleKey = (fieldId: string, value: string) => `${fieldId}\u0000${value}`;
+  const wantedRules = new Map<string, { fieldId: string; requiredValue: string }>();
+  for (const r of zipEligibilityRules(parsed.data.ruleFieldIds, parsed.data.ruleValues)) {
+    wantedRules.set(ruleKey(r.fieldId, r.requiredValue), r);
+  }
+
+  const { data: existingRules, error: existingError } = await supabase
     .from("world_event_eligibility_rules")
-    .delete()
+    .select("id, field_id, required_value")
     .eq("event_id", parsed.data.eventId);
-  if (deleteError) {
+  if (existingError) {
     return { error: "更新報名資格條件失敗,請稍後再試" };
   }
 
-  const rules = zipEligibilityRules(parsed.data.ruleFieldIds, parsed.data.ruleValues);
-  if (rules.length > 0) {
+  const keptKeys = new Set<string>();
+  const removeIds: string[] = [];
+  for (const row of existingRules ?? []) {
+    const key = ruleKey(row.field_id, row.required_value);
+    if (wantedRules.has(key) && !keptKeys.has(key)) {
+      keptKeys.add(key);
+    } else {
+      removeIds.push(row.id);
+    }
+  }
+
+  const toAdd = Array.from(wantedRules.entries()).filter(([key]) => !keptKeys.has(key));
+  if (toAdd.length > 0) {
     const { error: insertError } = await supabase.from("world_event_eligibility_rules").insert(
-      rules.map((r) => ({
+      toAdd.map(([, r]) => ({
         event_id: parsed.data.eventId,
         field_id: r.fieldId,
         required_value: r.requiredValue,
       })),
     );
     if (insertError) {
+      return { error: "更新報名資格條件失敗,請稍後再試" };
+    }
+  }
+
+  if (removeIds.length > 0) {
+    const { error: deleteError } = await supabase
+      .from("world_event_eligibility_rules")
+      .delete()
+      .in("id", removeIds);
+    if (deleteError) {
       return { error: "更新報名資格條件失敗,請稍後再試" };
     }
   }
