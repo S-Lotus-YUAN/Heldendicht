@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireUser } from "@/lib/dal";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { unwrapRelation } from "@/lib/unwrapRelation";
 
 export const metadata: Metadata = { title: "操作紀錄" };
@@ -36,7 +37,8 @@ export default async function AdminAuditLogPage() {
     );
   }
 
-  const { data: logs } = await supabase
+  const admin = createAdminClient();
+  const { data: logs } = await admin
     .from("staff_actions_log")
     .select(
       "id, target_type, target_id, action, detail, created_at, actor:profiles!staff_actions_log_actor_id_fkey(display_name, username, email)",

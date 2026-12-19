@@ -49,7 +49,7 @@ export default async function WorldDirectoryPage({
     supabase
       .from("nodes")
       .select(
-        "id, title, slug, node_type, status, is_placeholder, creator_id, category_id, characters(character_type, owner_id, profiles(display_name, username, email))",
+        "id, title, slug, node_type, status, is_placeholder, creator_id, category_id, characters(character_type, owner_id, profiles(display_name, username))",
       )
       .eq("world_id", world.id)
       .order("node_type")

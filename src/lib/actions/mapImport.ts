@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import * as z from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/dal";
 import { parseUsomapGeoJson } from "@/lib/geoImport";
@@ -11,6 +12,8 @@ export type MapImportFormState =
   | undefined;
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
+const MAX_IMPORT_NODES = 500;
+const UuidSchema = z.uuid();
 
 /**
  * 從 USOMAP(架空地圖產生器)匯出的 .geojson 批次建立地點節點,並直接標好
@@ -33,6 +36,8 @@ export async function importUsomapGeoJson(
     typeof worldId !== "string" ||
     typeof worldSlug !== "string" ||
     typeof layerId !== "string" ||
+    !UuidSchema.safeParse(worldId).success ||
+    !UuidSchema.safeParse(layerId).success ||
     !(file instanceof File)
   ) {
     return { error: "缺少必要欄位" };
@@ -45,11 +50,20 @@ export async function importUsomapGeoJson(
   }
 
   const supabase = await createClient();
-  const { data: isStaff } = await supabase.rpc("is_world_staff", {
-    p_world_id: worldId,
-  });
+  const [{ data: isStaff }, { data: layer }] = await Promise.all([
+    supabase.rpc("is_world_staff", { p_world_id: worldId }),
+    supabase
+      .from("world_map_layers")
+      .select("id")
+      .eq("id", layerId)
+      .eq("world_id", worldId)
+      .maybeSingle(),
+  ]);
   if (!isStaff) {
     return { error: "只有這個世界觀的主辦/編輯可以匯入地圖資料" };
+  }
+  if (!layer) {
+    return { error: "找不到指定的地圖圖層" };
   }
 
   const raw = await file.text();
@@ -61,6 +75,9 @@ export async function importUsomapGeoJson(
   }
   if (parsedNodes.length === 0) {
     return { error: "這份檔案裡沒有可以匯入的地點(city / nation / label)" };
+  }
+  if (parsedNodes.length > MAX_IMPORT_NODES) {
+    return { error: `單次最多匯入 ${MAX_IMPORT_NODES} 個地點,請分批匯入` };
   }
 
   const batchId = Date.now().toString(36);
@@ -82,7 +99,7 @@ export async function importUsomapGeoJson(
     .insert(rows, { count: "exact" });
 
   if (error) {
-    return { error: `匯入失敗:${error.message}` };
+    return { error: "匯入失敗,請稍後再試" };
   }
 
   revalidatePath(`/dashboard/worlds/${worldSlug}/worldmap`);

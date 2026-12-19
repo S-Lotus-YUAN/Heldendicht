@@ -17,11 +17,11 @@ export async function generateMetadata({
   const supabase = await createClient();
   const { data: counterpart } = await supabase
     .from("profiles")
-    .select("display_name, username, email")
+    .select("display_name, username")
     .eq("id", userId)
     .maybeSingle();
   if (!counterpart) return {};
-  const name = counterpart.display_name || counterpart.username || counterpart.email || "使用者";
+  const name = counterpart.display_name || counterpart.username || "使用者";
   return { title: `${name} ｜ 訊息` };
 }
 
@@ -35,7 +35,7 @@ export default async function MessageThreadPage({
   const [{ data: counterpart }, myProfile] = await Promise.all([
     supabase
       .from("profiles")
-      .select("id, username, display_name, email, avatar_path")
+      .select("id, username, display_name, avatar_path")
       .eq("id", userId)
       .maybeSingle(),
     getCurrentProfile(),
@@ -63,8 +63,7 @@ export default async function MessageThreadPage({
   const hasMoreInitially = allRows.length > MESSAGE_PAGE_SIZE;
   const firstPage = allRows.slice(0, MESSAGE_PAGE_SIZE).reverse();
 
-  const label =
-    counterpart.display_name || counterpart.username || counterpart.email || "未知使用者";
+  const label = counterpart.display_name || counterpart.username || "未知使用者";
 
   const initialMessages = await resolveMessagesForDisplay(firstPage, user.id);
 

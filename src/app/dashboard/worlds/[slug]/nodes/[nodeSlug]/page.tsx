@@ -67,7 +67,7 @@ export default async function NodeDetailPage({
   const { data: node } = await supabase
     .from("nodes")
     .select(
-      "id, title, slug, node_type, content, status, edit_mode, is_placeholder, creator_id, category_id, image_path, review_note, characters(character_type, owner_id, persona_id, avatar_path, illustration_path, profiles(display_name, username, email))",
+      "id, title, slug, node_type, content, status, edit_mode, is_placeholder, creator_id, category_id, image_path, review_note, characters(character_type, owner_id, persona_id, avatar_path, illustration_path, profiles(display_name, username))",
     )
     .eq("world_id", world.id)
     .eq("slug", nodeSlug)
@@ -120,7 +120,7 @@ export default async function NodeDetailPage({
     supabase
       .from("node_attachments")
       .select(
-        "id, file_name, file_size, kind, storage_path, is_spoiler, created_at, profiles(display_name, username, email)",
+        "id, file_name, file_size, kind, storage_path, is_spoiler, created_at, profiles(display_name, username)",
       )
       .eq("node_id", node.id)
       .order("created_at", { ascending: false }),
@@ -263,7 +263,7 @@ export default async function NodeDetailPage({
         kind: a.kind,
         url,
         uploaderLabel:
-          uploader?.display_name || uploader?.username || uploader?.email || "未知玩家",
+          uploader?.display_name || uploader?.username || "未知玩家",
         createdAt: a.created_at,
         isSpoiler: a.is_spoiler,
       };
@@ -349,7 +349,6 @@ export default async function NodeDetailPage({
       isCharacter && character.character_type === "pc"
         ? characterOwner?.display_name ||
           characterOwner?.username ||
-          characterOwner?.email ||
           "未知玩家"
         : null,
     avatarUrl: isCharacter ? characterAvatarUrl : null,

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireUser } from "@/lib/dal";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { resolveReport } from "@/lib/actions/reports";
 import { unwrapRelation } from "@/lib/unwrapRelation";
 import { REPORT_REASON_CATEGORY_LABEL, REPORT_STATUS_LABEL as STATUS_LABEL } from "@/lib/reportLabels";
@@ -41,6 +42,7 @@ export default async function AdminReportsPage({
     );
   }
 
+  const admin = createAdminClient();
   const [{ data: nodes }, { data: relationships }, { data: reports }] = await Promise.all([
     supabase.from("nodes").select("id, title, slug, world:worlds(slug, name)"),
     supabase
@@ -48,7 +50,7 @@ export default async function AdminReportsPage({
       .select(
         "id, world:worlds(slug, name), node_a:nodes!relationships_node_a_id_fkey(title), node_b:nodes!relationships_node_b_id_fkey(title)",
       ),
-    supabase
+    admin
       .from("reports")
       .select(
         "id, target_type, target_id, reason, reason_category, status, is_anonymous, created_at, reporter:profiles!reports_reporter_id_fkey(display_name, username, email)",

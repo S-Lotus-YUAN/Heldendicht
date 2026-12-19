@@ -9,11 +9,15 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { requireUser, getCurrentUser } from "@/lib/dal";
 
 /**
- * 從 request header 組出目前這個部署的網址,拿來組「重設密碼信」裡的
- * 連結——沒有另外存一個 SITE_URL 環境變數,直接讀當次 request 的
- * host,本地開發、Vercel preview、正式站都不用另外設定。
+ * 組出目前這個部署的網址,拿來組「重設密碼信」裡的連結——優先讀
+ * NEXT_PUBLIC_SITE_URL(正式站固定網域,避免信任被竄改的 Host header 或
+ * 誤指到舊 preview 網址),沒設定時才退回當次 request 的 host。
  */
 async function getSiteOrigin(): Promise<string> {
+  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (configured && /^https?:\/\//i.test(configured)) {
+    return configured.replace(/\/+$/, "");
+  }
   const h = await headers();
   const host = h.get("host") ?? "localhost:3000";
   const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");

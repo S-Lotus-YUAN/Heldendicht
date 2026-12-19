@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireUser } from "@/lib/dal";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { unsuspendUser } from "@/lib/actions/adminUsers";
 import { SuspendUserForm } from "./SuspendUserForm";
 import type { SiteRole } from "@/lib/supabase/database.types";
@@ -47,12 +48,15 @@ export default async function AdminUsersPage({
     );
   }
 
+  const admin = createAdminClient();
   let users: ProfileRow[];
   if (q) {
+    const escaped = q.replace(/[%_\\]/g, (m) => `\\${m}`);
+    const pattern = `%${escaped}%`;
     const [byUsername, byDisplayName, byEmail] = await Promise.all([
-      supabase.from("profiles").select(SELECT).ilike("username", `%${q}%`),
-      supabase.from("profiles").select(SELECT).ilike("display_name", `%${q}%`),
-      supabase.from("profiles").select(SELECT).ilike("email", `%${q}%`),
+      admin.from("profiles").select(SELECT).ilike("username", pattern),
+      admin.from("profiles").select(SELECT).ilike("display_name", pattern),
+      admin.from("profiles").select(SELECT).ilike("email", pattern),
     ]);
     const byId = new Map<string, ProfileRow>();
     for (const row of [
@@ -64,7 +68,7 @@ export default async function AdminUsersPage({
     }
     users = [...byId.values()];
   } else {
-    const { data } = await supabase
+    const { data } = await admin
       .from("profiles")
       .select(SELECT)
       .order("created_at", { ascending: false })

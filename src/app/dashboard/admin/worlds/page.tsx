@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireUser } from "@/lib/dal";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { unwrapRelation } from "@/lib/unwrapRelation";
 import { deriveWorldType, WORLD_TYPE_LABEL } from "@/lib/worldType";
 
@@ -26,7 +27,8 @@ export default async function AdminWorldsPage() {
     );
   }
 
-  const { data: worlds } = await supabase
+  const admin = createAdminClient();
+  const { data: worlds } = await admin
     .from("worlds")
     .select(
       "id, slug, name, is_public, is_solo, pc_auto_approve, npc_auto_approve, created_at, profiles!worlds_owner_id_fkey(display_name, username, email)",

@@ -9,7 +9,6 @@ type ProfileSummary = {
   id: string;
   username: string | null;
   display_name: string | null;
-  email: string | null;
   avatar_path: string | null;
 };
 
@@ -62,7 +61,7 @@ export default async function MessagesLayout({
     supabase
       .from("direct_messages")
       .select(
-        "sender_id, recipient_id, content, created_at, read_at, sender:profiles!direct_messages_sender_id_fkey(id, username, display_name, email, avatar_path), recipient:profiles!direct_messages_recipient_id_fkey(id, username, display_name, email, avatar_path)",
+        "sender_id, recipient_id, content, created_at, read_at, sender:profiles!direct_messages_sender_id_fkey(id, username, display_name, avatar_path), recipient:profiles!direct_messages_recipient_id_fkey(id, username, display_name, avatar_path)",
       )
       .order("created_at", { ascending: false })
       .limit(INBOX_SCAN_LIMIT)
@@ -129,17 +128,19 @@ export default async function MessagesLayout({
     }
   }
 
-  const combined: Array<ConversationSummaryForDisplay & { sortAt: string }> = [
+  const combined: Array<{ item: ConversationSummaryForDisplay; sortAt: string }> = [
     ...Array.from(conversations.entries()).map(([id, c]) => ({
-      key: `dm:${id}`,
-      kind: "dm" as const,
-      href: `/dashboard/messages/${id}`,
-      label: c.counterpart.display_name || c.counterpart.username || c.counterpart.email || "未知使用者",
-      avatarUrl: getProfileMediaPublicUrl(c.counterpart.avatar_path),
-      lastPreview: c.lastContent || "[附件]",
-      lastAtDisplay: formatConversationDate(c.lastAt),
-      unreadCount: c.unreadCount,
       sortAt: c.lastAt,
+      item: {
+        key: `dm:${id}`,
+        kind: "dm" as const,
+        href: `/dashboard/messages/${id}`,
+        label: c.counterpart.display_name || c.counterpart.username || "未知使用者",
+        avatarUrl: getProfileMediaPublicUrl(c.counterpart.avatar_path),
+        lastPreview: c.lastContent || "[附件]",
+        lastAtDisplay: formatConversationDate(c.lastAt),
+        unreadCount: c.unreadCount,
+      },
     })),
     ...(groupMemberships ?? []).flatMap((m) => {
       const group = unwrapRelation(m.message_groups);
@@ -148,23 +149,23 @@ export default async function MessagesLayout({
       const sortAt = stats?.lastAt ?? group.created_at;
       return [
         {
-          key: `group:${group.id}`,
-          kind: "group" as const,
-          href: `/dashboard/messages/groups/${group.id}`,
-          label: group.name,
-          avatarUrl: null,
-          lastPreview: stats ? (stats.lastContent || "[附件]") : "尚無訊息",
-          lastAtDisplay: formatConversationDate(sortAt),
-          unreadCount: stats?.unreadCount ?? 0,
           sortAt,
+          item: {
+            key: `group:${group.id}`,
+            kind: "group" as const,
+            href: `/dashboard/messages/groups/${group.id}`,
+            label: group.name,
+            avatarUrl: null,
+            lastPreview: stats ? (stats.lastContent || "[附件]") : "尚無訊息",
+            lastAtDisplay: formatConversationDate(sortAt),
+            unreadCount: stats?.unreadCount ?? 0,
+          },
         },
       ];
     }),
   ].sort((a, b) => (a.sortAt < b.sortAt ? 1 : a.sortAt > b.sortAt ? -1 : 0));
 
-  const summaries: ConversationSummaryForDisplay[] = combined.map(
-    ({ sortAt: _sortAt, ...rest }) => rest,
-  );
+  const summaries: ConversationSummaryForDisplay[] = combined.map((entry) => entry.item);
 
   return (
     <MessagesShell sidebar={<ConversationSidebar conversations={summaries} />}>

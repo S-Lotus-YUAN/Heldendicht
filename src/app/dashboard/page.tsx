@@ -23,7 +23,8 @@ export default async function DashboardPage() {
     profile,
     { data: memberships },
     { count: unreadNotificationCount },
-    { count: unreadMessageCount },
+    { count: unreadDmCount },
+    { data: groupMemberships },
     { data: isSiteAdmin },
     reviewSummary,
   ] = await Promise.all([
@@ -46,11 +47,37 @@ export default async function DashboardPage() {
       .select("*", { count: "exact", head: true })
       .eq("recipient_id", user.id)
       .is("read_at", null),
+    supabase
+      .from("message_group_members")
+      .select("group_id, last_read_at")
+      .eq("user_id", user.id),
     supabase.rpc("is_site_admin"),
     // 跟頁首通知鈴鐺共用同一份待審核統計(見 lib/reviewSummary.ts),
     // 不要各自查一次、算出不一致的數字。
     getStaffReviewSummary(supabase, user.id),
   ]);
+
+  let unreadGroupCount = 0;
+  const groupIds = (groupMemberships ?? []).map((m) => m.group_id);
+  if (groupIds.length > 0) {
+    const lastReadByGroup = new Map(
+      (groupMemberships ?? []).map((m) => [m.group_id, m.last_read_at]),
+    );
+    const { data: gRows } = await supabase
+      .from("group_messages")
+      .select("group_id, sender_id, created_at")
+      .in("group_id", groupIds)
+      .neq("sender_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(500);
+    for (const gm of gRows ?? []) {
+      const lastRead = lastReadByGroup.get(gm.group_id);
+      if (lastRead && gm.created_at > lastRead) {
+        unreadGroupCount += 1;
+      }
+    }
+  }
+  const unreadMessageCount = (unreadDmCount ?? 0) + unreadGroupCount;
 
   const avatarUrl = getProfileMediaPublicUrl(profile?.avatar_path ?? null);
 
@@ -100,7 +127,7 @@ export default async function DashboardPage() {
         >
           <span className="font-medium">
             ✉️ 訊息
-            {(unreadMessageCount ?? 0) > 0 && (
+            {unreadMessageCount > 0 && (
               <span className="ml-2 rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground">
                 {unreadMessageCount} 則未讀
               </span>

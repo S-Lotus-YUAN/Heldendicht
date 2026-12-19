@@ -61,7 +61,7 @@ export function StepContent({
     } else {
       const text = match[2];
       const url = match[3];
-      if (url.startsWith("/")) {
+      if (url.startsWith("/") && !url.startsWith("//")) {
         parts.push(
           <Link
             key={key++}

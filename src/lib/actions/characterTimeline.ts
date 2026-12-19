@@ -247,12 +247,23 @@ export async function deleteTimelineEvent(
   await requireUser();
   const supabase = await createClient();
 
+  const { data: existing } = await supabase
+    .from("character_timeline_events")
+    .select("image_path")
+    .eq("id", eventId)
+    .maybeSingle();
+
   const { error, count } = await supabase
     .from("character_timeline_events")
     .delete({ count: "exact" })
     .eq("id", eventId);
   if (error || count === 0) {
     throw new Error("刪除失敗,或你沒有權限");
+  }
+
+  if (existing?.image_path) {
+    const admin = createAdminClient();
+    await admin.storage.from(NODE_MEDIA_BUCKET).remove([existing.image_path]);
   }
 
   revalidatePath(`/dashboard/worlds/${worldSlug}/nodes/${nodeSlug}`);

@@ -4,9 +4,13 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import * as z from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { requireUser } from "@/lib/dal";
 import { generateNodeSlug } from "@/lib/slug";
 import { setCategoryFieldValues } from "@/lib/actions/categoryFields";
+import { NODE_MEDIA_BUCKET } from "@/lib/nodeMedia";
+import { NODE_ATTACHMENTS_BUCKET } from "@/lib/attachments";
+import { unwrapRelation } from "@/lib/unwrapRelation";
 
 export type NodeFormState =
   | { error: string }
@@ -327,13 +331,46 @@ export async function deleteNode(
   await requireUser();
   const supabase = await createClient();
 
+  const { data: existing } = await supabase
+    .from("nodes")
+    .select(
+      "image_path, characters(avatar_path, illustration_path), character_timeline_events(image_path), node_attachments(storage_path)",
+    )
+    .eq("id", nodeId)
+    .maybeSingle();
+
   const { error, count } = await supabase
     .from("nodes")
     .delete({ count: "exact" })
     .eq("id", nodeId);
 
   if (error || count === 0) {
-    throw new Error(error?.message ?? "你沒有權限刪除這個條目");
+    throw new Error("你沒有權限刪除這個條目");
+  }
+
+  if (existing) {
+    const character = unwrapRelation(existing.characters);
+    const mediaPaths = [
+      existing.image_path,
+      character?.avatar_path,
+      character?.illustration_path,
+      ...(existing.character_timeline_events ?? []).map((e) => e.image_path),
+    ].filter((p): p is string => Boolean(p));
+    const attachmentPaths = (existing.node_attachments ?? [])
+      .map((a) => a.storage_path)
+      .filter((p): p is string => Boolean(p));
+
+    if (mediaPaths.length > 0 || attachmentPaths.length > 0) {
+      const admin = createAdminClient();
+      await Promise.all([
+        mediaPaths.length > 0
+          ? admin.storage.from(NODE_MEDIA_BUCKET).remove(mediaPaths)
+          : Promise.resolve(),
+        attachmentPaths.length > 0
+          ? admin.storage.from(NODE_ATTACHMENTS_BUCKET).remove(attachmentPaths)
+          : Promise.resolve(),
+      ]);
+    }
   }
 
   revalidatePath(`/dashboard/worlds/${worldSlug}`);

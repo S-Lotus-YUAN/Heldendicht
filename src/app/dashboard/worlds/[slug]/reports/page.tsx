@@ -21,7 +21,7 @@ export async function generateMetadata({
   return { title: `${world.name} ｜ 檢舉列表` };
 }
 
-type ReporterProfile = { display_name: string | null; username: string | null; email: string | null };
+type ReporterProfile = { display_name: string | null; username: string | null };
 
 const STATUS_FILTERS = ["open", "resolved", "dismissed", "all"] as const;
 type StatusFilter = (typeof STATUS_FILTERS)[number];
@@ -98,7 +98,7 @@ export default async function WorldReportsPage({
       ? supabase
           .from("reports")
           .select(
-            "id, target_type, target_id, reason, reason_category, status, is_anonymous, created_at, reporter:profiles!reports_reporter_id_fkey(display_name, username, email)",
+            "id, target_type, target_id, reason, reason_category, status, is_anonymous, created_at, reporter:profiles!reports_reporter_id_fkey(display_name, username)",
           )
           .eq("target_type", "node")
           .in("target_id", nodeIds)
@@ -107,7 +107,7 @@ export default async function WorldReportsPage({
       ? supabase
           .from("reports")
           .select(
-            "id, target_type, target_id, reason, reason_category, status, is_anonymous, created_at, reporter:profiles!reports_reporter_id_fkey(display_name, username, email)",
+            "id, target_type, target_id, reason, reason_category, status, is_anonymous, created_at, reporter:profiles!reports_reporter_id_fkey(display_name, username)",
           )
           .eq("target_type", "relationship")
           .in("target_id", relIds)
@@ -202,7 +202,7 @@ export default async function WorldReportsPage({
                     站務(site_admin)一律看得到,即使是在這個頁面。 */}
                 {report.is_anonymous && !isSiteAdmin
                   ? "匿名"
-                  : reporter?.display_name || reporter?.username || reporter?.email || "匿名"}{" "}
+                  : reporter?.display_name || reporter?.username || "匿名"}{" "}
                 於 {new Date(report.created_at).toLocaleString("zh-TW")} 檢舉
                 {report.is_anonymous && isSiteAdmin && (
                   <span className="ml-1 text-badge-pending-fg">(對主辦匿名,僅站務看得到)</span>

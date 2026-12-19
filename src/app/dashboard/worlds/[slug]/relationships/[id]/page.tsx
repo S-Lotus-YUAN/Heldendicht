@@ -70,7 +70,7 @@ export default async function RelationshipDetailPage({
   const { data: pendingRequestRow } = await supabase
     .from("relationship_deletion_requests")
     .select(
-      "id, reason, requester:profiles!relationship_deletion_requests_requested_by_fkey(display_name, username, email)",
+      "id, reason, requester:profiles!relationship_deletion_requests_requested_by_fkey(display_name, username)",
     )
     .eq("relationship_id", rel.id)
     .eq("status", "pending")
@@ -83,7 +83,7 @@ export default async function RelationshipDetailPage({
         id: pendingRequestRow.id,
         reason: pendingRequestRow.reason,
         requesterLabel:
-          requester?.display_name || requester?.username || requester?.email || "匿名",
+          requester?.display_name || requester?.username || "匿名",
       }
     : null;
 

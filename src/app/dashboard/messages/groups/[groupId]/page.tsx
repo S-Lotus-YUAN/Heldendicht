@@ -49,14 +49,14 @@ export default async function GroupThreadPage({
       supabase
         .from("message_group_members")
         .select(
-          "user_id, profile:profiles!message_group_members_user_id_fkey(id, display_name, username, email, avatar_path)",
+          "user_id, profile:profiles!message_group_members_user_id_fkey(id, display_name, username, avatar_path)",
         )
         .eq("group_id", groupId),
       getCurrentProfile(),
       supabase
         .from("group_messages")
         .select(
-          "id, sender_id, content, created_at, sender:profiles!group_messages_sender_id_fkey(display_name, username, email, avatar_path), group_message_attachments(id, storage_path, file_name, content_type, file_size, kind)",
+          "id, sender_id, content, created_at, sender:profiles!group_messages_sender_id_fkey(display_name, username, avatar_path), group_message_attachments(id, storage_path, file_name, content_type, file_size, kind)",
         )
         .eq("group_id", groupId)
         .order("created_at", { ascending: false })
@@ -72,7 +72,7 @@ export default async function GroupThreadPage({
     return [
       {
         id: p.id,
-        label: p.display_name || p.username || p.email || "未知使用者",
+        label: p.display_name || p.username || "未知使用者",
         avatarUrl: getProfileMediaPublicUrl(p.avatar_path),
       },
     ];

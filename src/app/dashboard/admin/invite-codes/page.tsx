@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireUser } from "@/lib/dal";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { deleteInviteCode } from "@/lib/actions/inviteCodes";
 import { CreateInviteCodeForm } from "./CreateInviteCodeForm";
 import { unwrapRelation } from "@/lib/unwrapRelation";
@@ -23,7 +24,8 @@ export default async function InviteCodesPage() {
     );
   }
 
-  const { data: codes } = await supabase
+  const admin = createAdminClient();
+  const { data: codes } = await admin
     .from("invite_codes")
     .select(
       "id, code, max_uses, use_count, expires_at, created_at, profiles(display_name, username, email)",
@@ -33,7 +35,7 @@ export default async function InviteCodesPage() {
   const codeIds = (codes ?? []).map((c) => c.id);
   const { data: redemptions } =
     codeIds.length > 0
-      ? await supabase
+      ? await admin
           .from("invite_code_redemptions")
           .select(
             "invite_code_id, redeemed_at, user:profiles!invite_code_redemptions_user_id_fkey(display_name, username, email)",

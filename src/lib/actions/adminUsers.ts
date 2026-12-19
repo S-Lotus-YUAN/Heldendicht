@@ -47,17 +47,19 @@ export async function adminResetUserPassword(
     return { error: "只有站務管理員可以使用這個功能" };
   }
 
+  const admin = createAdminClient();
+
   // 分兩次查詢(email 一次、username 一次),不要把使用者輸入直接組進
   // PostgREST 的 .or() 字串語法——那個語法本身有 `,`/`.` 等保留字元,
   // 使用者輸入裡如果剛好有這些字元,可能讓查詢條件被竄改。
-  const { data: byEmail } = await supabase
+  const { data: byEmail } = await admin
     .from("profiles")
     .select("id")
     .eq("email", parsed.data.identifier)
     .maybeSingle();
   const { data: byUsername } = byEmail
     ? { data: null }
-    : await supabase
+    : await admin
         .from("profiles")
         .select("id")
         .eq("username", parsed.data.identifier)
@@ -68,7 +70,6 @@ export async function adminResetUserPassword(
     return { error: "找不到這個 Email 或使用者名稱對應的帳號" };
   }
 
-  const admin = createAdminClient();
   const { error } = await admin.auth.admin.updateUserById(targetId, {
     password: parsed.data.newPassword,
     // app_metadata 只能透過管理 API 設定,使用者自己的 session 改不動,

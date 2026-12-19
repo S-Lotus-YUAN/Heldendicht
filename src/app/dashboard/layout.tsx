@@ -20,7 +20,7 @@ export default async function DashboardLayout({
     supabase
       .from("notifications")
       .select(
-        "id, type, is_read, created_at, actor:profiles!notifications_actor_id_fkey(username, display_name, email), node:nodes(title, slug), world:worlds(slug, name)",
+        "id, type, is_read, created_at, actor:profiles!notifications_actor_id_fkey(username, display_name), node:nodes(title, slug), world:worlds(slug, name)",
       )
       .order("created_at", { ascending: false })
       .limit(20),
@@ -40,7 +40,7 @@ export default async function DashboardLayout({
       type: n.type,
       isRead: n.is_read,
       createdAt: n.created_at,
-      actorLabel: actor?.display_name || actor?.username || actor?.email || "有人",
+      actorLabel: actor?.display_name || actor?.username || "有人",
       actorUsername: actor?.username ?? null,
       nodeTitle: node?.title ?? null,
       nodeSlug: node?.slug ?? null,

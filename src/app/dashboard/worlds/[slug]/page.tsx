@@ -53,7 +53,7 @@ export default async function WorldDashboardPage({
   const { data: world } = await supabase
     .from("worlds")
     .select(
-      "id, slug, name, tagline, description, default_pc_quota, is_public, is_solo, pc_auto_approve, npc_auto_approve, banner_path, icon_path, social_links, owner_id, profiles!worlds_owner_id_fkey(display_name, username, email)",
+      "id, slug, name, tagline, description, default_pc_quota, is_public, is_solo, pc_auto_approve, npc_auto_approve, banner_path, icon_path, social_links, owner_id, profiles!worlds_owner_id_fkey(display_name, username)",
     )
     .eq("slug", slug)
     .maybeSingle();
@@ -82,7 +82,7 @@ export default async function WorldDashboardPage({
     supabase
       .from("nodes")
       .select(
-        "id, title, slug, node_type, status, is_placeholder, creator_id, category_id, edit_mode, characters(character_type, owner_id, profiles(display_name, username, email))",
+        "id, title, slug, node_type, status, is_placeholder, creator_id, category_id, edit_mode, characters(character_type, owner_id, profiles(display_name, username))",
       )
       .eq("world_id", world.id)
       .order("node_type")
@@ -281,7 +281,7 @@ export default async function WorldDashboardPage({
       {/* 電腦版把這幾個數字挪回側邊欄用文字列呈現,這裡的卡片只在手機版顯示。 */}
       <div className="mt-6 lg:hidden">
         <WorldStatCards
-          ownerLabel={owner?.display_name || owner?.username || owner?.email || null}
+          ownerLabel={owner?.display_name || owner?.username || null}
           collaborativePercent={collaborativePercent}
           totalNodeCount={totalNodeCount}
           pcCount={pcCount}
@@ -320,7 +320,7 @@ export default async function WorldDashboardPage({
       <div className="mt-8 hidden lg:grid lg:grid-cols-12 lg:gap-8">
         <div className="lg:order-2 lg:col-span-3">
           <WorldSidebar
-            ownerLabel={owner?.display_name || owner?.username || owner?.email || null}
+            ownerLabel={owner?.display_name || owner?.username || null}
             defaultPcQuota={world.default_pc_quota}
             navMenu={managementNavMenu}
           />

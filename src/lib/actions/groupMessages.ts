@@ -55,13 +55,11 @@ export type RawGroupMessageRow = {
     | {
         display_name: string | null;
         username: string | null;
-        email: string | null;
         avatar_path: string | null;
       }
     | {
         display_name: string | null;
         username: string | null;
-        email: string | null;
         avatar_path: string | null;
       }[]
     | null;
@@ -110,8 +108,7 @@ export async function resolveGroupMessagesForDisplay(
         id: m.id,
         isMine: m.sender_id === currentUserId,
         senderId: m.sender_id,
-        senderLabel:
-          sender?.display_name || sender?.username || sender?.email || "未知使用者",
+        senderLabel: sender?.display_name || sender?.username || "未知使用者",
         senderAvatarUrl: getProfileMediaPublicUrl(sender?.avatar_path ?? null),
         content: m.content,
         displayTime: formatGroupMessageTime(m.created_at),
@@ -121,6 +118,9 @@ export async function resolveGroupMessagesForDisplay(
     }),
   );
 }
+
+const MAX_GROUP_INVITE_BATCH = 50;
+const MAX_ATTACHMENTS_PER_MESSAGE = 10;
 
 export async function createMessageGroup(
   name: string,
@@ -138,6 +138,9 @@ export async function createMessageGroup(
   );
   if (uniqueMembers.length === 0) {
     return { error: "請至少選擇一位其他成員" };
+  }
+  if (uniqueMembers.length > MAX_GROUP_INVITE_BATCH) {
+    return { error: `單次最多邀請 ${MAX_GROUP_INVITE_BATCH} 位成員` };
   }
 
   const supabase = await createClient();
@@ -160,6 +163,8 @@ export async function createMessageGroup(
     .insert(rows);
 
   if (membersError) {
+    const admin = createAdminClient();
+    await admin.from("message_groups").delete().eq("id", group.id);
     return { error: "加入群組成員失敗，請稍後再試" };
   }
 
@@ -174,16 +179,29 @@ export type SendGroupMessageState =
 
 const AttachmentSchema = z.object({
   path: z.string().min(1),
-  fileName: z.string().min(1),
-  contentType: z.string().min(1),
-  fileSize: z.number().int().positive(),
+  fileName: z.string().min(1).max(255),
+  contentType: z
+    .string()
+    .refine((t) => Object.hasOwn(MESSAGE_ATTACHMENT_ALLOWED_TYPES, t), {
+      error: "不支援的附件格式，只接受 PNG / JPEG / WebP 圖片或 PDF 文件",
+    }),
+  fileSize: z
+    .number()
+    .int()
+    .positive()
+    .max(MESSAGE_ATTACHMENT_MAX_BYTES, { error: "單一附件不能超過 10MB" }),
 });
 
 const SendGroupMessageSchema = z
   .object({
     groupId: z.uuid(),
     content: z.string().trim().max(4000, { error: "訊息最多 4000 字" }),
-    attachments: z.array(AttachmentSchema),
+    attachments: z
+      .array(AttachmentSchema)
+      .max(MAX_ATTACHMENTS_PER_MESSAGE, { error: "單則訊息最多附加 10 個檔案" })
+      .refine((arr) => new Set(arr.map((a) => a.path)).size === arr.length, {
+        error: "附件路徑重複，請重新選擇檔案",
+      }),
   })
   .refine((v) => v.content.length > 0 || v.attachments.length > 0, {
     error: "訊息不能是空的，至少要有文字或一個附件",
@@ -345,6 +363,9 @@ export async function addGroupMembers(
   if (validIds.length === 0) {
     return { error: "請選擇要邀請的使用者" };
   }
+  if (validIds.length > MAX_GROUP_INVITE_BATCH) {
+    return { error: `單次最多邀請 ${MAX_GROUP_INVITE_BATCH} 位成員` };
+  }
 
   const supabase = await createClient();
   const { error } = await supabase
@@ -391,7 +412,7 @@ export async function loadOlderGroupMessages(
   const { data } = await supabase
     .from("group_messages")
     .select(
-      "id, sender_id, content, created_at, sender:profiles!group_messages_sender_id_fkey(display_name, username, email, avatar_path), group_message_attachments(id, storage_path, file_name, content_type, file_size, kind)",
+      "id, sender_id, content, created_at, sender:profiles!group_messages_sender_id_fkey(display_name, username, avatar_path), group_message_attachments(id, storage_path, file_name, content_type, file_size, kind)",
     )
     .eq("group_id", groupId)
     .lt("created_at", beforeIso)

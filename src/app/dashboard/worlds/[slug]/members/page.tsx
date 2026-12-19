@@ -51,7 +51,7 @@ export default async function MembersPage({
 
   const { data: members } = await supabase
     .from("world_memberships")
-    .select("id, role, status, joined_at, user_id, profiles(display_name, username, email)")
+    .select("id, role, status, joined_at, user_id, profiles(display_name, username)")
     .eq("world_id", world.id)
     .order("joined_at", { ascending: true });
 
@@ -68,7 +68,7 @@ export default async function MembersPage({
         {members?.map((m) => {
           const profile = unwrapRelation(m.profiles);
           const label =
-            profile?.display_name || profile?.username || profile?.email || "未知使用者";
+            profile?.display_name || profile?.username || "未知使用者";
           const isSelf = m.user_id === user.id;
           const isLastAdmin = m.role === "admin" && adminCount <= 1;
           return (

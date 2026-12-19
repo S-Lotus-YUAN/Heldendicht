@@ -90,18 +90,33 @@ export type SendMessageState =
   | { success: true }
   | undefined;
 
+const MAX_ATTACHMENTS_PER_MESSAGE = 10;
+
 const AttachmentSchema = z.object({
   path: z.string().min(1),
-  fileName: z.string().min(1),
-  contentType: z.string().min(1),
-  fileSize: z.number().int().positive(),
+  fileName: z.string().min(1).max(255),
+  contentType: z
+    .string()
+    .refine((t) => Object.hasOwn(MESSAGE_ATTACHMENT_ALLOWED_TYPES, t), {
+      error: "不支援的附件格式,只接受 PNG / JPEG / WebP 圖片或 PDF 文件",
+    }),
+  fileSize: z
+    .number()
+    .int()
+    .positive()
+    .max(MESSAGE_ATTACHMENT_MAX_BYTES, { error: "單一附件不能超過 10MB" }),
 });
 
 const SendMessageSchema = z
   .object({
     recipientId: z.uuid(),
-    content: z.string().trim(),
-    attachments: z.array(AttachmentSchema),
+    content: z.string().trim().max(4000, { error: "訊息最多 4000 字" }),
+    attachments: z
+      .array(AttachmentSchema)
+      .max(MAX_ATTACHMENTS_PER_MESSAGE, { error: "單則訊息最多附加 10 個檔案" })
+      .refine((arr) => new Set(arr.map((a) => a.path)).size === arr.length, {
+        error: "附件路徑重複,請重新選擇檔案",
+      }),
   })
   .refine((v) => v.content.length > 0 || v.attachments.length > 0, {
     error: "訊息不能是空的,至少要有文字或一個附件",

@@ -3,7 +3,9 @@
 import { revalidatePath } from "next/cache";
 import * as z from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { requireUser } from "@/lib/dal";
+import { ANNOUNCEMENT_ATTACHMENTS_BUCKET } from "@/lib/attachments";
 
 export type AnnouncementFormState =
   | { error: string }
@@ -116,12 +118,23 @@ export async function deleteWorldAnnouncement(
   await requireUser();
   const supabase = await createClient();
 
+  const { data: attachments } = await supabase
+    .from("announcement_attachments")
+    .select("storage_path")
+    .eq("announcement_id", announcementId);
+
   const { error, count } = await supabase
     .from("world_announcements")
     .delete({ count: "exact" })
     .eq("id", announcementId);
   if (error || count === 0) {
     throw new Error("刪除失敗,或你沒有權限");
+  }
+
+  const paths = (attachments ?? []).map((a) => a.storage_path).filter(Boolean);
+  if (paths.length > 0) {
+    const admin = createAdminClient();
+    await admin.storage.from(ANNOUNCEMENT_ATTACHMENTS_BUCKET).remove(paths);
   }
 
   revalidatePath(`/dashboard/worlds/${worldSlug}`);

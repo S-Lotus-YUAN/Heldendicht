@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireUser } from "@/lib/dal";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { unwrapRelation } from "@/lib/unwrapRelation";
 import { ResolveWorldDeletionForm } from "./ResolveWorldDeletionForm";
 
@@ -22,7 +23,8 @@ export default async function WorldDeletionRequestsPage() {
     );
   }
 
-  const { data: requests } = await supabase
+  const admin = createAdminClient();
+  const { data: requests } = await admin
     .from("world_deletion_requests")
     .select(
       "id, world_slug, world_name, reason, status, created_at, requester:profiles!world_deletion_requests_requested_by_fkey(display_name, username, email)",

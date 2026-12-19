@@ -10,7 +10,7 @@ import { unwrapRelation } from "@/lib/unwrapRelation";
 
 type ProfileSummary = Pick<
   Database["public"]["Tables"]["profiles"]["Row"],
-  "display_name" | "username" | "email"
+  "display_name" | "username"
 >;
 
 type CharacterSummary = Pick<
@@ -253,7 +253,7 @@ function characterInfo(node: DashboardNodeRow) {
 
   return {
     type: char.character_type,
-    ownerLabel: owner?.display_name || owner?.username || owner?.email || "未知玩家",
+    ownerLabel: owner?.display_name || owner?.username || "未知玩家",
   };
 }
 

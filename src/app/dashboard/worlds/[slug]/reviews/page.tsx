@@ -78,13 +78,13 @@ export default async function WorldReviewsPage({
     creatorIds.length > 0
       ? await supabase
           .from("profiles")
-          .select("id, display_name, username, email")
+          .select("id, display_name, username")
           .in("id", creatorIds)
       : { data: [] };
   const creatorMap = new Map((creators ?? []).map((c) => [c.id, c]));
   const creatorLabel = (id: string) => {
     const c = creatorMap.get(id);
-    return c?.display_name || c?.username || c?.email || "未知使用者";
+    return c?.display_name || c?.username || "未知使用者";
   };
 
   const reviewNodes: ReviewQueueNode[] = [];

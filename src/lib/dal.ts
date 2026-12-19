@@ -48,9 +48,11 @@ export const getCurrentProfile = cache(async () => {
   const supabase = await createClient();
   const { data } = await supabase
     .from("profiles")
-    .select("*")
+    .select(
+      "id, username, display_name, bio, avatar_path, banner_path, site_role, featured_world_id, created_at, updated_at, is_suspended, suspended_at, suspended_by, suspended_reason, social_links",
+    )
     .eq("id", user.id)
     .single();
 
-  return data;
+  return data ? { ...data, email: user.email ?? null } : null;
 });
