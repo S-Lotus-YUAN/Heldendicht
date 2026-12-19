@@ -18,12 +18,28 @@ export type ReviewSummary = {
   openReportsTotal: number;
 };
 
+const IN_CHUNK_SIZE = 200;
+
+function chunkIds(ids: string[]): string[][] {
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += IN_CHUNK_SIZE) {
+    chunks.push(ids.slice(i, i + IN_CHUNK_SIZE));
+  }
+  return chunks;
+}
+
 /**
  * 算出目前使用者身為 staff(admin/editor)的每個世界觀,有多少「待審核」
  * 項目——節點審核(排除 WikiLink 自動建立、還沒補完類型/內文的待撰寫
  * 佔位節點,那些算另一類「待撰寫」,不是真的需要 staff 審核的項目)+
  * 未結案檢舉。後台首頁的卡片、頁首通知鈴鐺都呼叫這份共用邏輯,避免兩邊
  * 各自查詢算出不一致的數字。
+ *
+ * 刻意不把整個世界觀的全部 nodes / relationships 拉回來算:PostgREST
+ * 預設單次最多回傳 1,000 列,世界觀條目破千後全表拉取會靜默漏算,而且把
+ * 幾百個 UUID 塞進 reports.target_id in (...) 也會撐爆網址長度。改成:
+ *   1. 每個管理世界觀直接用 head + count='exact' 算 pending / stub 數量(0 列傳輸)。
+ *   2. 先查 status='open' 的未結案檢舉,再只拿那些 target_id 反查所屬的 world_id。
  */
 export async function getStaffReviewSummary(
   supabase: SupabaseServerClient,
@@ -47,71 +63,100 @@ export async function getStaffReviewSummary(
   }
 
   const staffWorldIds = staffWorlds.map((w) => w.id);
-  const [{ data: nodeRows }, { data: relRows }] = await Promise.all([
-    supabase
-      .from("nodes")
-      .select("id, world_id, status, is_placeholder")
-      .in("world_id", staffWorldIds),
-    supabase.from("relationships").select("id, world_id").in("world_id", staffWorldIds),
+
+  const [perWorldNodeCounts, { data: openReports }] = await Promise.all([
+    Promise.all(
+      staffWorlds.map(async (w) => {
+        const [{ count: pendingCount }, { count: stubCount }] = await Promise.all([
+          supabase
+            .from("nodes")
+            .select("*", { count: "exact", head: true })
+            .eq("world_id", w.id)
+            .eq("status", "pending")
+            .eq("is_placeholder", false),
+          supabase
+            .from("nodes")
+            .select("*", { count: "exact", head: true })
+            .eq("world_id", w.id)
+            .eq("status", "pending")
+            .eq("is_placeholder", true),
+        ]);
+        return {
+          worldId: w.id,
+          pendingNodesCount: pendingCount ?? 0,
+          stubNodesCount: stubCount ?? 0,
+        };
+      }),
+    ),
+    supabase.from("reports").select("target_type, target_id").eq("status", "open"),
   ]);
 
-  // reports.target_id 是多型欄位,沒有真正的外鍵可以直接 embed 世界觀,
-  // 所以先建節點/關係線 id -> world_id 的對照表,再查未結案檢舉。
-  const nodeWorldMap = new Map((nodeRows ?? []).map((n) => [n.id, n.world_id]));
-  const relWorldMap = new Map((relRows ?? []).map((r) => [r.id, r.world_id]));
-  const nodeIds = [...nodeWorldMap.keys()];
-  const relIds = [...relWorldMap.keys()];
+  const reportedNodeIds = [
+    ...new Set(
+      (openReports ?? [])
+        .filter((r) => r.target_type === "node")
+        .map((r) => r.target_id),
+    ),
+  ];
+  const reportedRelIds = [
+    ...new Set(
+      (openReports ?? [])
+        .filter((r) => r.target_type === "relationship")
+        .map((r) => r.target_id),
+    ),
+  ];
 
-  const [{ data: nodeReports }, { data: relReports }] = await Promise.all([
-    nodeIds.length > 0
-      ? supabase
-          .from("reports")
-          .select("target_id")
-          .eq("target_type", "node")
-          .eq("status", "open")
-          .in("target_id", nodeIds)
-      : Promise.resolve({ data: [] as { target_id: string }[] }),
-    relIds.length > 0
-      ? supabase
-          .from("reports")
-          .select("target_id")
-          .eq("target_type", "relationship")
-          .eq("status", "open")
-          .in("target_id", relIds)
-      : Promise.resolve({ data: [] as { target_id: string }[] }),
+  const [nodeTargets, relTargets] = await Promise.all([
+    Promise.all(
+      chunkIds(reportedNodeIds).map((chunk) =>
+        supabase
+          .from("nodes")
+          .select("id, world_id")
+          .in("id", chunk)
+          .in("world_id", staffWorldIds),
+      ),
+    ),
+    Promise.all(
+      chunkIds(reportedRelIds).map((chunk) =>
+        supabase
+          .from("relationships")
+          .select("id, world_id")
+          .in("id", chunk)
+          .in("world_id", staffWorldIds),
+      ),
+    ),
   ]);
 
-  const pendingCountByWorld = new Map<string, number>();
-  const stubCountByWorld = new Map<string, number>();
-  for (const n of nodeRows ?? []) {
-    if (n.status !== "pending") continue;
-    if (n.is_placeholder) {
-      stubCountByWorld.set(n.world_id, (stubCountByWorld.get(n.world_id) ?? 0) + 1);
-    } else {
-      pendingCountByWorld.set(n.world_id, (pendingCountByWorld.get(n.world_id) ?? 0) + 1);
-    }
+  const nodeWorldMap = new Map<string, string>();
+  for (const res of nodeTargets) {
+    for (const row of res.data ?? []) nodeWorldMap.set(row.id, row.world_id);
   }
+  const relWorldMap = new Map<string, string>();
+  for (const res of relTargets) {
+    for (const row of res.data ?? []) relWorldMap.set(row.id, row.world_id);
+  }
+
   const openReportCountByWorld = new Map<string, number>();
-  for (const r of nodeReports ?? []) {
-    const worldId = nodeWorldMap.get(r.target_id);
-    if (worldId) {
-      openReportCountByWorld.set(worldId, (openReportCountByWorld.get(worldId) ?? 0) + 1);
-    }
-  }
-  for (const r of relReports ?? []) {
-    const worldId = relWorldMap.get(r.target_id);
+  for (const r of openReports ?? []) {
+    const worldId =
+      r.target_type === "node"
+        ? nodeWorldMap.get(r.target_id)
+        : relWorldMap.get(r.target_id);
     if (worldId) {
       openReportCountByWorld.set(worldId, (openReportCountByWorld.get(worldId) ?? 0) + 1);
     }
   }
 
+  const countByWorld = new Map(perWorldNodeCounts.map((c) => [c.worldId, c]));
   const worlds: ReviewWorldSummary[] = [];
   let pendingNodesTotal = 0;
   let stubNodesTotal = 0;
   let openReportsTotal = 0;
+
   for (const w of staffWorlds) {
-    const pendingNodesCount = pendingCountByWorld.get(w.id) ?? 0;
-    const stubNodesCount = stubCountByWorld.get(w.id) ?? 0;
+    const nodeCounts = countByWorld.get(w.id);
+    const pendingNodesCount = nodeCounts?.pendingNodesCount ?? 0;
+    const stubNodesCount = nodeCounts?.stubNodesCount ?? 0;
     const openReportsCount = openReportCountByWorld.get(w.id) ?? 0;
     pendingNodesTotal += pendingNodesCount;
     stubNodesTotal += stubNodesCount;

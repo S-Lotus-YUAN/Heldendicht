@@ -67,58 +67,74 @@ export default async function WorldReportsPage({
     );
   }
 
-  // reports.target_id 是多型欄位(可能指向 nodes 或 relationships),沒有真正的外鍵,
-  // PostgREST 沒辦法直接 embed join,所以分開查「這個世界觀有哪些節點/關係線」,
-  // 再各自去 reports 表用 target_id in (...) 篩選,而不是仰賴 RLS 的可見範圍
-  // ——RLS 只保證「你看得到的檢舉都跟你的世界觀有關」,不保證「只有這個世界觀」。
-  const [{ data: nodes }, { data: relationships }] = await Promise.all([
-    supabase.from("nodes").select("id, title, slug").eq("world_id", world.id),
-    supabase
-      .from("relationships")
-      .select(
-        "id, node_a:nodes!relationships_node_a_id_fkey(title), node_b:nodes!relationships_node_b_id_fkey(title)",
-      )
-      .eq("world_id", world.id),
+  // reports.target_id 是多型欄位(可能指向 nodes 或 relationships),沒有真正的外鍵。
+  // 先撈檢舉本身(數量遠小於整個世界觀的條目數,避免 nodes 超過 PostgREST 1,000 列上限
+  // 或 target_id in (...) 撐爆網址),再只拿檢舉指到的 target_id 反查這個世界觀底下的條目/關係線。
+  let reportsQuery = supabase
+    .from("reports")
+    .select(
+      "id, target_type, target_id, reason, reason_category, status, is_anonymous, created_at, reporter:profiles!reports_reporter_id_fkey(display_name, username)",
+    )
+    .order("created_at", { ascending: false });
+  if (statusFilter !== "all") {
+    reportsQuery = reportsQuery.eq("status", statusFilter);
+  }
+  const { data: candidateReports } = await reportsQuery;
+
+  const reportedNodeIds = [
+    ...new Set(
+      (candidateReports ?? [])
+        .filter((r) => r.target_type === "node")
+        .map((r) => r.target_id),
+    ),
+  ];
+  const reportedRelIds = [
+    ...new Set(
+      (candidateReports ?? [])
+        .filter((r) => r.target_type === "relationship")
+        .map((r) => r.target_id),
+    ),
+  ];
+
+  const chunk = (ids: string[]) => {
+    const out: string[][] = [];
+    for (let i = 0; i < ids.length; i += 200) out.push(ids.slice(i, i + 200));
+    return out;
+  };
+
+  const [nodeChunks, relChunks] = await Promise.all([
+    Promise.all(
+      chunk(reportedNodeIds).map((ids) =>
+        supabase.from("nodes").select("id, title, slug").eq("world_id", world.id).in("id", ids),
+      ),
+    ),
+    Promise.all(
+      chunk(reportedRelIds).map((ids) =>
+        supabase
+          .from("relationships")
+          .select(
+            "id, node_a:nodes!relationships_node_a_id_fkey(title), node_b:nodes!relationships_node_b_id_fkey(title)",
+          )
+          .eq("world_id", world.id)
+          .in("id", ids),
+      ),
+    ),
   ]);
 
-  const nodeMap = new Map((nodes ?? []).map((n) => [n.id, n]));
+  const nodeMap = new Map(
+    nodeChunks.flatMap((c) => c.data ?? []).map((n) => [n.id, n]),
+  );
   const relMap = new Map(
-    (relationships ?? []).map((r) => {
+    relChunks.flatMap((c) => c.data ?? []).map((r) => {
       const a = unwrapRelation(r.node_a);
       const b = unwrapRelation(r.node_b);
       return [r.id, `${a?.title ?? "?"} ↔ ${b?.title ?? "?"}`] as const;
     }),
   );
 
-  const nodeIds = [...nodeMap.keys()];
-  const relIds = [...relMap.keys()];
-
-  const [nodeReports, relReports] = await Promise.all([
-    nodeIds.length > 0
-      ? supabase
-          .from("reports")
-          .select(
-            "id, target_type, target_id, reason, reason_category, status, is_anonymous, created_at, reporter:profiles!reports_reporter_id_fkey(display_name, username)",
-          )
-          .eq("target_type", "node")
-          .in("target_id", nodeIds)
-      : Promise.resolve({ data: [] }),
-    relIds.length > 0
-      ? supabase
-          .from("reports")
-          .select(
-            "id, target_type, target_id, reason, reason_category, status, is_anonymous, created_at, reporter:profiles!reports_reporter_id_fkey(display_name, username)",
-          )
-          .eq("target_type", "relationship")
-          .in("target_id", relIds)
-      : Promise.resolve({ data: [] }),
-  ]);
-
-  const allReports = [...(nodeReports.data ?? []), ...(relReports.data ?? [])].sort(
-    (a, b) => (a.created_at < b.created_at ? 1 : -1),
+  const reports = (candidateReports ?? []).filter((r) =>
+    r.target_type === "node" ? nodeMap.has(r.target_id) : relMap.has(r.target_id),
   );
-  const reports =
-    statusFilter === "all" ? allReports : allReports.filter((r) => r.status === statusFilter);
 
   return (
     <div>

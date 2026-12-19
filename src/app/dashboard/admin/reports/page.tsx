@@ -43,36 +43,64 @@ export default async function AdminReportsPage({
   }
 
   const admin = createAdminClient();
-  const [{ data: nodes }, { data: relationships }, { data: reports }] = await Promise.all([
-    supabase.from("nodes").select("id, title, slug, world:worlds(slug, name)"),
-    supabase
-      .from("relationships")
-      .select(
-        "id, world:worlds(slug, name), node_a:nodes!relationships_node_a_id_fkey(title), node_b:nodes!relationships_node_b_id_fkey(title)",
+  let reportsQuery = admin
+    .from("reports")
+    .select(
+      "id, target_type, target_id, reason, reason_category, status, is_anonymous, created_at, reporter:profiles!reports_reporter_id_fkey(display_name, username, email)",
+    )
+    .order("created_at", { ascending: false });
+  if (statusFilter !== "all") {
+    reportsQuery = reportsQuery.eq("status", statusFilter);
+  }
+  const { data: reports } = await reportsQuery;
+  const filtered = reports ?? [];
+
+  const reportedNodeIds = [
+    ...new Set(filtered.filter((r) => r.target_type === "node").map((r) => r.target_id)),
+  ];
+  const reportedRelIds = [
+    ...new Set(filtered.filter((r) => r.target_type === "relationship").map((r) => r.target_id)),
+  ];
+
+  const chunk = (ids: string[]) => {
+    const out: string[][] = [];
+    for (let i = 0; i < ids.length; i += 200) out.push(ids.slice(i, i + 200));
+    return out;
+  };
+
+  const [nodeChunks, relChunks] = await Promise.all([
+    Promise.all(
+      chunk(reportedNodeIds).map((ids) =>
+        admin.from("nodes").select("id, title, slug, world:worlds(slug, name)").in("id", ids),
       ),
-    admin
-      .from("reports")
-      .select(
-        "id, target_type, target_id, reason, reason_category, status, is_anonymous, created_at, reporter:profiles!reports_reporter_id_fkey(display_name, username, email)",
-      )
-      .order("created_at", { ascending: false }),
+    ),
+    Promise.all(
+      chunk(reportedRelIds).map((ids) =>
+        admin
+          .from("relationships")
+          .select(
+            "id, world:worlds(slug, name), node_a:nodes!relationships_node_a_id_fkey(title), node_b:nodes!relationships_node_b_id_fkey(title)",
+          )
+          .in("id", ids),
+      ),
+    ),
   ]);
 
   const nodeMap = new Map(
-    (nodes ?? []).map((n) => [n.id, { title: n.title, slug: n.slug, world: unwrapRelation(n.world) }]),
+    nodeChunks
+      .flatMap((c) => c.data ?? [])
+      .map((n) => [n.id, { title: n.title, slug: n.slug, world: unwrapRelation(n.world) }]),
   );
   const relMap = new Map(
-    (relationships ?? []).map((r) => {
-      const a = unwrapRelation(r.node_a);
-      const b = unwrapRelation(r.node_b);
-      const world = unwrapRelation(r.world);
-      return [r.id, { label: `${a?.title ?? "?"} ↔ ${b?.title ?? "?"}`, world }] as const;
-    }),
+    relChunks
+      .flatMap((c) => c.data ?? [])
+      .map((r) => {
+        const a = unwrapRelation(r.node_a);
+        const b = unwrapRelation(r.node_b);
+        const world = unwrapRelation(r.world);
+        return [r.id, { label: `${a?.title ?? "?"} ↔ ${b?.title ?? "?"}`, world }] as const;
+      }),
   );
-
-  const allReports = reports ?? [];
-  const filtered =
-    statusFilter === "all" ? allReports : allReports.filter((r) => r.status === statusFilter);
 
   return (
     <div>
