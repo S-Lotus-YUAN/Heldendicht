@@ -37,15 +37,15 @@ export async function searchInviteCandidates(
     .eq("world_id", worldId);
   const existingIds = (existingMembers ?? []).map((m) => m.user_id);
 
-  let candidateQuery = supabase
+  // 跳脫 LIKE 萬用字元;不用巨大的 not-in,多抓幾筆再在程式內排除現有成員
+  const escaped = trimmed.replace(/[\\%_]/g, (c) => `\\${c}`);
+  const existing = new Set(existingIds);
+  const { data: rows } = await supabase
     .from("profiles")
     .select("id, username, display_name")
-    .ilike("username", `%${trimmed}%`)
-    .limit(8);
-  if (existingIds.length > 0) {
-    candidateQuery = candidateQuery.not("id", "in", `(${existingIds.join(",")})`);
-  }
-  const { data } = await candidateQuery;
+    .ilike("username", `%${escaped}%`)
+    .limit(8 + existing.size);
+  const data = (rows ?? []).filter((p) => !existing.has(p.id)).slice(0, 8);
 
   return (data ?? []).map((p) => ({ id: p.id, username: p.username, displayName: p.display_name }));
 }
@@ -240,6 +240,12 @@ export async function transferOwnership(
   if (demoteError) {
     throw new Error(demoteError.message);
   }
+
+  // 同步 worlds.owner_id(若 RLS 不允許則忽略,成員角色已轉移)
+  await supabase
+    .from("worlds")
+    .update({ owner_id: target.user_id })
+    .eq("id", target.world_id);
 
   revalidatePath(`/dashboard/worlds/${worldSlug}/members`);
   revalidatePath(`/dashboard/worlds/${worldSlug}`);

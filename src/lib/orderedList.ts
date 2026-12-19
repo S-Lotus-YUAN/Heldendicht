@@ -60,10 +60,19 @@ export async function moveOrderedItem({
   const current = items[idx];
   const sibling = items[swapIdx];
 
-  const [{ error: e1 }, { error: e2 }] = await Promise.all([
-    supabase.from(table).update({ order_index: sibling.order_index }).eq("id", current.id),
-    supabase.from(table).update({ order_index: current.order_index }).eq("id", sibling.id),
-  ]);
-
-  return { error: e1 || e2 ? "排序失敗,請稍後再試" : null };
+  // 依序更新,第二步失敗就把第一步還原,避免兩筆 order_index 重複
+  const { error: e1 } = await supabase
+    .from(table)
+    .update({ order_index: sibling.order_index })
+    .eq("id", current.id);
+  if (e1) return { error: "排序失敗,請稍後再試" };
+  const { error: e2 } = await supabase
+    .from(table)
+    .update({ order_index: current.order_index })
+    .eq("id", sibling.id);
+  if (e2) {
+    await supabase.from(table).update({ order_index: current.order_index }).eq("id", current.id);
+    return { error: "排序失敗,請稍後再試" };
+  }
+  return { error: null };
 }
