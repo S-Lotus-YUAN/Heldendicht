@@ -1148,7 +1148,8 @@ h1,
 h2,
 h3,
 .font-display {
-  font-family: var(--font-display), "Courier New", "Heiti TC", monospace;
+  font-family: var(--font-display), var(--font-cjk-title), "Courier New",
+    "Heiti TC", monospace;
   letter-spacing: 0.02em;
   text-transform: uppercase;
 }
@@ -1159,7 +1160,8 @@ h3,
 :root[data-art-theme="field"] h2,
 :root[data-art-theme="field"] h3,
 :root[data-art-theme="field"] .font-display {
-  font-family: var(--font-display), "Noto Sans TC", "Heiti TC", sans-serif;
+  font-family: var(--font-display), var(--font-cjk-title), "Noto Sans TC",
+    "Heiti TC", sans-serif;
   letter-spacing: 0;
   text-transform: none;
 }
@@ -1177,7 +1179,8 @@ h3,
 :root[data-art-theme="scroll"] h2,
 :root[data-art-theme="scroll"] h3,
 :root[data-art-theme="scroll"] .font-display {
-  font-family: var(--font-display), "Songti TC", "PMingLiU", serif;
+  font-family: var(--font-display), var(--font-cjk-title), "Songti TC",
+    "PMingLiU", serif;
   letter-spacing: 0.01em;
   text-transform: none;
 }
@@ -1185,7 +1188,8 @@ h3,
 :root[data-art-theme="cartographer"] h2,
 :root[data-art-theme="cartographer"] h3,
 :root[data-art-theme="cartographer"] .font-display {
-  font-family: var(--font-display), "Heiti TC", "PMingLiU", serif;
+  font-family: var(--font-display), var(--font-cjk-title), "Heiti TC",
+    "PMingLiU", serif;
   letter-spacing: 0.03em;
   text-transform: uppercase;
 }
@@ -1193,8 +1197,8 @@ h3,
 :root[data-art-theme="almanac"] h2,
 :root[data-art-theme="almanac"] h3,
 :root[data-art-theme="almanac"] .font-display {
-  font-family: var(--font-display), "Kaiti TC", "BiauKai", "STKaiti",
-    "DFKai-SB", "KaiTi", "Songti TC", serif;
+  font-family: var(--font-display), var(--font-cjk-title), "Kaiti TC",
+    "BiauKai", "STKaiti", "DFKai-SB", "KaiTi", "Songti TC", serif;
   font-style: italic;
   letter-spacing: 0.02em;
   text-transform: none;
@@ -1203,7 +1207,8 @@ h3,
 :root[data-art-theme="gazette"] h2,
 :root[data-art-theme="gazette"] h3,
 :root[data-art-theme="gazette"] .font-display {
-  font-family: var(--font-display), "Songti TC", "PMingLiU", serif;
+  font-family: var(--font-display), var(--font-cjk-title), "Songti TC",
+    "PMingLiU", serif;
   letter-spacing: 0;
   text-transform: none;
 }
@@ -1213,13 +1218,21 @@ h3,
    拉丁字母用 Space Mono 當等寬標籤字的,靠各元件自己的 class 選用,
    不受這條規則影響(mono 不在這條的選擇器範圍內)。 */
 :root[data-art-theme="gazette"] body {
-  font-family: "Songti TC", "PMingLiU", serif;
+  font-family: var(--font-cjk-body), "Songti TC", "PMingLiU", serif;
 }
 /* 東方玄幻本文換成自存的芫荽(--font-wuxia-body),跟報紙手帳一樣是
    少數連本文一起換字型的主題——古風氛圍需要本文也看得出來,不只標題。 */
 :root[data-art-theme="wuxia"] body {
   font-family: var(--font-wuxia-body), "Kaiti TC", "BiauKai", "STKaiti",
     "DFKai-SB", "KaiTi", "Noto Serif TC", serif;
+}
+/* 其餘「只換標題」的五個主題(劇本手稿/田野筆記/羊皮紙卷軸/製圖師手記/
+   占星曆書),本文字型維持 Geist Sans 不變,但 Geist Sans 沒有中文字形,
+   中文字一律交給這條規則接手(自存的霞鶩文楷 TC),取代原本瀏覽器自選的
+   系統預設中文字,便利貼、註解、一般段落的中文字才看得出來是同一套字。 */
+body {
+  font-family: var(--font-sans), var(--font-cjk-body), "Heiti TC",
+    "Songti TC", sans-serif;
 }
 
 /* 橫向滑動列(主分頁、篩選膠囊列)用——手機上隱藏捲軸,但保留滑動手勢,

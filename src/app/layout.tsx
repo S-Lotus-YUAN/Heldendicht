@@ -123,6 +123,26 @@ const wuxiaBody = localFont({
   preload: false,
 });
 
+// 其餘六種主題(劇本手稿/田野筆記/羊皮紙卷軸/製圖師手記/占星曆書/
+// 報紙手帳)共用一套中文字型:標題用思源宋體(--font-cjk-title),
+// 內文/註解用霞鶩文楷 TC(--font-cjk-body)。跟東方玄幻一樣自存 woff2,
+// 不走 next/font/google(它內建的子集清單沒有 chinese-traditional)。
+const cjkTitle = localFont({
+  src: [
+    { path: "./fonts/NotoSerifTC-Regular.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/NotoSerifTC-Bold.woff2", weight: "700", style: "normal" },
+  ],
+  variable: "--font-cjk-title",
+  display: "swap",
+  preload: false,
+});
+const cjkBody = localFont({
+  src: "./fonts/LxgwWenKaiTC-Regular.woff2",
+  variable: "--font-cjk-body",
+  display: "swap",
+  preload: false,
+});
+
 // 個別頁面(世界觀/條目/角色頁等)用 generateMetadata 把自己的標題塞進
 // title.template,瀏覽器分頁、分享連結、搜尋引擎才看得出「這是哪個世界觀
 // 的哪個條目」,不是每一頁都顯示同一個「Heldendicht」。
@@ -181,7 +201,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="zh-Hant"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} ${script.variable} ${field.variable} ${scroll.variable} ${cartographer.variable} ${almanac.variable} ${heroTitleFont.variable} ${gazetteDisplay.variable} ${gazetteMono.variable} ${gazetteHand.variable} ${wuxiaTitle.variable} ${wuxiaBody.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${script.variable} ${field.variable} ${scroll.variable} ${cartographer.variable} ${almanac.variable} ${heroTitleFont.variable} ${gazetteDisplay.variable} ${gazetteMono.variable} ${gazetteHand.variable} ${wuxiaTitle.variable} ${wuxiaBody.variable} ${cjkTitle.variable} ${cjkBody.variable} h-full antialiased`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: bootstrapArtTheme }} />
