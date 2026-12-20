@@ -11,6 +11,7 @@ import {
   getAttachmentSignedUrl,
 } from "@/lib/attachments";
 import { isOwnedStoragePath } from "@/lib/storagePath";
+import { createSignedUploadTicket } from "@/lib/storageUpload";
 
 export type FinalizeProfilePostAttachmentResult =
   | { error: string }
@@ -52,16 +53,8 @@ export async function createProfilePostAttachmentUploadTicket(
     return { error: "你沒有權限編輯這則動態,無法上傳圖片" };
   }
 
-  const admin = createAdminClient();
   const path = `${user.id}/${postId}/${Date.now()}-${crypto.randomUUID()}.${typeInfo.ext}`;
-  const { data, error } = await admin.storage
-    .from(PROFILE_POST_ATTACHMENTS_BUCKET)
-    .createSignedUploadUrl(path);
-  if (error || !data) {
-    return { error: "無法建立上傳票券,請稍後再試" };
-  }
-
-  return { path: data.path, token: data.token };
+  return createSignedUploadTicket(PROFILE_POST_ATTACHMENTS_BUCKET, path);
 }
 
 /**

@@ -10,6 +10,7 @@ import {
   NODE_ATTACHMENT_ALLOWED_TYPES,
 } from "@/lib/attachments";
 import { isOwnedStoragePath } from "@/lib/storagePath";
+import { createSignedUploadTicket } from "@/lib/storageUpload";
 
 export type AttachmentFormState = { error: string } | undefined;
 
@@ -64,16 +65,8 @@ export async function createNodeAttachmentUploadTicket(
     return { error: "找不到這個條目" };
   }
 
-  const admin = createAdminClient();
   const path = `${node.world_id}/${nodeId}/${Date.now()}-${crypto.randomUUID()}.${typeInfo.ext}`;
-  const { data, error } = await admin.storage
-    .from(NODE_ATTACHMENTS_BUCKET)
-    .createSignedUploadUrl(path);
-  if (error || !data) {
-    return { error: "無法建立上傳票券,請稍後再試" };
-  }
-
-  return { path: data.path, token: data.token };
+  return createSignedUploadTicket(NODE_ATTACHMENTS_BUCKET, path);
 }
 
 /**

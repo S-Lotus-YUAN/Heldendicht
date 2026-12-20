@@ -11,6 +11,7 @@ import {
   PROFILE_MEDIA_ALLOWED_TYPES,
 } from "@/lib/profileMedia";
 import { isOwnedStoragePath } from "@/lib/storagePath";
+import { createSignedUploadTicket } from "@/lib/storageUpload";
 
 export type ProfileFormState =
   | { error: string }
@@ -177,17 +178,8 @@ export async function createProfileMediaUploadTicket(
     return { error: "只接受 PNG / JPEG / WebP 圖片" };
   }
 
-  const admin = createAdminClient();
   const path = `${user.id}/${KIND_COLUMN[kind]}-${Date.now()}.${ext}`;
-  const { data, error } = await admin.storage
-    .from(PROFILE_MEDIA_BUCKET)
-    .createSignedUploadUrl(path);
-  if (error || !data) {
-    console.error("createProfileMediaUploadTicket", kind, error);
-    return { error: "無法建立上傳票券,請稍後再試" };
-  }
-
-  return { path: data.path, token: data.token };
+  return createSignedUploadTicket(PROFILE_MEDIA_BUCKET, path);
 }
 
 /** 瀏覽器直接把檔案傳到 Supabase Storage 成功後,呼叫這裡把路徑寫回個人頁面資料。 */

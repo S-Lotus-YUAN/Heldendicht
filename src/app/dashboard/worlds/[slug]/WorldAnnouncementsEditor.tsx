@@ -1,4 +1,5 @@
 "use client";
+import { uploadToSignedTicket } from "@/lib/clientUpload";
 
 import { useActionState, useRef, useState } from "react";
 import Link from "next/link";
@@ -6,7 +7,6 @@ import { formatRelativeTime } from "@/lib/formatRelativeTime";
 import { isLongAnnouncement, buildAnnouncementExcerpt } from "@/lib/announcementExcerpt";
 import { MarkdownText, type MarkdownImage } from "@/components/MarkdownText";
 import { MarkdownToolbar, type MarkdownImageUploadResult } from "@/components/MarkdownToolbar";
-import { createClient } from "@/lib/supabase/client";
 import {
   createWorldAnnouncement,
   updateWorldAnnouncement,
@@ -137,10 +137,7 @@ function AnnouncementRow({
     );
     if ("error" in ticket) return ticket;
 
-    const supabase = createClient();
-    const { error: uploadError } = await supabase.storage
-      .from(ANNOUNCEMENT_ATTACHMENTS_BUCKET)
-      .uploadToSignedUrl(ticket.path, ticket.token, file, { contentType: file.type });
+    const { error: uploadError } = await uploadToSignedTicket(ANNOUNCEMENT_ATTACHMENTS_BUCKET, ticket, file);
     if (uploadError) return { error: "上傳失敗,請稍後再試" };
 
     const result = await finalizeAnnouncementAttachmentUpload(

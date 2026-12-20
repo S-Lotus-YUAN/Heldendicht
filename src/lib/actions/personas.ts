@@ -12,6 +12,7 @@ import {
   PROFILE_MEDIA_ALLOWED_TYPES,
 } from "@/lib/profileMedia";
 import { isOwnedStoragePath } from "@/lib/storagePath";
+import { createSignedUploadTicket } from "@/lib/storageUpload";
 
 export type PersonaFormState =
   | { error: string }
@@ -197,17 +198,8 @@ export async function createPersonaAvatarUploadTicket(
     return { error: "找不到這個角色,或這不是你的角色" };
   }
 
-  const admin = createAdminClient();
   const path = `${user.id}/persona-${personaId}-${Date.now()}.${ext}`;
-  const { data, error } = await admin.storage
-    .from(PROFILE_MEDIA_BUCKET)
-    .createSignedUploadUrl(path);
-  if (error || !data) {
-    console.error("createPersonaAvatarUploadTicket", error);
-    return { error: "無法建立上傳票券,請稍後再試" };
-  }
-
-  return { path: data.path, token: data.token };
+  return createSignedUploadTicket(PROFILE_MEDIA_BUCKET, path);
 }
 
 /** 瀏覽器直接把檔案傳到 Supabase Storage 成功後,呼叫這裡把路徑寫回角色資料。 */

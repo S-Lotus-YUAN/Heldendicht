@@ -16,6 +16,7 @@ import {
   getMessageAttachmentSignedUrls,
 } from "@/lib/messageAttachments";
 import { isOwnedStoragePath } from "@/lib/storagePath";
+import { createSignedUploadTicket } from "@/lib/storageUpload";
 import type { AttachmentKind } from "@/lib/supabase/database.types";
 
 const UuidSchema = z.uuid();
@@ -321,16 +322,8 @@ export async function createGroupMessageAttachmentUploadTicket(
     return { error: "你不是這個群組的成員，無法上傳附件" };
   }
 
-  const admin = createAdminClient();
   const path = `${user.id}/group-${groupId}/${Date.now()}-${crypto.randomUUID()}.${typeInfo.ext}`;
-  const { data, error } = await admin.storage
-    .from(MESSAGE_ATTACHMENTS_BUCKET)
-    .createSignedUploadUrl(path);
-  if (error || !data) {
-    return { error: "無法建立上傳票券，請稍後再試" };
-  }
-
-  return { path: data.path, token: data.token };
+  return createSignedUploadTicket(MESSAGE_ATTACHMENTS_BUCKET, path);
 }
 
 export async function markGroupRead(groupId: string): Promise<void> {

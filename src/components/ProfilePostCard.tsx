@@ -1,4 +1,5 @@
 "use client";
+import { uploadToSignedTicket } from "@/lib/clientUpload";
 
 import { useRef, useState } from "react";
 import Link from "next/link";
@@ -7,7 +8,6 @@ import { AnimatePresence, useReducedMotion } from "motion/react";
 import { formatRelativeTime } from "@/lib/formatRelativeTime";
 import { MarkdownText, type MarkdownImage } from "@/components/MarkdownText";
 import { MarkdownToolbar, type MarkdownImageUploadResult } from "@/components/MarkdownToolbar";
-import { createClient } from "@/lib/supabase/client";
 import {
   likePost,
   unlikePost,
@@ -79,10 +79,7 @@ export function ProfilePostCard({
     const ticket = await createProfilePostAttachmentUploadTicket(post.id, file.type, file.size);
     if ("error" in ticket) return ticket;
 
-    const supabase = createClient();
-    const { error: uploadError } = await supabase.storage
-      .from(PROFILE_POST_ATTACHMENTS_BUCKET)
-      .uploadToSignedUrl(ticket.path, ticket.token, file, { contentType: file.type });
+    const { error: uploadError } = await uploadToSignedTicket(PROFILE_POST_ATTACHMENTS_BUCKET, ticket, file);
     if (uploadError) return { error: "上傳失敗,請稍後再試" };
 
     const result = await finalizeProfilePostAttachmentUpload(

@@ -1,4 +1,5 @@
 "use client";
+import { uploadToSignedTicket } from "@/lib/clientUpload";
 
 import Link from "next/link";
 import { useActionState, useRef, useState } from "react";
@@ -10,7 +11,6 @@ import {
   finalizePersonaAvatarUpload,
   type PersonaField,
 } from "@/lib/actions/personas";
-import { createClient } from "@/lib/supabase/client";
 import { downscaleImageIfNeeded } from "@/lib/imageResize";
 import { FilePickerField } from "@/components/FilePickerField";
 import { PersonaFieldsEditor } from "./PersonaFieldsEditor";
@@ -73,10 +73,7 @@ export function PersonaCard({
         return;
       }
 
-      const supabase = createClient();
-      const { error: uploadError } = await supabase.storage
-        .from(PROFILE_MEDIA_BUCKET)
-        .uploadToSignedUrl(ticket.path, ticket.token, file, { contentType: file.type });
+      const { error: uploadError } = await uploadToSignedTicket(PROFILE_MEDIA_BUCKET, ticket, file);
       if (uploadError) {
         setAvatarError("上傳失敗,請稍後再試");
         return;

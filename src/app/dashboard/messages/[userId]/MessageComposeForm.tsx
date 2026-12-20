@@ -1,7 +1,7 @@
 "use client";
+import { uploadToSignedTicket } from "@/lib/clientUpload";
 
 import { useActionState, useEffect, useRef, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
 import {
   sendMessage,
   createMessageAttachmentUploadTicket,
@@ -97,7 +97,7 @@ export function MessageComposeForm({
   // 的說明):選好檔案就先上傳,不用等按「傳送」才一次處理——這時訊息還
   // 沒建立,票券的路徑只用「自己/對方/時間戳記」定位,不綁 message_id。
   // 每個檔案各自獨立上傳(Promise.all 平行跑),不用排隊等前一個做完。
-  async function uploadOneFile(supabase: ReturnType<typeof createClient>, file: File) {
+  async function uploadOneFile(file: File) {
     const key = `${file.name}-${Date.now()}-${Math.random()}`;
     setAttachments((prev) => [
       ...prev,
@@ -118,9 +118,7 @@ export function MessageComposeForm({
       return;
     }
 
-    const { error: uploadError } = await supabase.storage
-      .from(MESSAGE_ATTACHMENTS_BUCKET)
-      .uploadToSignedUrl(ticket.path, ticket.token, file, { contentType: file.type });
+    const { error: uploadError } = await uploadToSignedTicket(MESSAGE_ATTACHMENTS_BUCKET, ticket, file);
     if (uploadError) {
       setAttachments((prev) =>
         prev.map((a) =>
@@ -137,8 +135,7 @@ export function MessageComposeForm({
 
   async function handleFilesSelected(files: FileList | null) {
     if (!files || files.length === 0) return;
-    const supabase = createClient();
-    await Promise.all(Array.from(files).map((file) => uploadOneFile(supabase, file)));
+    await Promise.all(Array.from(files).map((file) => uploadOneFile(file)));
   }
 
   function removeAttachment(key: string) {

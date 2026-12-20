@@ -1,7 +1,7 @@
 "use client";
+import { uploadToSignedTicket } from "@/lib/clientUpload";
 
 import { useRef, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
 import {
   createNodeAttachmentUploadTicket,
   finalizeNodeAttachmentUpload,
@@ -98,12 +98,7 @@ export function AttachmentsSection({
         return;
       }
 
-      const supabase = createClient();
-      const { error: uploadError } = await supabase.storage
-        .from(NODE_ATTACHMENTS_BUCKET)
-        .uploadToSignedUrl(ticket.path, ticket.token, file, {
-          contentType: file.type,
-        });
+      const { error: uploadError } = await uploadToSignedTicket(NODE_ATTACHMENTS_BUCKET, ticket, file);
       if (uploadError) {
         setError("上傳失敗,請稍後再試");
         return;

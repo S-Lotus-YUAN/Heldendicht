@@ -13,6 +13,7 @@ import {
   getMessageAttachmentSignedUrls,
 } from "@/lib/messageAttachments";
 import { isOwnedStoragePath } from "@/lib/storagePath";
+import { createSignedUploadTicket } from "@/lib/storageUpload";
 
 type RawMessageRow = {
   id: string;
@@ -237,16 +238,8 @@ export async function createMessageAttachmentUploadTicket(
     return { error: "只接受 PNG / JPEG / WebP 圖片或 PDF 文件" };
   }
 
-  const admin = createAdminClient();
   const path = `${user.id}/${recipientId}/${Date.now()}-${crypto.randomUUID()}.${typeInfo.ext}`;
-  const { data, error } = await admin.storage
-    .from(MESSAGE_ATTACHMENTS_BUCKET)
-    .createSignedUploadUrl(path);
-  if (error || !data) {
-    return { error: "無法建立上傳票券,請稍後再試" };
-  }
-
-  return { path: data.path, token: data.token };
+  return createSignedUploadTicket(MESSAGE_ATTACHMENTS_BUCKET, path);
 }
 
 /**

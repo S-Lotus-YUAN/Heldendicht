@@ -1,4 +1,5 @@
 "use client";
+import { uploadToSignedTicket } from "@/lib/clientUpload";
 
 import { useRef, useState, useTransition } from "react";
 import {
@@ -12,7 +13,6 @@ import {
   finalizeProfilePostAttachmentUpload,
 } from "@/lib/actions/profilePostAttachments";
 import { updateProfilePost } from "@/lib/actions/profilePosts";
-import { createClient } from "@/lib/supabase/client";
 import { ProfilePostCard } from "@/components/ProfilePostCard";
 import { FilePickerField } from "@/components/FilePickerField";
 import type { MarkdownImage } from "@/components/MarkdownText";
@@ -50,10 +50,7 @@ export function ProfilePostsManager({
   ): Promise<{ error: string } | { id: string; url: string; fileName: string }> {
     const ticket = await createProfilePostAttachmentUploadTicket(postId, file.type, file.size);
     if ("error" in ticket) return ticket;
-    const supabase = createClient();
-    const { error: uploadError } = await supabase.storage
-      .from("profile-post-attachments")
-      .uploadToSignedUrl(ticket.path, ticket.token, file, { contentType: file.type });
+    const { error: uploadError } = await uploadToSignedTicket("profile-post-attachments", ticket, file);
     if (uploadError) return { error: "上傳失敗,請稍後再試" };
     return finalizeProfilePostAttachmentUpload(postId, ticket.path, file.name, file.type, file.size);
   }

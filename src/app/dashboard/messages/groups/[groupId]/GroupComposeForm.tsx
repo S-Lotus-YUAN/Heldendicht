@@ -1,7 +1,7 @@
 "use client";
+import { uploadToSignedTicket } from "@/lib/clientUpload";
 
 import { useActionState, useEffect, useRef, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
 import {
   sendGroupMessage,
   createGroupMessageAttachmentUploadTicket,
@@ -97,7 +97,7 @@ export function GroupComposeForm({
     }
   }
 
-  async function uploadOneFile(supabase: ReturnType<typeof createClient>, file: File) {
+  async function uploadOneFile(file: File) {
     const key = `${file.name}-${Date.now()}-${Math.random()}`;
     setAttachments((prev) => [
       ...prev,
@@ -122,9 +122,7 @@ export function GroupComposeForm({
       return;
     }
 
-    const { error: uploadError } = await supabase.storage
-      .from(MESSAGE_ATTACHMENTS_BUCKET)
-      .uploadToSignedUrl(ticket.path, ticket.token, file, { contentType: file.type });
+    const { error: uploadError } = await uploadToSignedTicket(MESSAGE_ATTACHMENTS_BUCKET, ticket, file);
     if (uploadError) {
       setAttachments((prev) =>
         prev.map((a) =>
@@ -141,8 +139,7 @@ export function GroupComposeForm({
 
   async function handleFilesSelected(files: FileList | null) {
     if (!files || files.length === 0) return;
-    const supabase = createClient();
-    await Promise.all(Array.from(files).map((file) => uploadOneFile(supabase, file)));
+    await Promise.all(Array.from(files).map((file) => uploadOneFile(file)));
   }
 
   function removeAttachment(key: string) {

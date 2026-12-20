@@ -12,6 +12,7 @@ import {
   NODE_MEDIA_ALLOWED_TYPES,
 } from "@/lib/nodeMedia";
 import { isOwnedStoragePath } from "@/lib/storagePath";
+import { createSignedUploadTicket } from "@/lib/storageUpload";
 
 export type NodeMediaFormState = { error: string } | undefined;
 export type UploadTicketResult =
@@ -81,16 +82,8 @@ export async function createNodeMediaUploadTicket(
   const { ok, error } = await requireNodeEditAccess(nodeId, kind);
   if (!ok) return { error: error ?? `只有能編輯這個條目的人可以上傳${KIND_LABEL[kind]}` };
 
-  const admin = createAdminClient();
   const path = `${nodeId}/${kind}-${Date.now()}.${ext}`;
-  const { data, error: signError } = await admin.storage
-    .from(NODE_MEDIA_BUCKET)
-    .createSignedUploadUrl(path);
-  if (signError || !data) {
-    return { error: "無法建立上傳票券,請稍後再試" };
-  }
-
-  return { path: data.path, token: data.token };
+  return createSignedUploadTicket(NODE_MEDIA_BUCKET, path);
 }
 
 /** 瀏覽器直接把檔案傳到 Supabase Storage 成功後,呼叫這裡把路徑寫回節點資料。 */

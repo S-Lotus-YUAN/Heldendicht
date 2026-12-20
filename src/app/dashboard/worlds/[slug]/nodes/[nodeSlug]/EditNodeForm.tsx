@@ -1,8 +1,8 @@
 "use client";
+import { uploadToSignedTicket } from "@/lib/clientUpload";
 
 import { useActionState, useState } from "react";
 import { updateNodeContent } from "@/lib/actions/nodes";
-import { createClient } from "@/lib/supabase/client";
 import {
   createNodeAttachmentUploadTicket,
   finalizeNodeAttachmentUpload,
@@ -76,12 +76,7 @@ export function EditNodeForm({
         return;
       }
 
-      const supabase = createClient();
-      const { error: uploadError } = await supabase.storage
-        .from(NODE_ATTACHMENTS_BUCKET)
-        .uploadToSignedUrl(ticket.path, ticket.token, file, {
-          contentType: file.type,
-        });
+      const { error: uploadError } = await uploadToSignedTicket(NODE_ATTACHMENTS_BUCKET, ticket, file);
       if (uploadError) {
         setPasteError("上傳失敗,請稍後再試");
         return;

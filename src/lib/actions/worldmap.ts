@@ -12,6 +12,7 @@ import {
   WORLD_MAP_ALLOWED_TYPES,
 } from "@/lib/worldmap";
 import { isOwnedStoragePath } from "@/lib/storagePath";
+import { createSignedUploadTicket } from "@/lib/storageUpload";
 
 export type WorldMapFormState = { error: string } | undefined;
 
@@ -215,16 +216,8 @@ export async function createMapLayerUploadTicket(
     return { error: "只有這個世界觀的主辦(admin)可以上傳圖層底圖" };
   }
 
-  const admin = createAdminClient();
   const path = `${worldId}/${layerId}-${Date.now()}.${ext}`;
-  const { data, error } = await admin.storage
-    .from(WORLD_MAP_BUCKET)
-    .createSignedUploadUrl(path);
-  if (error || !data) {
-    return { error: "無法建立上傳票券,請稍後再試" };
-  }
-
-  return { path: data.path, token: data.token };
+  return createSignedUploadTicket(WORLD_MAP_BUCKET, path);
 }
 
 /** 瀏覽器直接把檔案傳到 Supabase Storage 成功後,呼叫這裡把路徑寫回圖層資料。 */

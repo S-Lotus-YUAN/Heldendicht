@@ -1,7 +1,7 @@
 "use client";
+import { uploadToSignedTicket } from "@/lib/clientUpload";
 
 import { useRef, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
 import { downscaleImageIfNeeded } from "@/lib/imageResize";
 import {
   createWorldMediaUploadTicket,
@@ -52,10 +52,7 @@ export function WorldMediaUpload({
         return;
       }
 
-      const supabase = createClient();
-      const { error: uploadError } = await supabase.storage
-        .from(WORLD_MEDIA_BUCKET)
-        .uploadToSignedUrl(ticket.path, ticket.token, file, { contentType: file.type });
+      const { error: uploadError } = await uploadToSignedTicket(WORLD_MEDIA_BUCKET, ticket, file);
       if (uploadError) {
         setError("上傳失敗,請稍後再試");
         return;

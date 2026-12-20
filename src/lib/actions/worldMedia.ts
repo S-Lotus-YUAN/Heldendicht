@@ -11,6 +11,7 @@ import {
   WORLD_MEDIA_ALLOWED_TYPES,
 } from "@/lib/worldMedia";
 import { isOwnedStoragePath } from "@/lib/storagePath";
+import { createSignedUploadTicket } from "@/lib/storageUpload";
 
 export type WorldMediaFormState = { error: string } | undefined;
 export type UploadTicketResult =
@@ -63,16 +64,8 @@ export async function createWorldMediaUploadTicket(
     return { error: `只有這個世界觀的主辦(admin)可以上傳${KIND_LABEL[kind]}` };
   }
 
-  const admin = createAdminClient();
   const path = `${worldId}/${kind}-${Date.now()}.${ext}`;
-  const { data, error } = await admin.storage
-    .from(WORLD_MEDIA_BUCKET)
-    .createSignedUploadUrl(path);
-  if (error || !data) {
-    return { error: "無法建立上傳票券,請稍後再試" };
-  }
-
-  return { path: data.path, token: data.token };
+  return createSignedUploadTicket(WORLD_MEDIA_BUCKET, path);
 }
 
 /** 瀏覽器直接把檔案傳到 Supabase Storage 成功後,呼叫這裡把路徑寫回世界觀資料。 */

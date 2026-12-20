@@ -12,6 +12,7 @@ import {
   NODE_MEDIA_ALLOWED_TYPES,
 } from "@/lib/nodeMedia";
 import { isOwnedStoragePath } from "@/lib/storagePath";
+import { createSignedUploadTicket } from "@/lib/storageUpload";
 
 export type TimelineEventFormState =
   | { error: string }
@@ -345,16 +346,8 @@ export async function createTimelineEventImageUploadTicket(
   const { ok, error, nodeId } = await requireTimelineEventEditAccess(eventId);
   if (!ok || !nodeId) return { error: error ?? "沒有編輯權限" };
 
-  const admin = createAdminClient();
   const path = `${nodeId}/timeline-${eventId}-${Date.now()}.${ext}`;
-  const { data, error: signError } = await admin.storage
-    .from(NODE_MEDIA_BUCKET)
-    .createSignedUploadUrl(path);
-  if (signError || !data) {
-    return { error: "無法建立上傳票券,請稍後再試" };
-  }
-
-  return { path: data.path, token: data.token };
+  return createSignedUploadTicket(NODE_MEDIA_BUCKET, path);
 }
 
 export async function finalizeTimelineEventImage(
