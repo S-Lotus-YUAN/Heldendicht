@@ -98,10 +98,11 @@
 :root[data-art-theme="field"] {
   --font-display: var(--font-field);
 }
-/* 東方玄幻沒有另外載入西文 webfont(標題本來就以中文為主),
-   拉丁字母退回系統襯線就好,對照下面 h1~h3 規則裡真正管中文字型的部分。 */
+/* 東方玄幻標題改用自存的館閣楷(--font-wuxia-title),中文、拉丁字母
+   都靠它顯示;內文另外用自存的芫荽(--font-wuxia-body),對照下面
+   h1~h3 跟 body 規則。 */
 :root[data-art-theme="wuxia"] {
-  --font-display: serif;
+  --font-display: var(--font-wuxia-title);
 }
 :root[data-art-theme="scroll"] {
   --font-display: var(--font-scroll);
@@ -1213,6 +1214,12 @@ h3,
    不受這條規則影響(mono 不在這條的選擇器範圍內)。 */
 :root[data-art-theme="gazette"] body {
   font-family: "Songti TC", "PMingLiU", serif;
+}
+/* 東方玄幻本文換成自存的芫荽(--font-wuxia-body),跟報紙手帳一樣是
+   少數連本文一起換字型的主題——古風氛圍需要本文也看得出來,不只標題。 */
+:root[data-art-theme="wuxia"] body {
+  font-family: var(--font-wuxia-body), "Kaiti TC", "BiauKai", "STKaiti",
+    "DFKai-SB", "KaiTi", "Noto Serif TC", serif;
 }
 
 /* 橫向滑動列(主分頁、篩選膠囊列)用——手機上隱藏捲軸,但保留滑動手勢,

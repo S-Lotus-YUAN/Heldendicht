@@ -12,6 +12,7 @@ import {
   Space_Mono,
   Caveat,
 } from "next/font/google";
+import localFont from "next/font/local";
 import { ArtThemeSwitcher } from "@/components/ArtThemeSwitcher";
 import { SiteFooter } from "@/components/SiteFooter";
 import { OnboardingTour } from "@/components/OnboardingTour";
@@ -103,6 +104,25 @@ const heroTitleFont = Allura({
   weight: "400",
 });
 
+// 東方玄幻主題的中文字型——標題用館閣楷(自存 woff2,衍生自霞鶩文楷,
+// OFL 授權),內文用芫荽(同樣自存,next/font/google 目錄裡的 Iansui
+// 只給得出 latin/latin-ext/symbols2 子集、沒有 chinese-traditional,
+// 所以用 @fontsource/iansui 包裡的字型檔自行寄存)。兩個都只在切換成
+// 東方玄幻主題時才看得到,檔案偏大(館閣楷含全字庫、芫荽含常用繁中),
+// 不設 preload,避免拖慢其他主題的首次載入。
+const wuxiaTitle = localFont({
+  src: "./fonts/GuanGeKai-Regular.woff2",
+  variable: "--font-wuxia-title",
+  display: "swap",
+  preload: false,
+});
+const wuxiaBody = localFont({
+  src: "./fonts/Iansui-Regular.woff2",
+  variable: "--font-wuxia-body",
+  display: "swap",
+  preload: false,
+});
+
 // 個別頁面(世界觀/條目/角色頁等)用 generateMetadata 把自己的標題塞進
 // title.template,瀏覽器分頁、分享連結、搜尋引擎才看得出「這是哪個世界觀
 // 的哪個條目」,不是每一頁都顯示同一個「Heldendicht」。
@@ -161,7 +181,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="zh-Hant"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} ${script.variable} ${field.variable} ${scroll.variable} ${cartographer.variable} ${almanac.variable} ${heroTitleFont.variable} ${gazetteDisplay.variable} ${gazetteMono.variable} ${gazetteHand.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${script.variable} ${field.variable} ${scroll.variable} ${cartographer.variable} ${almanac.variable} ${heroTitleFont.variable} ${gazetteDisplay.variable} ${gazetteMono.variable} ${gazetteHand.variable} ${wuxiaTitle.variable} ${wuxiaBody.variable} h-full antialiased`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: bootstrapArtTheme }} />
