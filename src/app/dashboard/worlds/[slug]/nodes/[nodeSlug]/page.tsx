@@ -4,7 +4,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { requireUser } from "@/lib/dal";
 import { createClient } from "@/lib/supabase/server";
 import { findRedirectedNodeSlug } from "@/lib/nodeSlugRedirect";
-import { getAttachmentSignedUrl } from "@/lib/attachments";
+import { getAttachmentSignedUrls } from "@/lib/attachments";
 import { deleteNode } from "@/lib/actions/nodes";
 import { NodeReviewForm } from "./NodeReviewForm";
 import { EditNodeForm } from "./EditNodeForm";
@@ -20,7 +20,7 @@ import { NodeMediaUpload } from "./NodeMediaUpload";
 import { NodeHero } from "./NodeHero";
 import { ReportForm } from "@/components/ReportForm";
 import { NODE_TYPE_LABEL, NODE_STATUS_LABEL } from "@/lib/nodeTypeLabels";
-import { getNodeMediaSignedUrl } from "@/lib/nodeMedia";
+import { getNodeMediaSignedUrls } from "@/lib/nodeMedia";
 import { unwrapRelation } from "@/lib/unwrapRelation";
 import {
   fetchCharacterTimelineEvents,
@@ -248,27 +248,35 @@ export default async function NodeDetailPage({
     (Boolean(isStaff) && Boolean(creatorIsStaff)) ||
     (isCreator && node.status === "pending");
 
-  const attachmentItems: AttachmentItem[] = await Promise.all(
-    (attachments ?? []).map(async (a) => {
-      const uploader = unwrapRelation(a.profiles);
-      const url =
-        (await getAttachmentSignedUrl(
-          a.storage_path,
-          a.kind === "file" ? a.file_name : undefined,
-        )) ?? "";
-      return {
-        id: a.id,
-        fileName: a.file_name,
-        fileSize: a.file_size,
-        kind: a.kind,
-        url,
-        uploaderLabel:
-          uploader?.display_name || uploader?.username || "未知玩家",
-        createdAt: a.created_at,
-        isSpoiler: a.is_spoiler,
-      };
-    }),
-  );
+  const [attachmentUrlMap, nodeMediaUrlMap] = await Promise.all([
+    getAttachmentSignedUrls(
+      (attachments ?? []).map((a) => ({
+        storagePath: a.storage_path,
+        download: a.kind === "file" ? a.file_name : undefined,
+      })),
+    ),
+    getNodeMediaSignedUrls([
+      node.image_path,
+      character?.avatar_path,
+      character?.illustration_path,
+      ...timelineEvents.map((e) => e.image_path),
+    ]),
+  ]);
+
+  const attachmentItems: AttachmentItem[] = (attachments ?? []).map((a) => {
+    const uploader = unwrapRelation(a.profiles);
+    return {
+      id: a.id,
+      fileName: a.file_name,
+      fileSize: a.file_size,
+      kind: a.kind,
+      url: attachmentUrlMap.get(a.storage_path) ?? "",
+      uploaderLabel:
+        uploader?.display_name || uploader?.username || "未知玩家",
+      createdAt: a.created_at,
+      isSpoiler: a.is_spoiler,
+    };
+  });
   const imageMap = new Map(
     attachmentItems
       .filter((a) => a.kind === "image")
@@ -278,25 +286,25 @@ export default async function NodeDetailPage({
       ]),
   );
 
-  const [nodeImageUrl, characterAvatarUrl, characterIllustrationUrl] = await Promise.all([
-    getNodeMediaSignedUrl(node.image_path),
-    getNodeMediaSignedUrl(character?.avatar_path ?? null),
-    getNodeMediaSignedUrl(character?.illustration_path ?? null),
-  ]);
+  const nodeImageUrl = node.image_path ? (nodeMediaUrlMap.get(node.image_path) ?? null) : null;
+  const characterAvatarUrl = character?.avatar_path
+    ? (nodeMediaUrlMap.get(character.avatar_path) ?? null)
+    : null;
+  const characterIllustrationUrl = character?.illustration_path
+    ? (nodeMediaUrlMap.get(character.illustration_path) ?? null)
+    : null;
 
-  const timelineEventItems = await Promise.all(
-    timelineEvents.map(async (e) => ({
-      id: e.id,
-      label: e.label,
-      description: e.description,
-      content: e.content,
-      imageUrl: await getNodeMediaSignedUrl(e.image_path),
-      isSpoiler: e.is_spoiler,
-      worldYear: e.world_year,
-      worldYearMonth: e.world_year_month,
-      worldYearDay: e.world_year_day,
-    })),
-  );
+  const timelineEventItems = timelineEvents.map((e) => ({
+    id: e.id,
+    label: e.label,
+    description: e.description,
+    content: e.content,
+    imageUrl: e.image_path ? (nodeMediaUrlMap.get(e.image_path) ?? null) : null,
+    isSpoiler: e.is_spoiler,
+    worldYear: e.world_year,
+    worldYearMonth: e.world_year_month,
+    worldYearDay: e.world_year_day,
+  }));
 
   const approvedSubmissionByChapter = new Map(
     approvedSubmissions.map((s) => [s.chapter_id, s.content]),

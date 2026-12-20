@@ -1,5 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createSignedUrlMap } from "@/lib/storageSigning";
 import type { AttachmentKind } from "@/lib/supabase/database.types";
 
 export const MESSAGE_ATTACHMENTS_BUCKET = "message-attachments";
@@ -38,4 +39,26 @@ export async function getMessageAttachmentSignedUrl(
     .from(MESSAGE_ATTACHMENTS_BUCKET)
     .createSignedUrl(path, 600, download ? { download } : undefined);
   return data?.signedUrl ?? null;
+}
+
+export async function getMessageAttachmentSignedUrls(
+  items: { storagePath: string; download?: string }[],
+): Promise<Map<string, string>> {
+  const inlinePaths = items.filter((i) => !i.download).map((i) => i.storagePath);
+  const downloadItems = items.filter((i) => Boolean(i.download));
+
+  const [inlineMap, downloadPairs] = await Promise.all([
+    createSignedUrlMap(MESSAGE_ATTACHMENTS_BUCKET, inlinePaths, 600),
+    Promise.all(
+      downloadItems.map(async (i) => [
+        i.storagePath,
+        await getMessageAttachmentSignedUrl(i.storagePath, i.download),
+      ] as const),
+    ),
+  ]);
+
+  for (const [path, url] of downloadPairs) {
+    if (url) inlineMap.set(path, url);
+  }
+  return inlineMap;
 }

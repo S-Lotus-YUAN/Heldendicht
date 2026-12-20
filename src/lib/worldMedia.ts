@@ -1,5 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createSignedUrlMap } from "@/lib/storageSigning";
 
 export const WORLD_MEDIA_BUCKET = "world-media";
 export const WORLD_BANNER_MAX_BYTES = 8 * 1024 * 1024;
@@ -38,12 +39,15 @@ export async function getWorldMediaSignedUrl(
 export async function getWorldMediaSignedUrls(
   worlds: { banner_path: string | null; icon_path: string | null }[],
 ): Promise<{ bannerUrl: string | null; iconUrl: string | null }[]> {
-  return Promise.all(
-    worlds.map(async (w) => ({
-      bannerUrl: await getWorldMediaSignedUrl(w.banner_path),
-      iconUrl: await getWorldMediaSignedUrl(w.icon_path),
-    })),
+  const urlMap = await createSignedUrlMap(
+    WORLD_MEDIA_BUCKET,
+    worlds.flatMap((w) => [w.banner_path, w.icon_path]),
+    300,
   );
+  return worlds.map((w) => ({
+    bannerUrl: w.banner_path ? (urlMap.get(w.banner_path) ?? null) : null,
+    iconUrl: w.icon_path ? (urlMap.get(w.icon_path) ?? null) : null,
+  }));
 }
 
 /**

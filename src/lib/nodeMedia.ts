@@ -1,5 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createSignedUrlMap } from "@/lib/storageSigning";
 
 export const NODE_MEDIA_BUCKET = "node-media";
 export const NODE_ILLUSTRATION_MAX_BYTES = 8 * 1024 * 1024;
@@ -29,6 +30,12 @@ export async function getNodeMediaSignedUrl(
     .from(NODE_MEDIA_BUCKET)
     .createSignedUrl(path, 300);
   return data?.signedUrl ?? null;
+}
+
+export async function getNodeMediaSignedUrls(
+  paths: (string | null | undefined)[],
+): Promise<Map<string, string>> {
+  return createSignedUrlMap(NODE_MEDIA_BUCKET, paths, 300);
 }
 
 /**

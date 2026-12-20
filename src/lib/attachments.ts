@@ -1,5 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createSignedUrlMap } from "@/lib/storageSigning";
 import type { AttachmentKind } from "@/lib/supabase/database.types";
 
 export const NODE_ATTACHMENTS_BUCKET = "node-attachments";
@@ -64,4 +65,32 @@ export async function getAttachmentSignedUrl(
     .from(bucket)
     .createSignedUrl(path, 600, download ? { download } : undefined);
   return data?.signedUrl ?? null;
+}
+
+/**
+ * 批次簽署附件 URL：純顯示用的圖片一次用 createSignedUrls 簽完；需要各別
+ * 帶不同 download 檔名的檔案附件（createSignedUrls 只能共用同一個 download
+ * 參數）才逐筆簽署。
+ */
+export async function getAttachmentSignedUrls(
+  items: { storagePath: string; download?: string }[],
+  bucket: string = NODE_ATTACHMENTS_BUCKET,
+): Promise<Map<string, string>> {
+  const inlinePaths = items.filter((i) => !i.download).map((i) => i.storagePath);
+  const downloadItems = items.filter((i) => Boolean(i.download));
+
+  const [inlineMap, downloadPairs] = await Promise.all([
+    createSignedUrlMap(bucket, inlinePaths, 600),
+    Promise.all(
+      downloadItems.map(async (i) => [
+        i.storagePath,
+        await getAttachmentSignedUrl(i.storagePath, i.download, bucket),
+      ] as const),
+    ),
+  ]);
+
+  for (const [path, url] of downloadPairs) {
+    if (url) inlineMap.set(path, url);
+  }
+  return inlineMap;
 }

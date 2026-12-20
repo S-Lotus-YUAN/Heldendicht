@@ -13,7 +13,7 @@ import {
   MESSAGE_ATTACHMENT_MAX_BYTES,
   MESSAGE_ATTACHMENT_ALLOWED_TYPES,
   GROUP_MESSAGE_PAGE_SIZE,
-  getMessageAttachmentSignedUrl,
+  getMessageAttachmentSignedUrls,
 } from "@/lib/messageAttachments";
 import { isOwnedStoragePath } from "@/lib/storagePath";
 import type { AttachmentKind } from "@/lib/supabase/database.types";
@@ -86,37 +86,35 @@ export async function resolveGroupMessagesForDisplay(
   rows: RawGroupMessageRow[],
   currentUserId: string,
 ): Promise<DisplayGroupMessage[]> {
-  return Promise.all(
-    rows.map(async (m) => {
-      const sender = unwrapRelation(m.sender);
-      const attachments = await Promise.all(
-        (m.group_message_attachments ?? []).map(async (a) => {
-          const url = await getMessageAttachmentSignedUrl(
-            a.storage_path,
-            a.kind === "file" ? a.file_name : undefined,
-          );
-          return {
-            id: a.id,
-            kind: a.kind,
-            fileName: a.file_name,
-            url,
-            fileSize: a.file_size,
-          };
-        }),
-      );
-      return {
-        id: m.id,
-        isMine: m.sender_id === currentUserId,
-        senderId: m.sender_id,
-        senderLabel: sender?.display_name || sender?.username || "未知使用者",
-        senderAvatarUrl: getProfileMediaPublicUrl(sender?.avatar_path ?? null),
-        content: m.content,
-        displayTime: formatGroupMessageTime(m.created_at),
-        createdAtIso: m.created_at,
-        attachments,
-      };
-    }),
+  const urlMap = await getMessageAttachmentSignedUrls(
+    rows.flatMap((m) =>
+      (m.group_message_attachments ?? []).map((a) => ({
+        storagePath: a.storage_path,
+        download: a.kind === "file" ? a.file_name : undefined,
+      })),
+    ),
   );
+
+  return rows.map((m) => {
+    const sender = unwrapRelation(m.sender);
+    return {
+      id: m.id,
+      isMine: m.sender_id === currentUserId,
+      senderId: m.sender_id,
+      senderLabel: sender?.display_name || sender?.username || "未知使用者",
+      senderAvatarUrl: getProfileMediaPublicUrl(sender?.avatar_path ?? null),
+      content: m.content,
+      displayTime: formatGroupMessageTime(m.created_at),
+      createdAtIso: m.created_at,
+      attachments: (m.group_message_attachments ?? []).map((a) => ({
+        id: a.id,
+        kind: a.kind,
+        fileName: a.file_name,
+        url: urlMap.get(a.storage_path) ?? null,
+        fileSize: a.file_size,
+      })),
+    };
+  });
 }
 
 const MAX_GROUP_INVITE_BATCH = 50;

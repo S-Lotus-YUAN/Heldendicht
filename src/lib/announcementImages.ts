@@ -1,6 +1,7 @@
 import "server-only";
 import type { createClient } from "@/lib/supabase/server";
-import { getAttachmentSignedUrl, ANNOUNCEMENT_ATTACHMENTS_BUCKET } from "@/lib/attachments";
+import { ANNOUNCEMENT_ATTACHMENTS_BUCKET } from "@/lib/attachments";
+import { createSignedUrlMap } from "@/lib/storageSigning";
 import type { MarkdownImage } from "@/components/MarkdownText";
 
 /**
@@ -22,13 +23,15 @@ export async function resolveAnnouncementImages(
     .select("id, storage_path, file_name")
     .in("announcement_id", announcementIds);
 
+  const urlMap = await createSignedUrlMap(
+    ANNOUNCEMENT_ATTACHMENTS_BUCKET,
+    (attachments ?? []).map((a) => a.storage_path),
+    600,
+  );
+
   const images = new Map<string, MarkdownImage>();
   for (const attachment of attachments ?? []) {
-    const url = await getAttachmentSignedUrl(
-      attachment.storage_path,
-      undefined,
-      ANNOUNCEMENT_ATTACHMENTS_BUCKET,
-    );
+    const url = urlMap.get(attachment.storage_path);
     if (url) {
       images.set(attachment.id, { url, fileName: attachment.file_name });
     }

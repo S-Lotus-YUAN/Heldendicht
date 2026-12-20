@@ -3,8 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getProfileMediaPublicUrl } from "@/lib/profileMedia";
-import { getNodeMediaSignedUrl } from "@/lib/nodeMedia";
-import { getAttachmentSignedUrl } from "@/lib/attachments";
+import { getNodeMediaSignedUrls } from "@/lib/nodeMedia";
+import { getAttachmentSignedUrls } from "@/lib/attachments";
 import { unwrapRelation } from "@/lib/unwrapRelation";
 import { NodeContentPanel } from "@/components/NodeContentPanel";
 import type { NodeTab } from "@/app/(site)/worlds/[slug]/nodes/[nodeSlug]/NodeTabs";
@@ -328,25 +328,39 @@ export default async function PersonaDetailPage({
     },
   ];
 
+  const [personaNodeMediaUrlMap, personaAttachmentUrlMap] = await Promise.all([
+    getNodeMediaSignedUrls(
+      links.flatMap((link) => [
+        link.avatarPath,
+        link.illustrationPath,
+        ...(timelineByNode.get(link.node.id) ?? []).map((e) => e.image_path),
+      ]),
+    ),
+    getAttachmentSignedUrls(
+      links.flatMap((link) =>
+        (attachmentsByNode.get(link.node.id) ?? []).map((a) => ({
+          storagePath: a.storage_path,
+          download: a.kind === "file" ? a.file_name : undefined,
+        })),
+      ),
+    ),
+  ]);
+
   for (const link of links) {
     const { node, world } = link;
 
-    const [nodeAvatarUrl, nodeIllustrationUrl] = await Promise.all([
-      getNodeMediaSignedUrl(link.avatarPath),
-      getNodeMediaSignedUrl(link.illustrationPath),
-    ]);
+    const nodeAvatarUrl = link.avatarPath
+      ? (personaNodeMediaUrlMap.get(link.avatarPath) ?? null)
+      : null;
+    const nodeIllustrationUrl = link.illustrationPath
+      ? (personaNodeMediaUrlMap.get(link.illustrationPath) ?? null)
+      : null;
 
     const attachments = attachmentsByNode.get(node.id) ?? [];
-    const attachmentUrls = await Promise.all(
-      attachments.map(async (a) => ({
-        ...a,
-        url:
-          (await getAttachmentSignedUrl(
-            a.storage_path,
-            a.kind === "file" ? a.file_name : undefined,
-          )) ?? "",
-      })),
-    );
+    const attachmentUrls = attachments.map((a) => ({
+      ...a,
+      url: personaAttachmentUrlMap.get(a.storage_path) ?? "",
+    }));
     const imageMap = new Map(
       attachmentUrls
         .filter((a) => a.kind === "image")
@@ -354,16 +368,14 @@ export default async function PersonaDetailPage({
     );
     const fileAttachments = attachmentUrls.filter((a) => a.kind === "file");
 
-    const timelineEventItems = await Promise.all(
-      (timelineByNode.get(node.id) ?? []).map(async (e) => ({
-        id: e.id,
-        label: e.label,
-        description: e.description,
-        content: e.content,
-        imageUrl: await getNodeMediaSignedUrl(e.image_path),
-        isSpoiler: e.is_spoiler,
-      })),
-    );
+    const timelineEventItems = (timelineByNode.get(node.id) ?? []).map((e) => ({
+      id: e.id,
+      label: e.label,
+      description: e.description,
+      content: e.content,
+      imageUrl: e.image_path ? (personaNodeMediaUrlMap.get(e.image_path) ?? null) : null,
+      isSpoiler: e.is_spoiler,
+    }));
 
     const approvedSubmissionByChapter = approvedSubmissionByNodeAndChapter.get(node.id);
     const sharedChapterItems = (participantChaptersByNode.get(node.id) ?? [])

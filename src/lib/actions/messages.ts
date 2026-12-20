@@ -10,7 +10,7 @@ import {
   MESSAGE_ATTACHMENT_MAX_BYTES,
   MESSAGE_ATTACHMENT_ALLOWED_TYPES,
   MESSAGE_PAGE_SIZE,
-  getMessageAttachmentSignedUrl,
+  getMessageAttachmentSignedUrls,
 } from "@/lib/messageAttachments";
 import { isOwnedStoragePath } from "@/lib/storagePath";
 
@@ -54,32 +54,26 @@ export async function resolveMessagesForDisplay(
   rows: RawMessageRow[],
   myUserId: string,
 ): Promise<ResolvedMessage[]> {
-  const withUrls = await Promise.all(
-    rows.map(async (m) => ({
-      ...m,
-      attachments: await Promise.all(
-        m.direct_message_attachments.map(async (a) => ({
-          ...a,
-          url: await getMessageAttachmentSignedUrl(
-            a.storage_path,
-            a.kind === "file" ? a.file_name : undefined,
-          ),
-        })),
-      ),
-    })),
+  const urlMap = await getMessageAttachmentSignedUrls(
+    rows.flatMap((m) =>
+      m.direct_message_attachments.map((a) => ({
+        storagePath: a.storage_path,
+        download: a.kind === "file" ? a.file_name : undefined,
+      })),
+    ),
   );
 
-  return withUrls.map((m) => ({
+  return rows.map((m) => ({
     id: m.id,
     isMine: m.sender_id === myUserId,
     content: m.content,
     displayTime: new Date(m.created_at).toLocaleString("zh-TW"),
     createdAtIso: m.created_at,
-    attachments: m.attachments.map((a) => ({
+    attachments: m.direct_message_attachments.map((a) => ({
       id: a.id,
       kind: a.kind,
       fileName: a.file_name,
-      url: a.url,
+      url: urlMap.get(a.storage_path) ?? null,
       fileSize: a.file_size,
     })),
   }));
