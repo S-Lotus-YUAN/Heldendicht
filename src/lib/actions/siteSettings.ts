@@ -97,41 +97,19 @@ export async function updateSiteSettings(
   }
 
   const supabase = await createClient();
-  const basePayload = {
-    hero_title: values.heroTitle,
-    hero_tagline: values.heroTagline,
-    disclaimer_content: values.disclaimerContent,
-    updated_at: new Date().toISOString(),
-  };
-  const ctaPayload = {
-    cta_heading: values.ctaHeading,
-    cta_description_guest: values.ctaDescriptionGuest,
-    cta_description_member: values.ctaDescriptionMember,
-  };
-
-  // migration 038/039 套用前 site_settings 還沒有 cta_*/staff_contact_
-  // username 這幾欄,update 會直接失敗——依序接住失敗,退回更少欄位的
-  // update,讓站務在套用 migration 之前至少還能改 Hero 區塊,不會整個
-  // 表單都存不進去。
-  const full = await supabase
+  const { error } = await supabase
     .from("site_settings")
     .update({
-      ...basePayload,
-      ...ctaPayload,
+      hero_title: values.heroTitle,
+      hero_tagline: values.heroTagline,
+      disclaimer_content: values.disclaimerContent,
+      cta_heading: values.ctaHeading,
+      cta_description_guest: values.ctaDescriptionGuest,
+      cta_description_member: values.ctaDescriptionMember,
       staff_contact_username: staffContactUsername.data! || null,
+      updated_at: new Date().toISOString(),
     })
     .eq("id", true);
-
-  const withoutStaffContact = full.error
-    ? await supabase
-        .from("site_settings")
-        .update({ ...basePayload, ...ctaPayload })
-        .eq("id", true)
-    : full;
-
-  const { error } = withoutStaffContact.error
-    ? await supabase.from("site_settings").update(basePayload).eq("id", true)
-    : withoutStaffContact;
   if (error) {
     return { error: "儲存失敗,請確認你是站務管理員" };
   }

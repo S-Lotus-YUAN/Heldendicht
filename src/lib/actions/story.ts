@@ -108,35 +108,24 @@ export async function createChapter(
     .limit(1)
     .maybeSingle();
 
-  const basePayload = {
-    world_id: parsed.data.worldId,
-    scope: "official" as const,
-    title: parsed.data.title,
-    description: parsed.data.description || null,
-    order_index: (last?.order_index ?? 0) + 1,
-    year_start: parsed.data.yearStart,
-    year_end: parsed.data.yearEnd,
-    creator_id: user.id,
-  };
-
-  // migration 035 套用前還沒有月/日這四欄,insert 會直接失敗——接住那個
-  // 失敗,退回不含這四欄的 insert,讓建立章節在套用 migration 之前還能
-  // 正常運作,只是沒辦法填到月/日的精確度。
-  const withDate = await supabase
+  const { data, error } = await supabase
     .from("story_chapters")
     .insert({
-      ...basePayload,
+      world_id: parsed.data.worldId,
+      scope: "official",
+      title: parsed.data.title,
+      description: parsed.data.description || null,
+      order_index: (last?.order_index ?? 0) + 1,
+      year_start: parsed.data.yearStart,
+      year_end: parsed.data.yearEnd,
       year_start_month: parsed.data.yearStartMonth,
       year_start_day: parsed.data.yearStartDay,
       year_end_month: parsed.data.yearEndMonth,
       year_end_day: parsed.data.yearEndDay,
+      creator_id: user.id,
     })
     .select("id")
     .single();
-
-  const { data, error } = withDate.error
-    ? await supabase.from("story_chapters").insert(basePayload).select("id").single()
-    : withDate;
 
   if (error) {
     return { error: "建立失敗,你可能沒有權限建立這條時間軸" };
@@ -208,22 +197,15 @@ export async function updateChapter(
     return { fieldErrors: parsed.error.flatten().fieldErrors };
   }
 
-  const basePayload = {
-    title: parsed.data.title,
-    description: parsed.data.description || null,
-    year_start: parsed.data.yearStart,
-    year_end: parsed.data.yearEnd,
-  };
-
   const supabase = await createClient();
-
-  // migration 035 套用前還沒有月/日這四欄,update 會直接失敗——接住那個
-  // 失敗,退回不含這四欄的 update。
-  const withDate = await supabase
+  const { error, count } = await supabase
     .from("story_chapters")
     .update(
       {
-        ...basePayload,
+        title: parsed.data.title,
+        description: parsed.data.description || null,
+        year_start: parsed.data.yearStart,
+        year_end: parsed.data.yearEnd,
         year_start_month: parsed.data.yearStartMonth,
         year_start_day: parsed.data.yearStartDay,
         year_end_month: parsed.data.yearEndMonth,
@@ -232,13 +214,6 @@ export async function updateChapter(
       { count: "exact" },
     )
     .eq("id", parsed.data.chapterId);
-
-  const { error, count } = withDate.error
-    ? await supabase
-        .from("story_chapters")
-        .update(basePayload, { count: "exact" })
-        .eq("id", parsed.data.chapterId)
-    : withDate;
 
   if (error) {
     return { error: "更新失敗,請稍後再試" };

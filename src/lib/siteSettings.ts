@@ -34,53 +34,19 @@ const DEFAULTS: SiteSettingsRow = {
 
 /**
  * 查首頁可編輯文案(Hero + CTA 區塊 + 站務聯絡人)——首頁本身跟
- * dashboard 的站務編輯頁共用這份查詢,避免兩邊各自寫一套 fallback 邏輯。
- *
- * 三段式退回,對應三個獨立套用的 migration:
- *   1. 完整查詢(含 038 的 cta_* + 039 的 staff_contact_username)。
- *   2. 039 還沒套用——退回只查 038 的 cta_* 跟 032 原本就有的三欄,
- *      staff_contact_username 當 null(/staff 連結維持 404,不影響其他
- *      頁面)。
- *   3. 038 也還沒套用——退回只查 032 原本就有的三欄。
- * 不管哪一段失敗,沒查到的欄位都落回跟目前畫面一致的寫死預設值
- * (DEFAULTS),讓首頁/編輯頁在套用 migration 之前都還能正常顯示。
+ * dashboard 的站務編輯頁共用這份查詢,沒查到時落回 DEFAULTS。
  */
 export async function fetchSiteSettings(
   supabase: SupabaseServerClient,
 ): Promise<SiteSettingsRow> {
-  const full = await supabase
+  const { data, error } = await supabase
     .from("site_settings")
     .select(
       "hero_title, hero_tagline, disclaimer_content, cta_heading, cta_description_guest, cta_description_member, staff_contact_username",
     )
     .eq("id", true)
     .single();
-  if (!full.error && full.data) return full.data;
-
-  const withoutStaffContact = await supabase
-    .from("site_settings")
-    .select("hero_title, hero_tagline, disclaimer_content, cta_heading, cta_description_guest, cta_description_member")
-    .eq("id", true)
-    .single();
-  if (!withoutStaffContact.error && withoutStaffContact.data) {
-    return { ...withoutStaffContact.data, staff_contact_username: null };
-  }
-
-  const heroOnly = await supabase
-    .from("site_settings")
-    .select("hero_title, hero_tagline, disclaimer_content")
-    .eq("id", true)
-    .single();
-  if (!heroOnly.error && heroOnly.data) {
-    return {
-      ...DEFAULTS,
-      hero_title: heroOnly.data.hero_title,
-      hero_tagline: heroOnly.data.hero_tagline,
-      disclaimer_content: heroOnly.data.disclaimer_content,
-    };
-  }
-
-  return DEFAULTS;
+  return !error && data ? data : DEFAULTS;
 }
 
 export type SiteFeatureCardItem = {

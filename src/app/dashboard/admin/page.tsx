@@ -73,11 +73,6 @@ export default async function SiteAdminPage() {
       label: "操作紀錄",
       description: "查看站務的所有操作紀錄",
     },
-    {
-      href: "/dashboard/admin/slug-migration",
-      label: "補發條目代稱",
-      description: "一次性工具:把中文標題條目的代稱改成拼音,舊網址自動轉址",
-    },
   ];
 
   return (

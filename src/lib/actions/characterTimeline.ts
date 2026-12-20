@@ -125,35 +125,17 @@ export async function createTimelineEvent(
     .limit(1)
     .maybeSingle();
 
-  const basePayload = {
+  const { error } = await supabase.from("character_timeline_events").insert({
     node_id: nodeId,
     label: parsed.data.label,
     description: parsed.data.description,
     content: parsed.data.content,
     is_spoiler: parsed.data.isSpoiler,
     order_index: (last?.order_index ?? -1) + 1,
-  };
-
-  // migration 034/035 套用前 character_timeline_events 還沒有
-  // world_year/world_year_month/world_year_day 這些欄位,帶著 insert
-  // 會直接失敗——依序接住失敗,退回更少欄位的 insert,讓新增時間點在
-  // 套用 migration 之前還能正常運作,只是沒辦法填世界觀年份/月/日。
-  const withFullDate = await supabase.from("character_timeline_events").insert({
-    ...basePayload,
     world_year: parsed.data.worldYear,
     world_year_month: parsed.data.worldYearMonth,
     world_year_day: parsed.data.worldYearDay,
   });
-
-  const withYearOnly = withFullDate.error
-    ? await supabase
-        .from("character_timeline_events")
-        .insert({ ...basePayload, world_year: parsed.data.worldYear })
-    : withFullDate;
-
-  const error = withYearOnly.error
-    ? (await supabase.from("character_timeline_events").insert(basePayload)).error
-    : null;
   if (error) {
     return { error: "新增失敗,請確認你有這個條目的編輯權限" };
   }
@@ -194,43 +176,22 @@ export async function updateTimelineEvent(
   }
 
   const supabase = await createClient();
-  const basePayload = {
-    label: parsed.data.label,
-    description: parsed.data.description,
-    content: parsed.data.content,
-    is_spoiler: parsed.data.isSpoiler,
-    updated_at: new Date().toISOString(),
-  };
-
-  // migration 034/035 套用前還沒有 world_year/world_year_month/
-  // world_year_day 這些欄位,帶著 update 會直接失敗——依序接住失敗,
-  // 退回更少欄位的 update。
-  const withFullDate = await supabase
+  const { error, count } = await supabase
     .from("character_timeline_events")
     .update(
       {
-        ...basePayload,
+        label: parsed.data.label,
+        description: parsed.data.description,
+        content: parsed.data.content,
+        is_spoiler: parsed.data.isSpoiler,
         world_year: parsed.data.worldYear,
         world_year_month: parsed.data.worldYearMonth,
         world_year_day: parsed.data.worldYearDay,
+        updated_at: new Date().toISOString(),
       },
       { count: "exact" },
     )
     .eq("id", eventId);
-
-  const withYearOnly = withFullDate.error
-    ? await supabase
-        .from("character_timeline_events")
-        .update({ ...basePayload, world_year: parsed.data.worldYear }, { count: "exact" })
-        .eq("id", eventId)
-    : withFullDate;
-
-  const { error, count } = withYearOnly.error
-    ? await supabase
-        .from("character_timeline_events")
-        .update(basePayload, { count: "exact" })
-        .eq("id", eventId)
-    : withYearOnly;
   if (error || count === 0) {
     return { error: "更新失敗,請確認你有這個條目的編輯權限" };
   }

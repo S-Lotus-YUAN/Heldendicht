@@ -17,20 +17,12 @@ export type OfficialChapterRow = {
   year_end_day: number | null;
 };
 
-/**
- * 查「企劃時間軸」(scope='official')章節,照年份排序。
- *
- * 三段式退回,對應兩次獨立的 migration:
- *   1. 完整查詢(含 034 的 year_start/year_end + 035 的月/日)。
- *   2. 035 還沒套用——退回只查 034 的年份欄位,月/日當 null。
- *   3. 034 也還沒套用——退回完全不含年份的舊版查詢。
- * 讓既有的章節清單不管套用到哪個階段都還能正常顯示。
- */
+/** 查「企劃時間軸」(scope='official')章節,照年份排序。 */
 export async function fetchOfficialChapters(
   supabase: SupabaseServerClient,
   worldId: string,
 ): Promise<OfficialChapterRow[]> {
-  const full = await supabase
+  const { data } = await supabase
     .from("story_chapters")
     .select(
       "id, title, description, order_index, year_start, year_end, year_start_month, year_start_day, year_end_month, year_end_day",
@@ -39,40 +31,7 @@ export async function fetchOfficialChapters(
     .eq("scope", "official")
     .order("year_start", { ascending: true, nullsFirst: false })
     .order("order_index", { ascending: true });
-  if (!full.error) return full.data ?? [];
-
-  const yearOnly = await supabase
-    .from("story_chapters")
-    .select("id, title, description, order_index, year_start, year_end")
-    .eq("world_id", worldId)
-    .eq("scope", "official")
-    .order("year_start", { ascending: true, nullsFirst: false })
-    .order("order_index", { ascending: true });
-  if (!yearOnly.error) {
-    return (yearOnly.data ?? []).map((c) => ({
-      ...c,
-      year_start_month: null,
-      year_start_day: null,
-      year_end_month: null,
-      year_end_day: null,
-    }));
-  }
-
-  const none = await supabase
-    .from("story_chapters")
-    .select("id, title, description, order_index")
-    .eq("world_id", worldId)
-    .eq("scope", "official")
-    .order("order_index", { ascending: true });
-  return (none.data ?? []).map((c) => ({
-    ...c,
-    year_start: null,
-    year_end: null,
-    year_start_month: null,
-    year_start_day: null,
-    year_end_month: null,
-    year_end_day: null,
-  }));
+  return data ?? [];
 }
 
 export type CharacterTimelineEventRow = {
@@ -87,50 +46,19 @@ export type CharacterTimelineEventRow = {
   world_year_day: number | null;
 };
 
-/**
- * 查單一角色節點自己的時間軸事件(含 world_year 跟月/日)——跟
- * fetchWorldCharacterTimelineEvents 不同,這裡是給角色節點自己的頁面用
- * (顯示 CharacterTimelineDisplay/Editor,不分有沒有填世界觀年份)。
- *
- * 同樣三段式退回(034/035 各自可能還沒套用),見 fetchOfficialChapters。
- */
+/** 查單一角色節點自己的時間軸事件(含 world_year 跟月/日)。 */
 export async function fetchCharacterTimelineEvents(
   supabase: SupabaseServerClient,
   nodeId: string,
 ): Promise<CharacterTimelineEventRow[]> {
-  const full = await supabase
+  const { data } = await supabase
     .from("character_timeline_events")
     .select(
       "id, label, description, content, image_path, is_spoiler, world_year, world_year_month, world_year_day",
     )
     .eq("node_id", nodeId)
     .order("order_index", { ascending: true });
-  if (!full.error) return full.data ?? [];
-
-  const yearOnly = await supabase
-    .from("character_timeline_events")
-    .select("id, label, description, content, image_path, is_spoiler, world_year")
-    .eq("node_id", nodeId)
-    .order("order_index", { ascending: true });
-  if (!yearOnly.error) {
-    return (yearOnly.data ?? []).map((e) => ({
-      ...e,
-      world_year_month: null,
-      world_year_day: null,
-    }));
-  }
-
-  const none = await supabase
-    .from("character_timeline_events")
-    .select("id, label, description, content, image_path, is_spoiler")
-    .eq("node_id", nodeId)
-    .order("order_index", { ascending: true });
-  return (none.data ?? []).map((e) => ({
-    ...e,
-    world_year: null,
-    world_year_month: null,
-    world_year_day: null,
-  }));
+  return data ?? [];
 }
 
 /**
