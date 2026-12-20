@@ -1179,7 +1179,7 @@ h3,
 :root[data-art-theme="scroll"] h2,
 :root[data-art-theme="scroll"] h3,
 :root[data-art-theme="scroll"] .font-display {
-  font-family: var(--font-display), var(--font-cjk-title), "Songti TC",
+  font-family: var(--font-display), var(--font-zhaohua), "Songti TC",
     "PMingLiU", serif;
   letter-spacing: 0.01em;
   text-transform: none;
@@ -1197,7 +1197,7 @@ h3,
 :root[data-art-theme="almanac"] h2,
 :root[data-art-theme="almanac"] h3,
 :root[data-art-theme="almanac"] .font-display {
-  font-family: var(--font-display), var(--font-cjk-title), "Kaiti TC",
+  font-family: var(--font-display), var(--font-zhaohua), "Kaiti TC",
     "BiauKai", "STKaiti", "DFKai-SB", "KaiTi", "Songti TC", serif;
   font-style: italic;
   letter-spacing: 0.02em;
@@ -1207,7 +1207,7 @@ h3,
 :root[data-art-theme="gazette"] h2,
 :root[data-art-theme="gazette"] h3,
 :root[data-art-theme="gazette"] .font-display {
-  font-family: var(--font-display), var(--font-kahik), "Songti TC",
+  font-family: var(--font-display), var(--font-zhaohua), "Songti TC",
     "PMingLiU", serif;
   letter-spacing: 0;
   text-transform: none;

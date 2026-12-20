@@ -151,6 +151,15 @@ const kahik = localFont({
   display: "swap",
   preload: false,
 });
+// 羊皮紙卷軸、占星曆書、報紙手帳三個主題的中文標題改用朝華打字機
+// (使用者自備字型檔,同一位設計師 Terry Wang 的「朝華」系列)——報紙
+// 手帳因此從佮逸體等寬換成這款,拉丁字母依然維持各主題原本的 webfont。
+const zhaohua = localFont({
+  src: "./fonts/Zhaohua-Regular.woff2",
+  variable: "--font-zhaohua",
+  display: "swap",
+  preload: false,
+});
 
 // 個別頁面(世界觀/條目/角色頁等)用 generateMetadata 把自己的標題塞進
 // title.template,瀏覽器分頁、分享連結、搜尋引擎才看得出「這是哪個世界觀
@@ -210,7 +219,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="zh-Hant"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} ${script.variable} ${field.variable} ${scroll.variable} ${cartographer.variable} ${almanac.variable} ${heroTitleFont.variable} ${gazetteDisplay.variable} ${gazetteMono.variable} ${gazetteHand.variable} ${wuxiaTitle.variable} ${wuxiaBody.variable} ${cjkTitle.variable} ${cjkBody.variable} ${kahik.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${script.variable} ${field.variable} ${scroll.variable} ${cartographer.variable} ${almanac.variable} ${heroTitleFont.variable} ${gazetteDisplay.variable} ${gazetteMono.variable} ${gazetteHand.variable} ${wuxiaTitle.variable} ${wuxiaBody.variable} ${cjkTitle.variable} ${cjkBody.variable} ${kahik.variable} ${zhaohua.variable} h-full antialiased`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: bootstrapArtTheme }} />
