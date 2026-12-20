@@ -142,6 +142,15 @@ const cjkBody = localFont({
   display: "swap",
   preload: false,
 });
+// 報紙手帳、田野筆記兩個主題的中文標題改用佮逸體等寬(使用者自備字型檔,
+// zi-hi.com 製作),取代共用的思源宋體——拉丁字母維持各主題原本的
+// webfont(Playfair Display / Kalam)不變,只換中文字部分。
+const kahik = localFont({
+  src: "./fonts/Kahik-Regular.woff2",
+  variable: "--font-kahik",
+  display: "swap",
+  preload: false,
+});
 
 // 個別頁面(世界觀/條目/角色頁等)用 generateMetadata 把自己的標題塞進
 // title.template,瀏覽器分頁、分享連結、搜尋引擎才看得出「這是哪個世界觀
@@ -201,7 +210,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="zh-Hant"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} ${script.variable} ${field.variable} ${scroll.variable} ${cartographer.variable} ${almanac.variable} ${heroTitleFont.variable} ${gazetteDisplay.variable} ${gazetteMono.variable} ${gazetteHand.variable} ${wuxiaTitle.variable} ${wuxiaBody.variable} ${cjkTitle.variable} ${cjkBody.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${script.variable} ${field.variable} ${scroll.variable} ${cartographer.variable} ${almanac.variable} ${heroTitleFont.variable} ${gazetteDisplay.variable} ${gazetteMono.variable} ${gazetteHand.variable} ${wuxiaTitle.variable} ${wuxiaBody.variable} ${cjkTitle.variable} ${cjkBody.variable} ${kahik.variable} h-full antialiased`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: bootstrapArtTheme }} />

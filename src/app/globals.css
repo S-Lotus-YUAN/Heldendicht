@@ -1160,7 +1160,7 @@ h3,
 :root[data-art-theme="field"] h2,
 :root[data-art-theme="field"] h3,
 :root[data-art-theme="field"] .font-display {
-  font-family: var(--font-display), var(--font-cjk-title), "Noto Sans TC",
+  font-family: var(--font-display), var(--font-kahik), "Noto Sans TC",
     "Heiti TC", sans-serif;
   letter-spacing: 0;
   text-transform: none;
@@ -1207,7 +1207,7 @@ h3,
 :root[data-art-theme="gazette"] h2,
 :root[data-art-theme="gazette"] h3,
 :root[data-art-theme="gazette"] .font-display {
-  font-family: var(--font-display), var(--font-cjk-title), "Songti TC",
+  font-family: var(--font-display), var(--font-kahik), "Songti TC",
     "PMingLiU", serif;
   letter-spacing: 0;
   text-transform: none;
