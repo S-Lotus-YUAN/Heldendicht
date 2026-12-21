@@ -4,6 +4,7 @@ import {
   isHttpUrl,
   isSocialIconPath,
   parseCustomSocialLinks,
+  parseSocialIcons,
   parseSocialLinks,
   parseWorldSocialLinks,
   resolveWorldSocialHref,
@@ -96,5 +97,23 @@ describe("customSocialLinks", () => {
     assert.equal(isSocialIconPath("u1/../social-icon-1.webp"), false);
     assert.equal(isSocialIconPath("u1/social-icon-1.svg"), false);
     assert.equal(isSocialIconPath("u1/avatar_path-1.png"), false);
+  });
+});
+
+describe("socialIcons", () => {
+  it("parseSocialIcons 只保留已知平台且格式正確的圖示路徑", () => {
+    assert.deepEqual(
+      parseSocialIcons({
+        x: "https://x.com/a",
+        icons: {
+          x: "u1/social-icon-1.png",
+          instagram: "u1/avatar_path-1.png",
+          unknown: "u1/social-icon-2.png",
+        },
+      }),
+      { x: "u1/social-icon-1.png" },
+    );
+    assert.deepEqual(parseSocialIcons({ icons: ["u1/social-icon-1.png"] }), {});
+    assert.deepEqual(parseSocialIcons(null), {});
   });
 });

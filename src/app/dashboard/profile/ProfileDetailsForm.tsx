@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { updateProfileDetails } from "@/lib/actions/profile";
-import type { CustomSocialLink, SocialLinks } from "@/lib/socialLinks";
+import type { CustomSocialLink, SocialIcons, SocialLinks } from "@/lib/socialLinks";
 import { SocialLinksEditor } from "./SocialLinksEditor";
 
 export function ProfileDetailsForm({
@@ -10,12 +10,14 @@ export function ProfileDetailsForm({
   username,
   bio,
   socialLinks,
+  socialIcons,
   customLinks,
 }: {
   displayName: string | null;
   username: string | null;
   bio: string | null;
   socialLinks: SocialLinks;
+  socialIcons: SocialIcons;
   customLinks: CustomSocialLink[];
 }) {
   const [state, formAction, pending] = useActionState(
@@ -63,7 +65,11 @@ export function ProfileDetailsForm({
         />
       </div>
 
-      <SocialLinksEditor socialLinks={socialLinks} customLinks={customLinks} />
+      <SocialLinksEditor
+        socialLinks={socialLinks}
+        socialIcons={socialIcons}
+        customLinks={customLinks}
+      />
 
       {state && "error" in state && (
         <p className="text-sm text-danger">{state.error}</p>

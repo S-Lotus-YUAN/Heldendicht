@@ -19,7 +19,9 @@ import {
   CUSTOM_SOCIAL_LINK_MAX,
   CUSTOM_SOCIAL_LABEL_MAX,
   socialFieldName,
+  socialIconFieldName,
   parseCustomSocialLinks,
+  parseSocialIcons,
   type CustomSocialLink,
 } from "@/lib/socialLinks";
 
@@ -109,18 +111,29 @@ export async function updateProfileDetails(
   }
 
   const socialLinks: Record<string, unknown> = {};
+  const platformIcons: Record<string, string> = {};
   const socialErrors: Record<string, string[]> = {};
   for (const { key } of SOCIAL_PLATFORMS) {
     const result = platformSchema(key).safeParse(formData.get(socialFieldName(key)) ?? "");
     if (!result.success) {
       socialErrors[key] = result.error.issues.map((issue) => issue.message);
-    } else if (result.data) {
-      socialLinks[key] = result.data;
+      continue;
+    }
+    if (!result.data) continue; // 沒填連結的平台,圖示也不留
+    socialLinks[key] = result.data;
+    const rawIcon = formData.get(socialIconFieldName(key));
+    const icon = typeof rawIcon === "string" ? rawIcon.trim() : "";
+    if (icon) {
+      if (!isOwnedStoragePath(icon, `${user.id}/${SOCIAL_ICON_PATH_PREFIX}`)) {
+        return { error: "無效的圖示路徑,請重新上傳" };
+      }
+      platformIcons[key] = icon;
     }
   }
   if (Object.keys(socialErrors).length > 0) {
     return { fieldErrors: socialErrors };
   }
+  if (Object.keys(platformIcons).length > 0) socialLinks.icons = platformIcons;
 
   const custom = readCustomLinks(formData, user.id);
   if ("error" in custom) return { error: custom.error };
@@ -151,9 +164,14 @@ export async function updateProfileDetails(
   }
 
   // 被拿掉或換掉的自訂圖示順手從 Storage 清掉,只刪自己前綴底下的檔案。
-  const keptIcons = new Set(custom.links.map((l) => l.icon).filter(Boolean));
-  const staleIcons = parseCustomSocialLinks(before?.social_links)
-    .map((l) => l.icon)
+  const keptIcons = new Set([
+    ...custom.links.map((l) => l.icon),
+    ...Object.values(platformIcons),
+  ]);
+  const staleIcons = [
+    ...parseCustomSocialLinks(before?.social_links).map((l) => l.icon),
+    ...Object.values(parseSocialIcons(before?.social_links)),
+  ]
     .filter(
       (icon): icon is string =>
         !!icon &&

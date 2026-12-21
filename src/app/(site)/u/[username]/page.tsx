@@ -16,6 +16,7 @@ import {
   SOCIAL_PLATFORMS,
   isHttpUrl,
   parseCustomSocialLinks,
+  parseSocialIcons,
   parseSocialLinks,
 } from "@/lib/socialLinks";
 import { loadProfilePosts } from "@/lib/actions/profilePosts";
@@ -253,26 +254,39 @@ export default async function PublicProfilePage({
           const links = parseSocialLinks(profile.social_links);
           const entries = SOCIAL_PLATFORMS.filter((p) => links[p.key]);
           const customLinks = parseCustomSocialLinks(profile.social_links);
+          const icons = parseSocialIcons(profile.social_links);
           if (entries.length === 0 && customLinks.length === 0) return null;
           return (
             <div className="mt-3 flex flex-wrap gap-2">
               {entries.map((p) => {
                 const value = links[p.key]!;
+                const iconUrl = getProfileMediaPublicUrl(icons[p.key] ?? null);
+                const icon = iconUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element -- public bucket 網址,無法用 next/image 白名單網域
+                  <img
+                    src={iconUrl}
+                    alt=""
+                    loading="lazy"
+                    className="h-4 w-4 rounded-sm object-cover"
+                  />
+                );
                 return isHttpUrl(value) ? (
                   <a
                     key={p.key}
                     href={value}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="rounded-full border border-border bg-surface px-3 py-1 text-xs transition hover:bg-muted"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1 text-xs transition hover:bg-muted"
                   >
+                    {icon}
                     {p.label}
                   </a>
                 ) : (
                   <span
                     key={p.key}
-                    className="rounded-full border border-border bg-surface px-3 py-1 text-xs"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1 text-xs"
                   >
+                    {icon}
                     {p.label}：{value}
                   </span>
                 );

@@ -10,7 +10,9 @@ import {
   CUSTOM_SOCIAL_LINK_MAX,
   CUSTOM_SOCIAL_LABEL_MAX,
   socialFieldName,
+  socialIconFieldName,
   type CustomSocialLink,
+  type SocialIcons,
   type SocialLinks,
   type SocialPlatformKey,
 } from "@/lib/socialLinks";
@@ -20,6 +22,54 @@ const ICON_MAX_DIMENSION = 256;
 
 type CustomRow = CustomSocialLink & { rowId: number };
 
+/** 圖示預覽 + 上傳/換圖示/移除圖示按鈕,內建平台與自訂連結共用。 */
+function IconPicker({
+  icon,
+  uploading,
+  disabled,
+  onPick,
+  onClear,
+}: {
+  icon: string | undefined;
+  uploading: boolean;
+  disabled: boolean;
+  onPick: (input: HTMLInputElement) => void;
+  onClear: () => void;
+}) {
+  const iconUrl = getProfileMediaPublicUrl(icon ?? null);
+  return (
+    <>
+      {iconUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element -- public bucket 網址,無法用 next/image 白名單網域
+        <img src={iconUrl} alt="" className="h-8 w-8 shrink-0 rounded object-cover" />
+      ) : (
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-muted text-xs text-muted-foreground">
+          🔗
+        </div>
+      )}
+      <label className="shrink-0 cursor-pointer rounded-lg border border-border bg-surface px-3 py-1.5 text-sm hover:bg-muted">
+        {uploading ? "上傳中…" : icon ? "換圖示" : "上傳圖示"}
+        <input
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          className="sr-only"
+          disabled={disabled}
+          onChange={(e) => onPick(e.currentTarget)}
+        />
+      </label>
+      {icon && (
+        <button
+          type="button"
+          onClick={onClear}
+          className="shrink-0 rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-muted"
+        >
+          移除圖示
+        </button>
+      )}
+    </>
+  );
+}
+
 /**
  * 社群連結編輯區:平台很多,全部列出來表單會太長,所以只顯示已經填過的
  * 平台,其餘從下拉選單加入;另外可以加幾個自訂名稱的連結並上傳自己的小
@@ -27,9 +77,11 @@ type CustomRow = CustomSocialLink & { rowId: number };
  */
 export function SocialLinksEditor({
   socialLinks,
+  socialIcons,
   customLinks,
 }: {
   socialLinks: SocialLinks;
+  socialIcons: SocialIcons;
   customLinks: CustomSocialLink[];
 }) {
   const selectId = useId();
@@ -39,8 +91,10 @@ export function SocialLinksEditor({
   const [rows, setRows] = useState<CustomRow[]>(() =>
     customLinks.map((link, i) => ({ ...link, rowId: i })),
   );
+  const [platformIcons, setPlatformIcons] = useState<SocialIcons>(socialIcons);
   const [nextRowId, setNextRowId] = useState(customLinks.length);
-  const [uploadingRow, setUploadingRow] = useState<number | null>(null);
+  // 正在上傳圖示的列:內建平台用平台 key,自訂連結用 rowId
+  const [uploading, setUploading] = useState<string | number | null>(null);
   const [iconError, setIconError] = useState<string | null>(null);
 
   const available = SOCIAL_PLATFORMS.filter((p) => !activeKeys.includes(p.key));
@@ -49,12 +103,17 @@ export function SocialLinksEditor({
     setRows((prev) => prev.map((r) => (r.rowId === rowId ? { ...r, ...patch } : r)));
   }
 
-  async function handleIconChange(rowId: number, input: HTMLInputElement) {
+  /** 上傳圖示,成功後把路徑交給 onDone;路徑要等按「儲存」才會寫進資料庫。 */
+  async function uploadIcon(
+    target: string | number,
+    input: HTMLInputElement,
+    onDone: (path: string) => void,
+  ) {
     const original = input.files?.[0];
     input.value = "";
     if (!original) return;
     setIconError(null);
-    setUploadingRow(rowId);
+    setUploading(target);
     try {
       const file = await downscaleImageIfNeeded(original, ICON_MAX_DIMENSION);
       const ticket = await createSocialIconUploadTicket(file.type, file.size);
@@ -67,17 +126,29 @@ export function SocialLinksEditor({
         setIconError("圖示上傳失敗,請稍後再試");
         return;
       }
-      updateRow(rowId, { icon: ticket.path });
+      onDone(ticket.path);
     } catch {
       setIconError("圖示上傳失敗,請稍後再試");
     } finally {
-      setUploadingRow(null);
+      setUploading(null);
     }
+  }
+
+  function setPlatformIcon(key: SocialPlatformKey, path: string | undefined) {
+    setPlatformIcons((prev) => {
+      const next = { ...prev };
+      if (path) next[key] = path;
+      else delete next[key];
+      return next;
+    });
   }
 
   return (
     <div className="flex flex-col gap-3">
       <span className="text-sm font-medium">社群連結(選填,會顯示在公開檔案頁)</span>
+      <span className="text-xs text-muted-foreground">
+        每個連結都可以上傳自己的小圖示,建議用正方形 PNG,上傳後記得按「儲存」。
+      </span>
 
       {activeKeys.map((key) => {
         const platform = SOCIAL_PLATFORMS.find((p) => p.key === key)!;
@@ -87,19 +158,31 @@ export function SocialLinksEditor({
             <label htmlFor={fieldName} className="text-xs text-muted-foreground">
               {platform.label}
             </label>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <IconPicker
+                icon={platformIcons[key]}
+                uploading={uploading === key}
+                disabled={uploading !== null}
+                onPick={(input) => uploadIcon(key, input, (path) => setPlatformIcon(key, path))}
+                onClear={() => setPlatformIcon(key, undefined)}
+              />
+              <input
+                type="hidden"
+                name={socialIconFieldName(key)}
+                value={platformIcons[key] ?? ""}
+              />
               <input
                 id={fieldName}
                 name={fieldName}
                 type={key === "discord" ? "text" : "url"}
                 placeholder={platform.placeholder}
                 defaultValue={socialLinks[key] ?? ""}
-                className="min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+                className="min-w-40 flex-1 rounded-lg border border-border bg-surface px-3 py-2 text-sm"
               />
               <button
                 type="button"
                 onClick={() => setActiveKeys((prev) => prev.filter((k) => k !== key))}
-                className="shrink-0 rounded-lg border border-border px-3 text-sm hover:bg-muted"
+                className="shrink-0 rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-muted"
                 aria-label={`移除 ${platform.label}`}
               >
                 移除
@@ -135,23 +218,14 @@ export function SocialLinksEditor({
 
       <div className="mt-2 flex flex-col gap-2">
         <span className="text-xs text-muted-foreground">
-          自訂連結(最多 {CUSTOM_SOCIAL_LINK_MAX} 個,可上傳自己的小圖示,建議正方形 PNG)
+          自訂連結(最多 {CUSTOM_SOCIAL_LINK_MAX} 個)
         </span>
         {rows.map((row) => {
-          const iconUrl = getProfileMediaPublicUrl(row.icon ?? null);
           return (
             <div
               key={row.rowId}
               className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-2"
             >
-              {iconUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element -- public bucket 網址,無法用 next/image 白名單網域
-                <img src={iconUrl} alt="" className="h-8 w-8 rounded object-cover" />
-              ) : (
-                <div className="flex h-8 w-8 items-center justify-center rounded bg-muted text-xs text-muted-foreground">
-                  🔗
-                </div>
-              )}
               <input
                 name="customLabel"
                 value={row.label}
@@ -171,25 +245,15 @@ export function SocialLinksEditor({
                 className="min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 py-2 text-sm"
               />
               <input type="hidden" name="customIcon" value={row.icon ?? ""} />
-              <label className="cursor-pointer rounded-lg border border-border bg-surface px-3 py-1.5 text-sm hover:bg-muted">
-                {uploadingRow === row.rowId ? "上傳中…" : row.icon ? "換圖示" : "上傳圖示"}
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  className="sr-only"
-                  disabled={uploadingRow !== null}
-                  onChange={(e) => handleIconChange(row.rowId, e.currentTarget)}
-                />
-              </label>
-              {row.icon && (
-                <button
-                  type="button"
-                  onClick={() => updateRow(row.rowId, { icon: undefined })}
-                  className="rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-muted"
-                >
-                  移除圖示
-                </button>
-              )}
+              <IconPicker
+                icon={row.icon}
+                uploading={uploading === row.rowId}
+                disabled={uploading !== null}
+                onPick={(input) =>
+                  uploadIcon(row.rowId, input, (path) => updateRow(row.rowId, { icon: path }))
+                }
+                onClear={() => updateRow(row.rowId, { icon: undefined })}
+              />
               <button
                 type="button"
                 onClick={() => setRows((prev) => prev.filter((r) => r.rowId !== row.rowId))}

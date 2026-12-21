@@ -3,9 +3,9 @@
  * 編輯表單跟公開頁面的按鈕列共用同一份平台清單,不要兩邊各自硬寫一次。
  *
  * jsonb 形狀:
- *   { [平台 key]: 連結網址, custom?: [{ label, url, icon? }] }
+ *   { [平台 key]: 連結網址, icons?: { [平台 key]: 圖示路徑 }, custom?: [{ label, url, icon? }] }
  * 已知平台沿用原本的「key -> 網址」寫法(舊資料不用遷移);custom 是使用者
- * 自訂名稱的連結,可以附一張自己上傳的小圖示(存在 profile-media 這個
+ * 自訂名稱的連結;內建平台(icons)和自訂連結都可以附一張自己上傳的小圖示(存在 profile-media 這個
  * 公開 bucket,路徑為 `<user id>/social-icon-<時間戳>.<副檔名>`)。
  */
 export const SOCIAL_PLATFORMS = [
@@ -68,6 +68,26 @@ const SOCIAL_ICON_PATH_PATTERN = /^[0-9a-zA-Z-]+\/social-icon-[0-9a-zA-Z_-]+\.(p
 
 export function isSocialIconPath(value: string): boolean {
   return SOCIAL_ICON_PATH_PATTERN.test(value);
+}
+
+export type SocialIcons = Partial<Record<SocialPlatformKey, string>>;
+
+/** 內建平台的自訂圖示(social_links.icons),只保留格式正確的路徑。 */
+export function parseSocialIcons(value: unknown): SocialIcons {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const icons = (value as Record<string, unknown>).icons;
+  if (!icons || typeof icons !== "object" || Array.isArray(icons)) return {};
+  const result: SocialIcons = {};
+  for (const { key } of SOCIAL_PLATFORMS) {
+    const raw = (icons as Record<string, unknown>)[key];
+    if (typeof raw === "string" && isSocialIconPath(raw)) result[key] = raw;
+  }
+  return result;
+}
+
+/** 表單裡內建平台圖示的隱藏欄位名稱,例如 icon_instagram。 */
+export function socialIconFieldName(key: SocialPlatformKey): string {
+  return `icon_${key}`;
 }
 
 export function parseCustomSocialLinks(value: unknown): CustomSocialLink[] {
