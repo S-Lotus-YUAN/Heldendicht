@@ -452,6 +452,19 @@ export function OnboardingTour({
             </div>
           </motion.div>
         )}
+        {activeStep && !rect && (
+          <motion.div
+            key="onboarding-tour-loading"
+            aria-live="polite"
+            className="fixed left-1/2 top-6 z-50 -translate-x-1/2 rounded-full border border-border bg-surface px-4 py-2 text-sm text-muted-foreground shadow-lg"
+            initial={shouldReduceMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={transition}
+          >
+            正在前往下一步⋯⋯
+          </motion.div>
+        )}
       </AnimatePresence>
 
       <TourFullcard show={state.phase === "intro"}>

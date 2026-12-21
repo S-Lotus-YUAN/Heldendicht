@@ -73,6 +73,15 @@ export const CH1_STEPS: TourStep[] = [
     checklistItem: "directory",
   },
   {
+    id: "signup-btn",
+    title: "還沒有帳號?先註冊",
+    text: "註冊之後才能追蹤、傳私訊、建立自己的世界觀,身分也會留著方便之後編輯。",
+    selector: '[data-tour="signup-btn"]',
+    href: () => "/",
+    available: (ctx) => !ctx.isLoggedIn,
+    checklistItem: "signup",
+  },
+  {
     id: "follow-creator",
     title: "追蹤喜歡的世界觀創作者",
     text: "按下追蹤,之後對方更新這個世界觀,都會通知你,不用每次手動回來看。",
@@ -81,15 +90,6 @@ export const CH1_STEPS: TourStep[] = [
     available: (ctx) =>
       Boolean(ctx.tourWorld?.ownerUsername) && ctx.tourWorld?.ownerUsername !== ctx.currentUsername,
     checklistItem: "follow",
-  },
-  {
-    id: "signup-btn",
-    title: "還沒有帳號?先註冊",
-    text: "註冊之後才能追蹤、傳私訊、建立自己的世界觀,身分也會留著方便之後編輯。",
-    selector: '[data-tour="signup-btn"]',
-    href: () => "/",
-    available: (ctx) => !ctx.isLoggedIn,
-    checklistItem: "signup",
   },
   {
     id: "messages-icon",
