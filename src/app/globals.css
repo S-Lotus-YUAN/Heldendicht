@@ -1558,3 +1558,25 @@ body {
   background: var(--category-article);
   color: #fff;
 }
+
+/* ============================================================
+   無障礙基礎:鍵盤焦點框與「減少動態效果」
+   - 用主題主色畫焦點框,所有美術主題都看得到,只有鍵盤操作時才出現
+     (:focus-visible),滑鼠點擊不會多出外框。
+   - 系統設定「減少動態效果」時,把 CSS 動畫與轉場縮到幾乎瞬間完成;
+     JS 驅動的 Motion 動畫要在各元件用 useReducedMotion 另外處理。
+   ============================================================ */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
