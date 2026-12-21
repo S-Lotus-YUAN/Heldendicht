@@ -303,6 +303,25 @@ export function OnboardingTour({
         return;
       }
 
+      // 「填好之後送出」這步:表單送出後 createWorld 會 redirect 到新世界觀
+      // 首頁(?new=1),這時候 pathname 已經不是這步的 href(/dashboard/worlds/new)
+      // 了。這個判斷一定要擺在下面「pathname 不對就 router.push 回 href」
+      // 之前——之前擺在後面,redirect 一完成這個 effect 重跑,就先被當成
+      // 「還沒到這步的頁面」又 push 回空白的建立表單,導覽整個卡住。
+      if (step.waitForCreation) {
+        const match = pathname.match(/^\/dashboard\/worlds\/([^/]+)$/);
+        if (match && match[1] !== "new" && searchParams.get("new") === "1") {
+          lastPushRef.current = null;
+          setState((s) => ({
+            ...s,
+            createdWorldSlug: match[1],
+            checklist: { ...s.checklist, create: true },
+          }));
+          goToStep(chapter, index + 1);
+          return;
+        }
+      }
+
       const href = step.href(ctx);
       const targetPathname = href.split("?")[0];
       if (pathname !== targetPathname) {
@@ -315,32 +334,13 @@ export function OnboardingTour({
       lastPushRef.current = null;
 
       if (step.waitForCreation) {
-        const match = pathname.match(/^\/dashboard\/worlds\/([^/]+)$/);
-        if (match && match[1] !== "new" && searchParams.get("new") === "1") {
-          setState((s) => ({
-            ...s,
-            createdWorldSlug: match[1],
-            checklist: { ...s.checklist, create: true },
-          }));
-          goToStep(chapter, index + 1);
-          return;
-        }
         // 還在等使用者自己填表送出——不用找元素重試迴圈,目標按鈕一定在
         // 這一頁上,直接定位,渲染端會用 step.waitForCreation 切換成
         // 「沒有下一步按鈕,改成跳過這步」的等待樣式。表單通常比畫面高,
         // 一樣要捲到置中,不然「建立世界觀」按鈕可能整個在畫面外,連
         // 提示框都跟著定位到看不到的地方。
         const el = findVisibleStepElement(step.selector);
-        if (el) {
-          el.scrollIntoView({ behavior: shouldReduceMotion ? "auto" : "smooth", block: "center", inline: "center" });
-          // 實測發現導覽的聚光燈/提示框開著的狀態下按這顆按鈕送出表單,
-          // 伺服器動作確實有送出也收到回應,但頁面偶爾完全沒有照 redirect()
-          // 導向新世界觀頁面——目前還沒抓到確切原因,但只要在真的點下去
-          // 那一刻先把聚光燈收起來,就不會再卡住,所以用這個土法但有效的
-          // 辦法先擋住:一按下去就馬上收起(不等 React 重新渲染),之後
-          // pathname 換過去,上面的 effect 會自己接著繼續導覽。
-          el.addEventListener("click", () => setRect(null), { once: true });
-        }
+        if (el) el.scrollIntoView({ behavior: shouldReduceMotion ? "auto" : "smooth", block: "center", inline: "center" });
         setRect(el?.getBoundingClientRect() ?? null);
         return;
       }
@@ -386,14 +386,12 @@ export function OnboardingTour({
       setRect(el?.getBoundingClientRect() ?? null);
     }
     window.addEventListener("resize", update);
-    // 不要用 capture phase——之前用 true 會搶在其他捲動處理(包含 Next.js
-    // 自己導頁後的捲動還原)前面跑,實測發現這會讓「填好表單按建立世界觀」
-    // 之後的導頁偶爾卡住、整頁像被重新整理一樣回到空白表單。改成一般的
-    // bubble phase 一樣抓得到畫面捲動,但不會搶在別人前面跑。
-    window.addEventListener("scroll", update);
+    // 用 capture phase:元素內部的捲動(例如可捲動的面板)不會冒泡到
+    // window,只有 capture 抓得到。這個監聽只會 setRect,不影響導頁。
+    window.addEventListener("scroll", update, true);
     return () => {
       window.removeEventListener("resize", update);
-      window.removeEventListener("scroll", update);
+      window.removeEventListener("scroll", update, true);
     };
   }, [state.phase, state.userRole]);
 
