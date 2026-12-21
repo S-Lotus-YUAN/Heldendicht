@@ -52,8 +52,9 @@ type StepPhase = { chapter: TourChapterNumber; index: number };
 // "chapter-select"——遊戲新手教學常見的「章節選單」,可以隨時點進任何
 // 一篇、重看已經看過的篇章,取代原本「只能從頭依序往下走」的線性流程。
 // "checkpoint1"——點第②篇但還沒登入時的提示卡,導去註冊。
+// "checkpoint3"——點第③篇但還沒登入時的提示卡。③的步驟都在後台,未登入會被轉去登入頁,導覽就卡住。
 // "role-select"——點第③篇但還沒選過身份時的提示卡。
-type Phase = "idle" | "chapter-select" | "checkpoint1" | "role-select" | "outro" | StepPhase;
+type Phase = "idle" | "chapter-select" | "checkpoint1" | "checkpoint3" | "role-select" | "outro" | StepPhase;
 
 type PersistedState = {
   dismissed: boolean;
@@ -163,7 +164,10 @@ export function OnboardingTour({
     setLastPathname(pathname);
     if (
       AUTH_ROUTES.has(pathname) &&
-      (state.phase === "checkpoint1" || state.phase === "chapter-select" || state.phase === "role-select")
+      (state.phase === "checkpoint1" ||
+        state.phase === "checkpoint3" ||
+        state.phase === "chapter-select" ||
+        state.phase === "role-select")
     ) {
       setState((s) => ({ ...s, phase: "idle" }));
     }
@@ -226,6 +230,10 @@ export function OnboardingTour({
       setState((s) => ({ ...s, phase: "checkpoint1" }));
       return;
     }
+    if (chapter === 3 && !currentUserId) {
+      setState((s) => ({ ...s, phase: "checkpoint3" }));
+      return;
+    }
     if (chapter === 3 && !state.userRole) {
       setState((s) => ({ ...s, phase: "role-select" }));
       return;
@@ -286,6 +294,12 @@ export function OnboardingTour({
     async function run() {
       const steps = getSteps(chapter, state.userRole);
       if (index < 0) return;
+      // ③ 的步驟都在後台,未登入會被轉去登入頁、永遠到不了下一步。(還原上次
+      // 的導覽進度、或其他入口直接進來時,也要擋在這裡。)
+      if (chapter === 3 && !currentUserId) {
+        setState((s) => ({ ...s, phase: "checkpoint3" }));
+        return;
+      }
       if (index >= steps.length) {
         if (chapter === 3) finishTour();
         else showChapterSelect();
@@ -591,6 +605,28 @@ export function OnboardingTour({
             href="/signup"
             className="btn-ink rounded-lg bg-primary px-4 py-2 text-base text-primary-foreground hover:bg-primary-hover"
           >
+            前往註冊
+          </Link>
+          <button type="button" onClick={showChapterSelect} className="btn-ink rounded-lg border border-border px-4 py-2 text-base hover:bg-muted">
+            返回章節選單
+          </button>
+        </div>
+      </TourFullcard>
+
+      <TourFullcard show={state.phase === "checkpoint3"}>
+        <span className="text-3xl">🔑</span>
+        <h2 className="text-lg font-semibold">先登入,才能繼續「{CHAPTER_TITLES[3]}」</h2>
+        <p className="text-sm text-muted-foreground">
+          建立世界觀、邀請共編都需要帳號。先登入或註冊,回來之後再從章節選單點進這一篇。
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <Link
+            href="/login"
+            className="btn-ink rounded-lg bg-primary px-4 py-2 text-base text-primary-foreground hover:bg-primary-hover"
+          >
+            前往登入
+          </Link>
+          <Link href="/signup" className="btn-ink rounded-lg border border-border px-4 py-2 text-base hover:bg-muted">
             前往註冊
           </Link>
           <button type="button" onClick={showChapterSelect} className="btn-ink rounded-lg border border-border px-4 py-2 text-base hover:bg-muted">

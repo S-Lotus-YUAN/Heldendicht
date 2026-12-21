@@ -213,6 +213,18 @@ const scenarios = {
     }
   },
 
+  // 訪客從註冊頁開章節列表(?tour=1),點第③篇:要顯示「先登入」提示卡,
+  // 不能被送去登入頁而卡在「正在前往下一步」。
+  async chapter3Anonymous(page) {
+    await page.goto(`${base}/signup?tour=1`);
+    await page.getByRole("button", { name: /③ 建立與協作/ }).click({ timeout: STEP_TIMEOUT });
+    await page.getByText("先登入,才能繼續").waitFor({ timeout: STEP_TIMEOUT });
+    await page.waitForTimeout(800);
+    if (!new URL(page.url()).pathname.startsWith("/signup")) {
+      throw new Error(`訪客點第③篇後被帶到 ${page.url()}`);
+    }
+  },
+
   // 註冊頁的邀請碼欄位下面要有「沒有邀請碼?請洽站務人員」,連到 /staff。
   async signupInviteHint(page) {
     await page.goto(`${base}/signup`);
@@ -249,7 +261,7 @@ for (const [name, fn] of Object.entries(scenarios)) {
         : { reducedMotion, viewport: { width: 1280, height: 720 } },
     );
     // signupCheckpoint、signupInviteHint 要以訪客身分測試,不帶登入 cookie。
-    if (!["signupCheckpoint", "signupInviteHint"].includes(name)) {
+    if (!["signupCheckpoint", "signupInviteHint", "chapter3Anonymous"].includes(name)) {
       await context.addCookies([{ name: cookieName, value: makeSessionCookieValue(), url: base }]);
     }
     const page = await context.newPage();
