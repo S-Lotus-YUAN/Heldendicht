@@ -464,7 +464,7 @@ export function OnboardingTour({
           <button type="button" onClick={beginChapter1} className="btn-ink rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary-hover">
             開始「探索與社交」篇
           </button>
-          <button type="button" onClick={skipToChapter2} className="rounded-lg border border-border px-4 py-2 text-sm hover:bg-muted">
+          <button type="button" onClick={skipToChapter2} className="btn-ink rounded-lg border border-border px-4 py-2 text-sm hover:bg-muted">
             直接看「建立與協作」篇
           </button>
         </div>
@@ -483,7 +483,7 @@ export function OnboardingTour({
           <button type="button" onClick={showCh2RoleSelect} className="btn-ink rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary-hover">
             繼續「建立與協作」篇
           </button>
-          <button type="button" onClick={deferChapter2} className="rounded-lg border border-border px-4 py-2 text-sm hover:bg-muted">
+          <button type="button" onClick={deferChapter2} className="btn-ink rounded-lg border border-border px-4 py-2 text-sm hover:bg-muted">
             先休息,之後再繼續
           </button>
         </div>
@@ -506,7 +506,7 @@ export function OnboardingTour({
           <button
             type="button"
             onClick={() => chooseRole("participant")}
-            className="rounded-lg border border-border px-4 py-2 text-sm hover:bg-muted"
+            className="btn-ink rounded-lg border border-border px-4 py-2 text-sm hover:bg-muted"
           >
             我主要想參與/共編別人的
           </button>
