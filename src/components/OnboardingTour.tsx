@@ -377,10 +377,14 @@ export function OnboardingTour({
       setRect(el?.getBoundingClientRect() ?? null);
     }
     window.addEventListener("resize", update);
-    window.addEventListener("scroll", update, true);
+    // 不要用 capture phase——之前用 true 會搶在其他捲動處理(包含 Next.js
+    // 自己導頁後的捲動還原)前面跑,實測發現這會讓「填好表單按建立世界觀」
+    // 之後的導頁偶爾卡住、整頁像被重新整理一樣回到空白表單。改成一般的
+    // bubble phase 一樣抓得到畫面捲動,但不會搶在別人前面跑。
+    window.addEventListener("scroll", update);
     return () => {
       window.removeEventListener("resize", update);
-      window.removeEventListener("scroll", update, true);
+      window.removeEventListener("scroll", update);
     };
   }, [state.phase, state.userRole]);
 
