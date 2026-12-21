@@ -68,6 +68,13 @@ export function SignupForm() {
             onChange={(e) => setInviteCode(e.target.value)}
             className="rounded-lg border border-border bg-surface px-3 py-2"
           />
+          <p className="text-xs text-muted-foreground">
+            沒有邀請碼?請洽{" "}
+            <Link href="/staff" className="underline underline-offset-2">
+              站務人員
+            </Link>
+            取得。
+          </p>
           {state && "fieldErrors" in state && state.fieldErrors.inviteCode && (
             <p className="text-sm text-danger">
               {state.fieldErrors.inviteCode[0]}

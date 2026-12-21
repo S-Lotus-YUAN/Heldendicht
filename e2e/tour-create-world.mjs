@@ -194,6 +194,16 @@ const scenarios = {
     }
   },
 
+  // 註冊頁的邀請碼欄位下面要有「沒有邀請碼?請洽站務人員」,連到 /staff。
+  async signupInviteHint(page) {
+    await page.goto(`${base}/signup`);
+    const hint = page.getByText("沒有邀請碼?請洽");
+    await hint.waitFor({ timeout: STEP_TIMEOUT });
+    const link = hint.getByRole("link", { name: "站務人員" });
+    const href = await link.getAttribute("href");
+    if (href !== "/staff") throw new Error(`邀請碼提示的連結指向 ${href}`);
+  },
+
   // 「跳過這步」也要能往下走。
   async skipStep(page) {
     const tour = await enterCreateWorldForm(page);
@@ -213,8 +223,8 @@ for (const [name, fn] of Object.entries(scenarios)) {
   summary[name] = { pass: 0, fail: 0 };
   for (let i = 0; i < runs; i++) {
     const context = await browser.newContext({ reducedMotion, viewport: { width: 1280, height: 720 } });
-    // signupCheckpoint 要以訪客身分測試,不帶登入 cookie。
-    if (name !== "signupCheckpoint") {
+    // signupCheckpoint、signupInviteHint 要以訪客身分測試,不帶登入 cookie。
+    if (!["signupCheckpoint", "signupInviteHint"].includes(name)) {
       await context.addCookies([{ name: cookieName, value: makeSessionCookieValue(), url: base }]);
     }
     const page = await context.newPage();
