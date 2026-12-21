@@ -1,0 +1,98 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+
+export type ShowcaseSlide = { id: string; label: string; content: ReactNode };
+
+/**
+ * 首頁「推薦與分享」的電腦版展示輪播:中間一張放大的主卡,前後兩張縮小、
+ * 變淡的卡片從兩側探出來,左右箭頭或下方圓點切換(點兩側的卡片也可以)。
+ * 只負責位置與切換,卡片內容由伺服器端組好後從 slides 傳進來。
+ *
+ * 非目前這張的卡片加上 inert,鍵盤與螢幕閱讀器不會跑進被藏起來的卡片裡;
+ * 使用者設定「減少動態效果」時不做位移動畫。
+ */
+export function FeatureShowcase({ slides }: { slides: ShowcaseSlide[] }) {
+  const [active, setActive] = useState(0);
+  const count = slides.length;
+  const go = (index: number) => setActive(Math.min(count - 1, Math.max(0, index)));
+
+  return (
+    <section
+      aria-roledescription="carousel"
+      aria-label="推薦與分享"
+      className="relative mt-6 w-full select-none"
+      onKeyDown={(e) => {
+        if (e.key === "ArrowLeft") go(active - 1);
+        if (e.key === "ArrowRight") go(active + 1);
+      }}
+    >
+      <div className="relative h-80 overflow-hidden">
+        {slides.map((slide, i) => {
+          const offset = i - active;
+          const visible = Math.abs(offset) <= 1;
+          return (
+            <div
+              key={slide.id}
+              role="group"
+              aria-roledescription="slide"
+              aria-label={`${i + 1} / ${count}:${slide.label}`}
+              inert={offset !== 0}
+              onClick={offset !== 0 && visible ? () => go(i) : undefined}
+              className={`absolute inset-y-0 left-[12.5%] w-3/4 transition-all duration-500 ease-out motion-reduce:transition-none ${
+                offset !== 0 && visible ? "cursor-pointer" : ""
+              }`}
+              style={{
+                transform: `translateX(${offset * 68}%) scale(${offset === 0 ? 1 : 0.86})`,
+                opacity: offset === 0 ? 1 : visible ? 0.5 : 0,
+                zIndex: 10 - Math.abs(offset),
+                pointerEvents: visible ? "auto" : "none",
+              }}
+            >
+              <div className="h-full overflow-hidden rounded-2xl border border-border bg-surface shadow-lg">
+                {slide.content}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {count > 1 && (
+        <>
+          <button
+            type="button"
+            onClick={() => go(active - 1)}
+            disabled={active === 0}
+            aria-label="上一張"
+            className="absolute left-0 top-40 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-surface text-lg shadow transition hover:bg-muted disabled:opacity-30"
+          >
+            ‹
+          </button>
+          <button
+            type="button"
+            onClick={() => go(active + 1)}
+            disabled={active === count - 1}
+            aria-label="下一張"
+            className="absolute right-0 top-40 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-surface text-lg shadow transition hover:bg-muted disabled:opacity-30"
+          >
+            ›
+          </button>
+          <div className="mt-4 flex justify-center gap-2">
+            {slides.map((slide, i) => (
+              <button
+                key={slide.id}
+                type="button"
+                onClick={() => go(i)}
+                aria-label={`第 ${i + 1} 張:${slide.label}`}
+                aria-current={i === active}
+                className={`h-2 rounded-full transition-all ${
+                  i === active ? "w-6 bg-primary" : "w-2 bg-muted-foreground/40"
+                }`}
+              />
+            ))}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
