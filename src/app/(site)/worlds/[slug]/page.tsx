@@ -265,7 +265,7 @@ export default async function WorldPage({
             defaultPcQuota={world.default_pc_quota}
             navMenu={
               <>
-                <Link href={`/worlds/${slug}/directory`} className="hover:underline">
+                <Link href={`/worlds/${slug}/directory`} data-tour="world-directory-tab" className="hover:underline">
                   世界觀百科
                 </Link>
                 <Link href={`/worlds/${slug}/story`} className="hover:underline">

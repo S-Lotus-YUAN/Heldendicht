@@ -18,6 +18,21 @@ import {
 const FORCE_QUERY_PARAM = "tour";
 const STORAGE_PREFIX = "heldendicht-onboarding-tour:";
 
+/**
+ * 同一個 data-tour 選字串可能同時對應手機版/電腦版兩份 DOM(用 CSS
+ * display:none 互相隱藏,不是真的卸載),document.querySelector 只會抓到
+ * DOM 順序中第一個,可能剛好抓到目前被隱藏的那份,getBoundingClientRect
+ * 整組都是 0,框線跟提示框就會跑到畫面左上角。改成找「目前真的有在畫面
+ * 上佔位置」的那一份。
+ */
+function findVisibleStepElement(selector: string): HTMLElement | null {
+  const candidates = document.querySelectorAll<HTMLElement>(selector);
+  for (const el of candidates) {
+    if (el.offsetParent !== null) return el;
+  }
+  return candidates[0] ?? null;
+}
+
 const SPOTLIGHT_PADDING = 8;
 const TOOLTIP_WIDTH = 288;
 const TOOLTIP_GAP = 12;
@@ -308,7 +323,7 @@ export function OnboardingTour({
         // 還在等使用者自己填表送出——不用找元素重試迴圈,目標按鈕一定在
         // 這一頁上,直接定位,渲染端會用 step.waitForCreation 切換成
         // 「沒有下一步按鈕」的等待樣式。
-        const el = document.querySelector(step.selector);
+        const el = findVisibleStepElement(step.selector);
         setRect(el?.getBoundingClientRect() ?? null);
         return;
       }
@@ -316,7 +331,7 @@ export function OnboardingTour({
       let attempts = 0;
       function tryFind() {
         if (cancelled) return;
-        const el = document.querySelector(step.selector);
+        const el = findVisibleStepElement(step.selector);
         if (el) {
           setRect(el.getBoundingClientRect());
           if (step.checklistItem) setChecklist(step.checklistItem, true);
@@ -347,7 +362,7 @@ export function OnboardingTour({
     const step = steps[state.phase.index];
     if (!step) return;
     function update() {
-      const el = document.querySelector(step.selector);
+      const el = findVisibleStepElement(step.selector);
       setRect(el?.getBoundingClientRect() ?? null);
     }
     window.addEventListener("resize", update);
