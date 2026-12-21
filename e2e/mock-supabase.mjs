@@ -77,6 +77,8 @@ const profile = {
 export function startMockSupabase(port = 54399) {
   /** slug -> world row */
   const worlds = new Map();
+  // MOCK_LATENCY_MS:每個 API 請求都多等這麼久,模擬正式站連到 Supabase 的延遲。
+  const latency = Number(process.env.MOCK_LATENCY_MS ?? 0);
   const [minDelay, maxDelay] = (process.env.MOCK_CREATE_DELAY_MS ?? "0,0").split(",").map(Number);
 
   const server = http.createServer(async (req, res) => {
@@ -98,6 +100,7 @@ export function startMockSupabase(port = 54399) {
     for await (const chunk of req) raw += chunk;
 
     if (req.method === "OPTIONS") return send(204);
+    if (latency > 0) await new Promise((r) => setTimeout(r, latency));
 
     if (path === "/auth/v1/user") return send(200, mockUser);
     if (path.startsWith("/auth/v1/")) return send(200, {});

@@ -6,6 +6,8 @@ export default function Loading() {
   return (
     <div
       role="status"
+      // 新手導覽靠這個標記判斷「頁面還在載入」,不要拿掉(見 OnboardingTour.tsx)
+      data-route-loading
       aria-live="polite"
       className="mx-auto w-full max-w-5xl flex-1 px-4 py-10 sm:px-6"
     >

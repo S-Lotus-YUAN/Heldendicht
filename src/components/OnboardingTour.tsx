@@ -45,6 +45,8 @@ const TOOLTIP_GAP = 12;
 const VIEWPORT_MARGIN = 16;
 const FIND_RETRY_MS = 90;
 const FIND_MAX_ATTEMPTS = 20;
+/** loading.tsx 骨架畫面上的標記,見 app/(site)/loading.tsx、app/dashboard/loading.tsx。 */
+const ROUTE_LOADING_SELECTOR = "[data-route-loading]";
 
 type StepPhase = { chapter: TourChapterNumber; index: number };
 // "chapter-select"——遊戲新手教學常見的「章節選單」,可以隨時點進任何
@@ -138,6 +140,9 @@ export function OnboardingTour({
   const lastPushRef = useRef<string | null>(null);
   const hydratedRef = useRef(false);
   const lastStepKeyRef = useRef<string | null>(null);
+  // 目前這一步「已經到過它要的頁面」——用來分辨使用者是自己點連結離開,
+  // 還是導覽正要導過去。
+  const arrivedStepKeyRef = useRef<string | null>(null);
 
   // 換帳號(storageKey 變了)要重新讀一次那個帳號自己的進度,不能沿用
   // 上一個帳號留在 state 裡的東西。這是 React 官方文件說的「換 prop 時
@@ -198,6 +203,10 @@ export function OnboardingTour({
 
   function enterChapter(chapter: TourChapterNumber) {
     setRect(null);
+    // 上一次導頁可能還沒到就被中斷(跳過導覽、關掉導覽),留下的紀錄
+    // 會讓同一個網址不再 push,導覽就停在「正在前往下一步」。
+    lastPushRef.current = null;
+    arrivedStepKeyRef.current = null;
     if (chapter === 2 && !currentUserId) {
       setState((s) => ({ ...s, phase: "checkpoint1" }));
       return;
@@ -215,6 +224,10 @@ export function OnboardingTour({
 
   function chooseRole(role: TourRole) {
     setRect(null);
+    // 上一次導頁可能還沒到就被中斷(跳過導覽、關掉導覽),留下的紀錄
+    // 會讓同一個網址不再 push,導覽就停在「正在前往下一步」。
+    lastPushRef.current = null;
+    arrivedStepKeyRef.current = null;
     setState((s) => ({ ...s, userRole: role, phase: { chapter: 3, index: 0 } }));
   }
 
@@ -324,6 +337,23 @@ export function OnboardingTour({
 
       const href = step.href(ctx);
       const targetPathname = href.split("?")[0];
+      // 使用者沒按提示框的「下一步」,而是直接點了聚光燈框起來的連結
+      // (例如第③篇第 1 步的「+ 建立新世界觀」),自己走到了下一步要去的
+      // 頁面——這時候直接接著顯示下一步。之前會被下面的 router.push 當成
+      // 「還沒到這步的頁面」又拉回上一頁,看起來就是導覽卡在同一步。
+      // 只在「已經到過這一步的頁面、之後才離開」時判斷,剛點進章節、
+      // 導頁都還沒開始的時候不能誤判成跳步。
+      const followingStep = steps[index + 1];
+      if (
+        pathname !== targetPathname &&
+        arrivedStepKeyRef.current === stepKey &&
+        followingStep &&
+        (!followingStep.available || followingStep.available(ctx)) &&
+        followingStep.href(ctx).split("?")[0] === pathname
+      ) {
+        goToStep(chapter, index + 1);
+        return;
+      }
       if (pathname !== targetPathname) {
         if (lastPushRef.current !== href) {
           lastPushRef.current = href;
@@ -332,32 +362,29 @@ export function OnboardingTour({
         return; // 等網址真的換過去,pathname 變了這個 effect 會自己重跑
       }
       lastPushRef.current = null;
+      arrivedStepKeyRef.current = stepKey;
 
-      if (step.waitForCreation) {
-        // 還在等使用者自己填表送出——不用找元素重試迴圈,目標按鈕一定在
-        // 這一頁上,直接定位,渲染端會用 step.waitForCreation 切換成
-        // 「沒有下一步按鈕,改成跳過這步」的等待樣式。表單通常比畫面高,
-        // 一樣要捲到置中,不然「建立世界觀」按鈕可能整個在畫面外,連
-        // 提示框都跟著定位到看不到的地方。
-        const el = findVisibleStepElement(step.selector);
-        if (el) el.scrollIntoView({ behavior: shouldReduceMotion ? "auto" : "smooth", block: "center", inline: "center" });
-        setRect(el?.getBoundingClientRect() ?? null);
-        return;
-      }
-
+      // 「填好之後送出」這步(waitForCreation)一樣走找元素的重試迴圈,只是
+      // 找到之後不勾任務清單;渲染端會切換成「沒有下一步、改成跳過這步」的
+      // 等待樣式。之前這步只找一次,找不到就 setRect(null) 結束——後台加了
+      // loading.tsx 之後,網址會比表單內容先換過去,這一刻按鈕還不在畫面上,
+      // 導覽就永遠停在「正在前往下一步」。
       let attempts = 0;
       function tryFind() {
         if (cancelled) return;
         const el = findVisibleStepElement(step.selector);
         if (el) {
           // 自動把畫面捲到目標元素置中,不用使用者自己找聚光燈框在哪裡
-          // ——block/inline 都用 "center",大螢幕橫向也會自動置中。
+          // ——block/inline 都用 "center",大螢幕橫向也會自動置中。表單
+          // 通常比畫面高,「建立世界觀」按鈕一樣要捲到置中。
           el.scrollIntoView({ behavior: shouldReduceMotion ? "auto" : "smooth", block: "center", inline: "center" });
           setRect(el.getBoundingClientRect());
           if (step.checklistItem) setChecklist(step.checklistItem, true);
           return;
         }
-        attempts += 1;
+        // 換頁時的骨架畫面(loading.tsx)還在,代表頁面內容根本還沒載入,
+        // 不算一次嘗試——不然伺服器稍微慢一點,真的存在的步驟也會被跳過。
+        if (!document.querySelector(ROUTE_LOADING_SELECTOR)) attempts += 1;
         if (attempts > FIND_MAX_ATTEMPTS) {
           goToStep(chapter, index + 1);
           return;

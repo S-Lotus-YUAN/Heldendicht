@@ -28,8 +28,8 @@ const cookieName = `sb-${new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "http:/
 const TOUR = '[role="dialog"][aria-label="新手導覽"]';
 const STEP_TIMEOUT = 15000;
 
-async function enterCreateWorldForm(page) {
-  await page.goto(`${base}/dashboard?tour=1`);
+async function enterCreateWorldForm(page, startPath = "/dashboard") {
+  await page.goto(`${base}${startPath}?tour=1`);
   await page.getByRole("button", { name: /③ 建立與協作/ }).click();
   await page.getByRole("button", { name: "我想動手建立世界觀" }).click();
   const tour = page.locator(TOUR);
@@ -129,6 +129,49 @@ const scenarios = {
     }
     const slug = uniqueSlug();
     await page.fill("#name", `改名 ${slug}`);
+    await page.fill("#slug", slug);
+    await page.locator('[data-tour="create-world-submit"]').click();
+    await expectCreatedAndTourContinues(page, tour, slug);
+  },
+
+  // 從首頁(不在後台)開始點第③篇:第 1 步要先導去 /dashboard 再顯示,
+  // 不能卡在「正在前往下一步」或被跳過。
+  async fromHome(page) {
+    const tour = await enterCreateWorldForm(page, "/");
+    const slug = uniqueSlug();
+    await page.fill("#name", `首頁出發 ${slug}`);
+    await page.fill("#slug", slug);
+    await page.locator('[data-tour="create-world-submit"]').click();
+    await expectCreatedAndTourContinues(page, tour, slug);
+  },
+
+  // 從個人資料頁(後台的其他頁)開始點第③篇。
+  async fromProfile(page) {
+    const tour = await enterCreateWorldForm(page, "/dashboard/profile");
+    const slug = uniqueSlug();
+    await page.fill("#name", `個人頁出發 ${slug}`);
+    await page.fill("#slug", slug);
+    await page.locator('[data-tour="create-world-submit"]').click();
+    await expectCreatedAndTourContinues(page, tour, slug);
+  },
+
+  // 第 1 步不按提示框的「下一步」,直接點聚光燈框起來的「+ 建立新世界觀」
+  // ——很多人會這樣點。要進到建立表單、導覽接著顯示第 2 步,不能被彈回後台首頁。
+  async clickHighlightedLink(page) {
+    const tour = page.locator(TOUR);
+    await page.goto(`${base}/dashboard?tour=1`);
+    await page.getByRole("button", { name: /③ 建立與協作/ }).click();
+    await page.getByRole("button", { name: "我想動手建立世界觀" }).click();
+    await tour.getByText("建立你的第一個世界觀").waitFor({ timeout: STEP_TIMEOUT });
+    await page.locator('[data-tour="create-world"]').click();
+    await page.waitForURL(/\/dashboard\/worlds\/new$/, { timeout: STEP_TIMEOUT });
+    await tour.getByText("填好之後送出").waitFor({ timeout: STEP_TIMEOUT });
+    await page.waitForTimeout(800);
+    if (new URL(page.url()).pathname !== "/dashboard/worlds/new") {
+      throw new Error(`點了建立新世界觀之後又被帶到 ${page.url()}`);
+    }
+    const slug = uniqueSlug();
+    await page.fill("#name", `點連結 ${slug}`);
     await page.fill("#slug", slug);
     await page.locator('[data-tour="create-world-submit"]').click();
     await expectCreatedAndTourContinues(page, tour, slug);
