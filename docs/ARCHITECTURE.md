@@ -4,7 +4,7 @@
 
 ## 專案簡介
 
-Heldendicht 是一個多世界觀(TRPG/世界觀共筆)協作平台:使用者可以建立「世界觀」,在裡面建立地點/物產/角色等「節點」內容、拉關係線、寫故事時間軸,並支援跨世界觀的角色身分展示。
+Heldendicht 是一個多世界觀(TRPG/世界觀共筆)協作平台:使用者可以建立「世界觀」,在裡面建立地點/物產/角色等「節點」內容、拉關係線、寫故事時間軸與「副本」章節投稿、發公告與辦活動報名,並支援跨世界觀的角色身分展示。社交面有個人動態(貼文/按讚/留言)、關注動態牆、私訊與群組訊息。正式站部署在 Vercel(`https://heldendicht.vercel.app`)。
 
 **重要:資料庫 schema 不在這個 git repo 裡。** `schema.sql`、`migrations/`、`RLS_POLICIES.md`(記錄每一次資料庫設計決策的原因)存放在專案根目錄的**同層資料夾** `../database`,不進 git 版本控制,而是另外遞交管理。修改資料庫結構時,務必連同那份文件一起更新,不要只改這個 repo 裡的程式碼。
 
@@ -12,11 +12,14 @@ Heldendicht 是一個多世界觀(TRPG/世界觀共筆)協作平台:使用者可
 
 ## 1. 技術棧
 
-- **Next.js 16.3.5**(App Router)+ **React 19.2.8**——注意這個版本把 `middleware.ts` 改名成 `proxy.ts`,函式也從 `middleware()` 改成 `proxy()`,行為相同
+- **Next.js 16.5.1**(App Router)+ **React 19.2.8**——注意這個版本把 `middleware.ts` 改名成 `proxy.ts`,函式也從 `middleware()` 改成 `proxy()`,行為相同
 - **Supabase**:`@supabase/supabase-js` + `@supabase/ssr`(cookie-based SSR 認證)。沒有 ORM,直接用型別化的 PostgREST 查詢,型別來自產生出來的 `src/lib/supabase/database.types.ts`
 - **Zod v4**:所有 Server Action 的表單驗證(注意 v4 API 用 `{ error: "..." }` 而不是舊版的 `{ message: "..." }`)
 - **d3-force**:純伺服器端(無 DOM)計算「故事地圖」的 force-directed graph 排版,固定跑 300 tick 後停止,靜態輸出成 SVG,不是即時互動模擬
+- **motion**(v15):個人頁世界觀卡片/角色展示的 stagger 與 hover 動畫、貼文按讚回饋動畫、新手導覽的轉場
+- **pinyin-pro**:中文標題轉拼音當節點網址代稱(`src/lib/slug.ts`),避免純中文標題的 slug 看不出對應哪個節點
 - **Tailwind CSS v4**、**TypeScript 5**、**ESLint 9**
+- **測試**:`npm test` 用 Node 內建的 `node --test` 跑 `src/**/*.test.ts`(只涵蓋純函式 helper);`e2e/smoke.mjs` 是用環境變數帶帳密的 Playwright 登入煙霧測試,預設打正式站
 - `server-only` 套件標記 admin client / DAL / 部分 media helper,避免不小心被 Client Component import 進客戶端 bundle 造成 build 失敗
 
 ## 2. 路由地圖
@@ -30,12 +33,17 @@ Heldendicht 是一個多世界觀(TRPG/世界觀共筆)協作平台:使用者可
 | `/rules` | 站方規則 |
 | `/staff` | 站方聯絡人個人頁的穩定捷徑(依 `display_name` 查,不怕改 username) |
 | `/worlds` | 公開世界觀列表 |
-| `/worlds/[slug]` | 世界觀首頁(分頁式:總覽/內容目錄/搜尋/近期變更/規則) |
+| `/worlds/[slug]` | 世界觀首頁(分頁式:總覽/內容目錄/搜尋/近期變更/規則),含公告區與社群連結列 |
+| `/worlds/[slug]/directory` | 內容目錄(手機版獨立路由,電腦版是首頁分頁) |
+| `/worlds/[slug]/announcements/[announcementId]` | 世界觀公告詳細頁 |
+| `/worlds/[slug]/events`、`/events/[eventId]` | 活動報名公告(唯讀,報名/抽籤在後台) |
 | `/worlds/[slug]/map` | 唯讀「故事地圖」——節點/關係線/WikiLink 的 force-graph,純 SVG |
+| `/worlds/[slug]/worldmap` | 唯讀像素世界地圖 |
 | `/worlds/[slug]/nodes/[nodeSlug]` | 公開節點詳細頁 |
 | `/worlds/[slug]/relationships/[id]` | 公開關係線詳細頁 |
 | `/worlds/[slug]/story`、`/story/chapters/[chapterId]` | 公開故事時間軸 |
 | `/u/[username]` | 公開個人頁 |
+| `/u/[username]/posts`、`/u/[username]/worlds` | 個人動態完整列表、參加的世界觀完整列表 |
 | `/u/[username]/personas/[personaId]` | 跨世界觀角色身分展示頁 |
 | `/auth/confirm` | Supabase email/OTP 確認的 route handler |
 
@@ -45,9 +53,14 @@ Heldendicht 是一個多世界觀(TRPG/世界觀共筆)協作平台:使用者可
 
 | 路由 | 說明 |
 |---|---|
-| `/dashboard` | 後台首頁 |
-| `/dashboard/profile` | 個人頁面編輯(暱稱/網址代號/自介/頭貼/橫幅/密碼/跨世界觀角色身分) |
-| `/dashboard/messages`、`/messages/[userId]` | 私訊收件匣/對話串 |
+| `/dashboard` | 後台首頁(含關注動態/訊息入口、通知鈴鐺、偏好設定) |
+| `/dashboard/feed` | 關注動態牆:自己+所有追蹤中的人的貼文依時間混排 |
+| `/dashboard/profile` | 個人頁面編輯(暱稱/網址代號/自介/頭貼/橫幅/社群連結含 Discord ID) |
+| `/dashboard/profile/personas`、`/posts`、`/worlds`、`/security` | 跨世界觀角色身分、個人動態管理、代表世界觀、改密碼 |
+| `/dashboard/force-password-change` | 站務重設密碼後,強制使用者先改密碼 |
+| `/dashboard/messages` | 「訊息」收件匣(一對一私訊+群組並列在左側欄) |
+| `/dashboard/messages/[userId]` | 一對一私訊對話串 |
+| `/dashboard/messages/groups/[groupId]` | 群組訊息對話串(含成員面板、邀請成員、退出群組) |
 | `/dashboard/worlds/new` | 建立世界觀 |
 | `/dashboard/worlds/[slug]` | 世界觀管理首頁 |
 | `/dashboard/worlds/[slug]/settings` | 世界觀設定(含刪除申請) |
@@ -60,31 +73,49 @@ Heldendicht 是一個多世界觀(TRPG/世界觀共筆)協作平台:使用者可
 | `/dashboard/worlds/[slug]/relationships/new`、`/relationships/[id]` | 關係線 CRUD(刪除走請求制) |
 | `/dashboard/worlds/[slug]/story`、`/story/chapters/...` | 故事時間軸撰寫 |
 | `/dashboard/worlds/[slug]/worldmap`、`/worldmap/layers` | 像素世界地圖(底圖+節點標點,跟上面的 force-graph 地圖是不同概念) |
+| `/dashboard/worlds/[slug]/story/chapters/[chapterId]` | 章節編輯,含「副本」參與角色管理、個人/共同投稿與審稿 |
+| `/dashboard/worlds/[slug]/events`、`/events/new`、`/events/[eventId]` | 活動報名:建立/編輯(含報名資格條件)、報名、投稿、抽籤 |
+| `/dashboard/worlds/[slug]/reviews` | 節點審核佇列 |
 | `/dashboard/worlds/[slug]/reports` | 檢舉列表 |
 | `/dashboard/worlds/[slug]/rules` | 世界觀規則 |
+| `/dashboard/worlds/[slug]/admin`、`/directory`、`/map` | 手機版的管理入口/目錄/地圖路由(電腦版是同頁 client 分頁) |
 
-**站方專用**(每頁各自再檢查一次 `is_site_admin()` RPC,不只靠 proxy):
-`/dashboard/admin/invite-codes`、`/dashboard/admin/reset-password`、`/dashboard/admin/rules`、`/dashboard/admin/world-deletion-requests`
+公告編輯(`WorldAnnouncementsEditor`)直接嵌在世界觀管理首頁,沒有獨立路由。
+
+**站方專用**(`/dashboard/admin` 是集中入口;每個子頁各自再檢查一次 `is_site_admin()` RPC,不只靠 proxy):
+
+| 路由 | 說明 |
+|---|---|
+| `/dashboard/admin/homepage` | 首頁設定:站台文字、功能卡片輪播、精選世界觀 |
+| `/dashboard/admin/users` | 使用者搜尋、停權/解除停權 |
+| `/dashboard/admin/worlds` | 全站世界觀列表(含非公開) |
+| `/dashboard/admin/reports` | 全站檢舉總覽 |
+| `/dashboard/admin/audit-log` | 站務操作紀錄(`staff_actions_log`) |
+| `/dashboard/admin/invite-codes`、`/reset-password`、`/rules`、`/world-deletion-requests` | 邀請碼、重設使用者密碼、站方規則、世界觀刪除申請審核 |
 
 ## 3. 資料庫 Schema(以領域分組)
 
 ### Enum 型別
 
-`site_role`、`world_role`、`membership_status`、`node_type`(含 `unspecified` 給 WikiLink 自動佔位節點)、`node_status`、`edit_mode`、`character_type`、`relationship_status`、`relationship_direction`、`world_deletion_request_status`、`relationship_deletion_request_status`、`note_visibility`、`report_target_type`、`report_status`、`story_scope`、`attachment_kind`、`notification_type`、`field_input_type`
+`site_role`、`world_role`、`membership_status`、`node_type`(含 `unspecified` 給 WikiLink 自動佔位節點)、`node_status`、`edit_mode`、`character_type`、`relationship_status`、`relationship_direction`、`world_deletion_request_status`、`relationship_deletion_request_status`、`note_visibility`、`report_target_type`、`report_status`、`story_scope`、`story_chapter_submission_status`、`attachment_kind`、`notification_type`、`field_input_type`、`world_event_entry_status`
 
 ### 依領域分組的資料表
 
 | 領域 | 表 | 重點 |
 |---|---|---|
-| 使用者/權限 | `profiles`、`invite_codes`、`invite_code_redemptions`、`follows` | 邀請碼註冊制;關注純社交,不影響內容可見度 |
+| 使用者/權限 | `profiles`、`invite_codes`、`invite_code_redemptions`、`follows` | 邀請碼註冊制;關注純社交,不影響內容可見度(例外:「僅追蹤者」貼文) |
+| 個人動態 | `profile_posts`、`profile_post_attachments`、`profile_post_likes`、`profile_post_comments` | 貼文可設公開/僅追蹤者,內文用 `{{image:<id>}}` 嵌附件圖片 |
+| 站台設定 | `site_settings`、`site_feature_cards`、`staff_actions_log` | 首頁文案/功能卡片/精選世界觀;站務操作紀錄只有 site_admin 能寫(`src/lib/staffLog.ts`) |
 | 世界觀核心 | `worlds`、`world_deletion_requests`、`world_memberships`、`world_map_layers` | 刪除世界觀一律走請求+站方核准,不能直接刪 |
 | 分類欄位系統 | `world_content_categories`、`world_category_fields`、`category_field_values`、`world_character_fields`、`character_field_values`、`world_section_templates`、`site_rule_fields`、`world_rule_fields` | 兩層分類階層;必填/選填欄位;簡答/下拉選單/橫條拉桿三種輸入類型 |
-| 節點與內容 | `nodes`(核心多型表)、`node_revisions`、`node_attachments`、`node_sections`、`wikilinks` | `wikilinks` 全自動 trigger 維護,含自動建立紅字佔位節點 |
+| 節點與內容 | `nodes`(核心多型表)、`node_revisions`、`node_attachments`、`node_sections`、`wikilinks`、`node_slug_redirects` | `wikilinks` 全自動 trigger 維護,含自動建立紅字佔位節點;改代稱後舊網址記在 `node_slug_redirects`,找不到節點時先查這張表再 301 |
+| 公告與活動 | `world_announcements`、`announcement_attachments`、`world_events`、`world_event_eligibility_rules`、`world_event_entries` | 活動階段(未開放/報名中/待抽籤/已抽籤)由時間欄位即時算出(`src/lib/worldEvents.ts`),不存狀態欄位;抽籤走 `draw_event_winners()` RPC |
 | 角色系統 | `characters`(1:1 掛在 `nodes` 上,`node_type='character'`)、`character_personas`(跨世界觀身分)、`character_timeline_events` | persona 刪除只解除連結,不刪節點 |
 | 關係與社交圖 | `relationships`、`relationship_deletion_requests` | 硬刪除也要走請求+核准 |
-| 故事時間軸 | `story_chapters`(`scope` 區分官方/角色個人)、`story_steps` | |
+| 故事時間軸 | `story_chapters`(`scope` 區分官方/角色個人)、`story_steps`、`story_chapter_participants`、`story_chapter_submissions` | 「副本」章節可指定參與角色,由參與者寫個人或共同投稿,再由 staff 審稿 |
 | 個人筆記 | `notes` | 結構上完全隔離,`private` 筆記連 staff/site_admin 都看不到 |
-| 社交/通知 | `notifications`、`direct_messages` | 通知只由 trigger 寫入;「待審核數量」用即時 RPC 算,不用通知表 |
+| 社交/通知 | `notifications`、`direct_messages`、`direct_message_attachments` | 通知只由 trigger 寫入;「待審核數量」用即時 RPC 算,不用通知表 |
+| 群組訊息 | `message_groups`、`message_group_members`、`group_messages`、`group_message_attachments` | 成員資格由 `is_message_group_member()` 判斷;任何成員都能邀請新成員,退出就是刪掉自己的成員列 |
 | 檢舉/審核 | `reports`、`nodes` 上的審核欄位(`status`/`reviewed_by`/`reviewed_at`/`review_note`) | staff 只能核准/駁回會員節點,不能直接改內容 |
 
 ## 4. 權限模型
@@ -109,6 +140,7 @@ Heldendicht 是一個多世界觀(TRPG/世界觀共筆)協作平台:使用者可
 | `can_edit_node(node_id)` | 共用的「能不能編輯這個節點」邏輯——staff/site_admin、建立者本人、或(collaborative 模式下的世界觀成員);被附件/區塊/時間軸/欄位值等一大票子資源複用 |
 | `owns_character(node_id)` | 是否擁有這隻角色(給角色個人時間軸用) |
 | `creator_is_world_staff(creator_id, world_id)` | 節點的「建立者」是不是 staff(不是呼叫者)——決定 staff 能不能直接改動另一個 staff 建的節點 |
+| `is_message_group_member(group_id)` | 是否為該訊息群組的成員,群組相關四張表的 RLS 共用 |
 | `public_world_memberships(user_id)` | 給公開個人頁「參加的世界觀」用,只回傳公開世界觀(或關注者也能看到私人世界觀)的有效成員資格 |
 | `staff_review_summary()` | 即時算出待審核節點數+未結檢舉數,給後台角標用,不是存起來的通知 |
 
@@ -124,7 +156,7 @@ Heldendicht 是一個多世界觀(TRPG/世界觀共筆)協作平台:使用者可
 
 ## 5. 關鍵設計決策演進
 
-完整版在 `../database/RLS_POLICIES.md`(25 條編號決策,含每次修改的原因跟已驗證情境)。近期比較重要的幾條:
+完整版在 `../database/RLS_POLICIES.md`(編號決策,含每次修改的原因跟已驗證情境;migration 編號已經到 046 以後)。下面只列早期比較重要的幾條,後續的公告、活動報名、副本投稿、個人動態、群組訊息、站務操作紀錄(migration 044)、節點代稱轉址(migration 046)等決策請直接看那份文件:
 
 - **#19 權限總體檢**(migration 020):世界觀/關係線刪除都改成請求+核准制;staff 改會員節點只能審核不能直接改內容;staff 不能直接動別人的 PC/NPC
 - **#20 分類預設欄位**(舊機制,已被 #24 取代):建立節點自動帶入 `node_sections` 草稿,純預填不驗證
@@ -144,6 +176,11 @@ Heldendicht 是一個多世界觀(TRPG/世界觀共筆)協作平台:使用者可
 | `profile-media` | **公開** | 頭貼/橫幅/跨世界觀角色身分頭貼 | 純字串組公開網址,不用簽 URL |
 | `world-media` | 私有 | 世界觀橫幅/Icon | 同 world-maps 模式 |
 | `node-media` | 私有 | 節點代表圖、角色頭貼/立繪、時間軸事件圖片 | 同 node-attachments 模式,簽 300 秒 URL |
+| `announcement-attachments` | 私有 | 世界觀公告內嵌圖片/附件 | metadata 依公告可見度過 RLS,再批次簽 URL |
+| `profile-post-attachments` | 私有 | 個人動態貼文圖片 | 同上,依貼文可見度 |
+| `message-attachments` | 私有 | 私訊與群組訊息的圖片/PDF(單檔 10MB,一則最多 10 個) | 先讀附件表(RLS 只放寄件者/收件者或群組成員),再簽 600 秒 URL |
+
+需要一次簽很多張圖時用 `src/lib/storageSigning.ts` 的 `createSignedUrlMap()`(底層 `createSignedUrls` 批次簽),不要逐張呼叫。
 
 ### 兩種上傳模式
 
@@ -158,7 +195,8 @@ Heldendicht 是一個多世界觀(TRPG/世界觀共筆)協作平台:使用者可
 
 | 檔案 | 用途 |
 |---|---|
-| `src/lib/supabase/{client,server,admin}.ts` | 三種 Supabase client;`admin.ts`(service_role,略過所有 RLS)明確限定只給邀請碼註冊+私有 bucket 存取用,不該拿來查一般業務表 |
+| `src/lib/supabase/{client,server,admin}.ts` | 三種 Supabase client;`admin.ts`(service_role,略過所有 RLS)限定用在邀請碼註冊、私有 bucket 存取、站務頁的 Auth Admin API(停權/重設密碼/查 email),以及少數失敗時的補償清理(例如建群組時加成員失敗要刪掉剛建的群組),不該拿來查一般業務表 |
+| `src/lib/storageUpload.ts`、`src/lib/clientUpload.ts`、`src/lib/storagePath.ts` | 兩段式上傳共用:伺服器端簽上傳票券/刪舊檔、瀏覽器端依票券上傳、檢查路徑前綴確實屬於呼叫者 |
 | `src/lib/dal.ts` | `requireUser()`/`getCurrentUser()`——明確只是 UX 導向(未登入導去登入頁),不是安全邊界,真正權限一律靠 RLS |
 | `src/lib/unwrapRelation.ts` | `unwrapRelation()`/`toRelationArray()`,統一處理 PostgREST embed 關聯的陣列/物件不一致問題,全站大量檔案在用 |
 | `src/lib/orderedList.ts` | `moveOrderedItem()`,9 種不同的「可排序清單」功能(世界規則、分類欄位、角色欄位、章節段落、地圖圖層……)共用同一套上移/下移邏輯 |
@@ -166,9 +204,20 @@ Heldendicht 是一個多世界觀(TRPG/世界觀共筆)協作平台:使用者可
 | `src/lib/storymap-layout.ts` | d3-force 排版邏輯,公開故事地圖跟後台 `StoryMapGraph` 共用同一份 |
 | `src/lib/characterTemplate.ts`、`src/lib/textImport.ts` | 純函式(無 I/O),同時給伺服器端驗證跟前端即時預覽用;純 regex 解析,沒有用到 AI/LLM |
 | `src/components/DynamicFieldInput.tsx`、`src/components/FieldTypeConfigFields.tsx` | 欄位類型的填答輸入元件 / 後台設定元件,分類欄位跟角色欄位共用 |
+| `src/lib/taipeiTime.ts`、`src/lib/worldDate.ts` | 台北時區的 `datetime-local` 轉換/顯示;世界觀內曆法日期的格式化 |
+| `src/lib/socialLinks.ts` | 個人頁與世界觀首頁的社群連結解析/驗證 |
+| `src/components/MarkdownText.tsx`、`MarkdownToolbar.tsx` | 公告/貼文/規則/首頁卡片共用的 Markdown 顯示與編輯工具列,支援 `{{image:<id>}}` 內嵌附件圖片 |
+
+### 外觀主題
+
+`src/lib/artTheme.ts` 定義七種美術主題(劇本手稿為預設,另有田野筆記、東方玄幻、羊皮紙卷軸、製圖師手記、占星曆書、報紙手帳),由 `ArtThemeSwitcher` 切換,只存在瀏覽器 localStorage,透過 `<html data-art-theme>` 套用,不需要登入。中文字型全部自架在 `src/app/fonts/`(思源宋體、霞鶩文楷、朝華、Kahik 等),不走外部字型 CDN。
+
+### 新手導覽
+
+`src/components/OnboardingTour.tsx` 掛在根 layout,步驟定義在 `src/lib/onboardingTour/steps.ts`,分章節(依「創作者/參與者」角色顯示不同文案)並有一份完成清單。導覽需要一個真實的公開世界觀來示範,由 `src/lib/actions/tour.ts` 即時挑選;站上沒有公開世界觀時會跳過相關步驟。目前沒有自動化測試涵蓋導覽流程。
 
 ### 認證流程重點
 
-- `src/proxy.ts`(Next.js 16 把 `middleware.ts` 改名)只做「未登入導去 `/login`」的樂觀檢查,明確不是安全邊界
+- `src/proxy.ts`(Next.js 16 把 `middleware.ts` 改名)只做「未登入導去 `/login`」的樂觀檢查,明確不是安全邊界;另外會把 JWT `app_metadata.force_password_change` 為真的使用者攔到 `/dashboard/force-password-change`(站務重設密碼時可勾選),改完密碼才清掉旗標
 - 註冊是自訂的 4 步流程(不能只靠 Supabase 內建的公開註冊 API,那樣邀請碼擋不住):驗證邀請碼(不消耗)→ `service_role` 建立帳號 → 用 anon client 登入拿 session → 呼叫 `redeem_invite_code()` RPC 真正消耗邀請碼(row lock 避免超賣);最後一步失敗會刪掉剛建立的帳號,避免留下沒消耗有效邀請碼的帳號
 - 改密碼會先用 `signInWithPassword()` 重新驗證目前密碼,才呼叫 `updateUser()`——避免共用電腦上的 session 被拿來直接改密碼
