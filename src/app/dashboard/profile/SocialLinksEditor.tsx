@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { SocialPlatformIcon } from "@/components/SocialPlatformIcon";
 import { uploadToSignedTicket } from "@/lib/clientUpload";
 import { downscaleImageIfNeeded } from "@/lib/imageResize";
 import { createSocialIconUploadTicket } from "@/lib/actions/profile";
@@ -25,12 +26,14 @@ type CustomRow = CustomSocialLink & { rowId: number };
 /** 圖示預覽 + 上傳/換圖示/移除圖示按鈕,內建平台與自訂連結共用。 */
 function IconPicker({
   icon,
+  platform,
   uploading,
   disabled,
   onPick,
   onClear,
 }: {
   icon: string | undefined;
+  platform?: SocialPlatformKey;
   uploading: boolean;
   disabled: boolean;
   onPick: (input: HTMLInputElement) => void;
@@ -39,14 +42,16 @@ function IconPicker({
   const iconUrl = getProfileMediaPublicUrl(icon ?? null);
   return (
     <>
-      {iconUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element -- public bucket 網址,無法用 next/image 白名單網域
-        <img src={iconUrl} alt="" className="h-8 w-8 shrink-0 rounded object-cover" />
-      ) : (
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-muted text-xs text-muted-foreground">
-          🔗
-        </div>
-      )}
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-muted text-foreground">
+        {iconUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element -- public bucket 網址,無法用 next/image 白名單網域
+          <img src={iconUrl} alt="" className="h-8 w-8 rounded object-cover" />
+        ) : platform ? (
+          <SocialPlatformIcon platform={platform} className="h-4 w-4" />
+        ) : (
+          <SocialPlatformIcon platform="other" className="h-4 w-4" />
+        )}
+      </span>
       <label className="shrink-0 cursor-pointer rounded-lg border border-border bg-surface px-3 py-1.5 text-sm hover:bg-muted">
         {uploading ? "上傳中…" : icon ? "換圖示" : "上傳圖示"}
         <input
@@ -161,6 +166,7 @@ export function SocialLinksEditor({
             <div className="flex flex-wrap items-center gap-2">
               <IconPicker
                 icon={platformIcons[key]}
+                platform={key}
                 uploading={uploading === key}
                 disabled={uploading !== null}
                 onPick={(input) => uploadIcon(key, input, (path) => setPlatformIcon(key, path))}

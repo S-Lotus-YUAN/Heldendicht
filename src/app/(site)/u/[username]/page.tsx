@@ -12,6 +12,7 @@ import { FollowButton } from "@/components/FollowButton";
 import { FollowListCard, type FollowProfile } from "@/components/FollowListCard";
 import { UnfollowButton } from "./UnfollowButton";
 import { unwrapRelation, toRelationArray } from "@/lib/unwrapRelation";
+import { SocialPlatformIcon } from "@/components/SocialPlatformIcon";
 import {
   SOCIAL_PLATFORMS,
   isHttpUrl,
@@ -261,7 +262,7 @@ export default async function PublicProfilePage({
               {entries.map((p) => {
                 const value = links[p.key]!;
                 const iconUrl = getProfileMediaPublicUrl(icons[p.key] ?? null);
-                const icon = iconUrl && (
+                const icon = iconUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element -- public bucket 網址,無法用 next/image 白名單網域
                   <img
                     src={iconUrl}
@@ -269,6 +270,8 @@ export default async function PublicProfilePage({
                     loading="lazy"
                     className="h-4 w-4 rounded-sm object-cover"
                   />
+                ) : (
+                  <SocialPlatformIcon platform={p.key} />
                 );
                 return isHttpUrl(value) ? (
                   <a
