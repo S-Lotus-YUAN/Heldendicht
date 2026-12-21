@@ -117,21 +117,21 @@ export default async function Home() {
               <Link
                 href="/worlds"
                 data-tour="explore-worlds"
-                className="btn-ink rounded-lg bg-primary px-7 py-3.5 text-lg font-medium text-primary-foreground transition hover:-translate-y-0.5 hover:bg-primary-hover hover:shadow-lg"
+                className="btn-ink rounded-lg bg-primary px-8 py-4 text-xl font-semibold text-primary-foreground transition hover:-translate-y-0.5 hover:bg-primary-hover hover:shadow-lg"
               >
                 探索公開世界觀
               </Link>
               {user ? (
                 <Link
                   href="/dashboard"
-                  className="btn-ink rounded-lg border border-border px-7 py-3.5 text-lg font-medium transition hover:-translate-y-0.5 hover:bg-surface"
+                  className="btn-ink rounded-lg border border-border px-8 py-4 text-xl font-semibold transition hover:-translate-y-0.5 hover:bg-surface"
                 >
                   前往工作台
                 </Link>
               ) : (
                 <Link
                   href="/signup"
-                  className="btn-ink rounded-lg border border-border px-7 py-3.5 text-lg font-medium transition hover:-translate-y-0.5 hover:bg-surface"
+                  className="btn-ink rounded-lg border border-border px-8 py-4 text-xl font-semibold transition hover:-translate-y-0.5 hover:bg-surface"
                 >
                   註冊帳號
                 </Link>
