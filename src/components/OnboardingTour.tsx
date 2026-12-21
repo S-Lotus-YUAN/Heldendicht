@@ -574,7 +574,11 @@ export function OnboardingTour({
         </button>
       </TourFullcard>
 
-      {hasEngaged && (
+      {/* 導覽正在高亮別的元素時暫時藏起清單小工具,不然電腦版固定在左下角
+          的這塊面板會剛好蓋住目標元素(例如世界觀卡片、追蹤按鈕這些本來
+          就靠近畫面左下的東西)——「新手任務清單會一路跟著你」那一步本來
+          就是要高亮這個小工具本身,所以那一步例外,不藏。 */}
+      {hasEngaged && (!stepActive || activeStep?.widgetTarget) && (
         <OnboardingChecklistWidget
           checklist={state.checklist}
           collapsed={widgetCollapsed}
