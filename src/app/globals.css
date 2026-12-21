@@ -1346,7 +1346,8 @@ body {
 }
 
 :root[data-art-theme="gazette"] .btn-ink {
-  font-family: var(--font-gazette-mono), ui-monospace, monospace !important;
+  font-family: var(--font-gazette-mono), var(--font-zhaohua), ui-monospace,
+    monospace !important;
   letter-spacing: 0.05em;
   text-transform: uppercase;
   border-radius: 3px !important;
@@ -1388,7 +1389,8 @@ body {
 }
 :root:not([data-art-theme]) .btn-ink,
 :root[data-art-theme="script"] .btn-ink {
-  font-family: var(--font-display), "Courier New", "Heiti TC", monospace !important;
+  font-family: var(--font-display), var(--font-cjk-title), "Courier New",
+    "Heiti TC", monospace !important;
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
@@ -1414,7 +1416,8 @@ body {
   color: var(--primary);
 }
 :root[data-art-theme="field"] .btn-ink {
-  font-family: var(--font-display), "Noto Sans TC", "Heiti TC", sans-serif !important;
+  font-family: var(--font-display), var(--font-kahik), "Noto Sans TC",
+    "Heiti TC", sans-serif !important;
 }
 
 /* ---------- 東方玄幻:宣紙告示牌 + 硃砂方印 ---------- */
@@ -1435,12 +1438,13 @@ body {
   border: 1.5px solid var(--primary);
   border-radius: 2px;
   font-size: 0.8rem;
-  font-family: var(--font-display), "Kaiti TC", serif;
+  font-family: var(--font-display), var(--font-wuxia-title), "Kaiti TC", serif;
   transform: rotate(-6deg);
   opacity: 0.85;
 }
 :root[data-art-theme="wuxia"] .btn-ink {
-  font-family: var(--font-display), "Kaiti TC", "BiauKai", "STKaiti", serif !important;
+  font-family: var(--font-display), var(--font-wuxia-title), "Kaiti TC",
+    "BiauKai", "STKaiti", serif !important;
   letter-spacing: 0.06em;
 }
 
@@ -1460,7 +1464,8 @@ body {
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
 }
 :root[data-art-theme="scroll"] .btn-ink {
-  font-family: var(--font-display), "Songti TC", "PMingLiU", serif !important;
+  font-family: var(--font-display), var(--font-zhaohua), "Songti TC",
+    "PMingLiU", serif !important;
   letter-spacing: 0.02em;
 }
 
@@ -1483,7 +1488,8 @@ body {
   font-size: 1rem;
 }
 :root[data-art-theme="cartographer"] .btn-ink {
-  font-family: var(--font-display), "Heiti TC", "PMingLiU", serif !important;
+  font-family: var(--font-display), var(--font-cjk-title), "Heiti TC",
+    "PMingLiU", serif !important;
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -1505,8 +1511,8 @@ body {
   color: var(--primary);
 }
 :root[data-art-theme="almanac"] .btn-ink {
-  font-family: var(--font-display), "Kaiti TC", "BiauKai", "STKaiti", "DFKai-SB", "KaiTi",
-    "Songti TC", serif !important;
+  font-family: var(--font-display), var(--font-zhaohua), "Kaiti TC", "BiauKai",
+    "STKaiti", "DFKai-SB", "KaiTi", "Songti TC", serif !important;
   letter-spacing: 0.02em;
 }
 
