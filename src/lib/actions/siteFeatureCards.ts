@@ -152,6 +152,19 @@ export async function moveSiteFeatureCard(
 const WorldIdsSchema = z.array(z.uuid());
 
 /**
+ * 推薦世界觀儲存失敗時的訊息——只有真的被 RLS 擋下(42501)才說「不是
+ * 站務」,其他資料庫錯誤(欄位不存在、NOT NULL/CHECK 違反⋯⋯)把錯誤碼
+ * 一起顯示,站務回報時才看得出真正原因。這頁只有 site_admin 看得到,
+ * 顯示錯誤碼不會外洩給一般使用者。
+ */
+function featuredWorldsErrorMessage(error: { code?: string; message?: string }): string {
+  if (error.code === "42501") {
+    return "更新失敗:資料庫判定你沒有站務權限";
+  }
+  return `更新失敗(${error.code ?? "unknown"}):${error.message ?? "資料庫錯誤"}`;
+}
+
+/**
  * 整批設定首頁 What's New 要展示的「世界觀卡片」(勾選清單,全部替換)
  * ——跟 updateChapterParticipants 同一套慣例:先刪掉所有 card_type='world'
  * 的列,再依勾選的世界觀清單重新插入,不逐條 diff。不在這裡檢查
@@ -174,14 +187,14 @@ export async function updateFeaturedWorlds(
   const supabase = await createClient();
 
   const wanted = Array.from(new Set(parsed.data));
-  const failMsg = "更新失敗,請確認你是站方管理員";
 
   const { data: existingCards, error: existingError } = await supabase
     .from("site_feature_cards")
     .select("id, world_id")
     .eq("card_type", "world");
   if (existingError) {
-    return { error: failMsg };
+    console.error("updateFeaturedWorlds select", existingError);
+    return { error: featuredWorldsErrorMessage(existingError) };
   }
 
   const keptByWorld = new Map<string, string>();
@@ -202,11 +215,18 @@ export async function updateFeaturedWorlds(
       toAdd.map(({ worldId, i }) => ({
         card_type: "world",
         world_id: worldId,
+        // 世界觀卡片不用標題/內容(顯示時即時讀 worlds),但這兩欄是
+        // migration 040 建表時的 NOT NULL 欄位,不明確給值就會靠資料庫
+        // 預設值——沒有預設值時 insert 直接失敗,畫面上只會看到「不是
+        // 站務」的誤導訊息。
+        label: "",
+        content: "",
         order_index: i,
       })),
     );
     if (insertError) {
-      return { error: failMsg };
+      console.error("updateFeaturedWorlds insert", insertError);
+      return { error: featuredWorldsErrorMessage(insertError) };
     }
   }
 
@@ -218,7 +238,8 @@ export async function updateFeaturedWorlds(
       .update({ order_index: i })
       .eq("id", id);
     if (orderError) {
-      return { error: failMsg };
+      console.error("updateFeaturedWorlds reorder", orderError);
+      return { error: featuredWorldsErrorMessage(orderError) };
     }
   }
 
@@ -228,7 +249,8 @@ export async function updateFeaturedWorlds(
       .delete()
       .in("id", removeIds);
     if (deleteError) {
-      return { error: failMsg };
+      console.error("updateFeaturedWorlds delete", deleteError);
+      return { error: featuredWorldsErrorMessage(deleteError) };
     }
   }
 
