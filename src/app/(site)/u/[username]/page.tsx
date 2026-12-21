@@ -12,7 +12,12 @@ import { FollowButton } from "@/components/FollowButton";
 import { FollowListCard, type FollowProfile } from "@/components/FollowListCard";
 import { UnfollowButton } from "./UnfollowButton";
 import { unwrapRelation, toRelationArray } from "@/lib/unwrapRelation";
-import { SOCIAL_PLATFORMS, isHttpUrl, parseSocialLinks } from "@/lib/socialLinks";
+import {
+  SOCIAL_PLATFORMS,
+  isHttpUrl,
+  parseCustomSocialLinks,
+  parseSocialLinks,
+} from "@/lib/socialLinks";
 import { loadProfilePosts } from "@/lib/actions/profilePosts";
 import { ProfilePostsList } from "@/components/ProfilePostsList";
 import { ProfileMotionGrid, ProfileMotionCard } from "./ProfileMotionGrid";
@@ -247,7 +252,8 @@ export default async function PublicProfilePage({
         {(() => {
           const links = parseSocialLinks(profile.social_links);
           const entries = SOCIAL_PLATFORMS.filter((p) => links[p.key]);
-          if (entries.length === 0) return null;
+          const customLinks = parseCustomSocialLinks(profile.social_links);
+          if (entries.length === 0 && customLinks.length === 0) return null;
           return (
             <div className="mt-3 flex flex-wrap gap-2">
               {entries.map((p) => {
@@ -269,6 +275,29 @@ export default async function PublicProfilePage({
                   >
                     {p.label}：{value}
                   </span>
+                );
+              })}
+              {customLinks.map((link, i) => {
+                const iconUrl = getProfileMediaPublicUrl(link.icon ?? null);
+                return (
+                  <a
+                    key={`custom-${i}`}
+                    href={link.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1 text-xs transition hover:bg-muted"
+                  >
+                    {iconUrl && (
+                      // eslint-disable-next-line @next/next/no-img-element -- public bucket 網址,無法用 next/image 白名單網域
+                      <img
+                        src={iconUrl}
+                        alt=""
+                        loading="lazy"
+                        className="h-4 w-4 rounded-sm object-cover"
+                      />
+                    )}
+                    {link.label}
+                  </a>
                 );
               })}
             </div>

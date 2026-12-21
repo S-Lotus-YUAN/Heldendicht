@@ -13,7 +13,10 @@
 const MAX_DIMENSION = 2400;
 const JPEG_QUALITY = 0.85;
 
-export async function downscaleImageIfNeeded(file: File): Promise<File> {
+export async function downscaleImageIfNeeded(
+  file: File,
+  maxDimension: number = MAX_DIMENSION,
+): Promise<File> {
   if (!file.type.startsWith("image/")) return file;
 
   let bitmap: ImageBitmap;
@@ -25,12 +28,12 @@ export async function downscaleImageIfNeeded(file: File): Promise<File> {
   }
 
   const { width, height } = bitmap;
-  if (width <= MAX_DIMENSION && height <= MAX_DIMENSION) {
+  if (width <= maxDimension && height <= maxDimension) {
     bitmap.close();
     return file;
   }
 
-  const scale = MAX_DIMENSION / Math.max(width, height);
+  const scale = maxDimension / Math.max(width, height);
   const targetWidth = Math.max(1, Math.round(width * scale));
   const targetHeight = Math.max(1, Math.round(height * scale));
 

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { requireUser } from "@/lib/dal";
 import { createClient } from "@/lib/supabase/server";
 import { getProfileMediaPublicUrl } from "@/lib/profileMedia";
-import { parseSocialLinks } from "@/lib/socialLinks";
+import { parseCustomSocialLinks, parseSocialLinks } from "@/lib/socialLinks";
 import { ProfileDetailsForm } from "./ProfileDetailsForm";
 import { ProfileImageForm } from "./ProfileImageForm";
 import { ProfileHeader } from "./ProfileHeader";
@@ -46,6 +46,7 @@ export default async function ProfilePage() {
         username={profile?.username ?? null}
         bio={profile?.bio ?? null}
         socialLinks={parseSocialLinks(profile?.social_links)}
+        customLinks={parseCustomSocialLinks(profile?.social_links)}
       />
     </div>
   );

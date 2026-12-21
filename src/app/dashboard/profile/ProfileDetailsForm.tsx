@@ -2,26 +2,21 @@
 
 import { useActionState } from "react";
 import { updateProfileDetails } from "@/lib/actions/profile";
-import { SOCIAL_PLATFORMS, type SocialLinks } from "@/lib/socialLinks";
-
-const SOCIAL_FIELD_NAME: Record<string, string> = {
-  x: "socialX",
-  instagram: "socialInstagram",
-  plurk: "socialPlurk",
-  discord: "socialDiscord",
-  other: "socialOther",
-};
+import type { CustomSocialLink, SocialLinks } from "@/lib/socialLinks";
+import { SocialLinksEditor } from "./SocialLinksEditor";
 
 export function ProfileDetailsForm({
   displayName,
   username,
   bio,
   socialLinks,
+  customLinks,
 }: {
   displayName: string | null;
   username: string | null;
   bio: string | null;
   socialLinks: SocialLinks;
+  customLinks: CustomSocialLink[];
 }) {
   const [state, formAction, pending] = useActionState(
     updateProfileDetails,
@@ -68,31 +63,7 @@ export function ProfileDetailsForm({
         />
       </div>
 
-      <div className="flex flex-col gap-2">
-        <span className="text-sm font-medium">社群連結(選填,會顯示在公開檔案頁)</span>
-        {SOCIAL_PLATFORMS.map((platform) => (
-          <div key={platform.key} className="flex flex-col gap-1">
-            <label
-              htmlFor={SOCIAL_FIELD_NAME[platform.key]}
-              className="text-xs text-muted-foreground"
-            >
-              {platform.label}
-            </label>
-            <input
-              id={SOCIAL_FIELD_NAME[platform.key]}
-              name={SOCIAL_FIELD_NAME[platform.key]}
-              type={platform.key === "discord" ? "text" : "url"}
-              placeholder={
-                platform.key === "discord"
-                  ? "Discord 使用者名稱 / ID 或 https://"
-                  : "https://"
-              }
-              defaultValue={socialLinks[platform.key] ?? ""}
-              className="rounded-lg border border-border bg-surface px-3 py-2 text-sm"
-            />
-          </div>
-        ))}
-      </div>
+      <SocialLinksEditor socialLinks={socialLinks} customLinks={customLinks} />
 
       {state && "error" in state && (
         <p className="text-sm text-danger">{state.error}</p>

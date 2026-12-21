@@ -1,25 +1,46 @@
 /**
- * 個人檔案頁的外部社群連結——固定幾個已知平台,存成 profiles.social_links
- * 這個 jsonb 欄位(key -> 連結網址),編輯表單跟公開頁面的按鈕列共用同一份
- * 平台清單,不要兩邊各自硬寫一次。
+ * 個人檔案頁的外部社群連結——存成 profiles.social_links 這個 jsonb 欄位,
+ * 編輯表單跟公開頁面的按鈕列共用同一份平台清單,不要兩邊各自硬寫一次。
+ *
+ * jsonb 形狀:
+ *   { [平台 key]: 連結網址, custom?: [{ label, url, icon? }] }
+ * 已知平台沿用原本的「key -> 網址」寫法(舊資料不用遷移);custom 是使用者
+ * 自訂名稱的連結,可以附一張自己上傳的小圖示(存在 profile-media 這個
+ * 公開 bucket,路徑為 `<user id>/social-icon-<時間戳>.<副檔名>`)。
  */
 export const SOCIAL_PLATFORMS = [
-  { key: "x", label: "X (Twitter)" },
-  { key: "instagram", label: "Instagram" },
-  { key: "plurk", label: "Plurk" },
-  { key: "discord", label: "Discord" },
-  { key: "other", label: "其他連結" },
+  { key: "x", label: "X (Twitter)", placeholder: "https://x.com/..." },
+  { key: "instagram", label: "Instagram", placeholder: "https://instagram.com/..." },
+  { key: "threads", label: "Threads", placeholder: "https://www.threads.net/@..." },
+  { key: "facebook", label: "Facebook", placeholder: "https://www.facebook.com/..." },
+  { key: "plurk", label: "Plurk", placeholder: "https://www.plurk.com/..." },
+  { key: "bluesky", label: "Bluesky", placeholder: "https://bsky.app/profile/..." },
+  { key: "discord", label: "Discord", placeholder: "Discord 使用者名稱 / ID 或 https://" },
+  { key: "youtube", label: "YouTube", placeholder: "https://www.youtube.com/@..." },
+  { key: "twitch", label: "Twitch", placeholder: "https://www.twitch.tv/..." },
+  { key: "pixiv", label: "pixiv", placeholder: "https://www.pixiv.net/users/..." },
+  { key: "tumblr", label: "Tumblr", placeholder: "https://....tumblr.com" },
+  { key: "patreon", label: "Patreon", placeholder: "https://www.patreon.com/..." },
+  { key: "kofi", label: "Ko-fi", placeholder: "https://ko-fi.com/..." },
+  { key: "github", label: "GitHub", placeholder: "https://github.com/..." },
+  { key: "website", label: "個人網站", placeholder: "https://..." },
+  { key: "other", label: "其他連結", placeholder: "https://..." },
 ] as const;
 
 export type SocialPlatformKey = (typeof SOCIAL_PLATFORMS)[number]["key"];
 export type SocialLinks = Partial<Record<SocialPlatformKey, string>>;
+
+/** 表單欄位名稱,例如 social_instagram。 */
+export function socialFieldName(key: SocialPlatformKey): string {
+  return `social_${key}`;
+}
 
 export function isHttpUrl(value: string): boolean {
   return /^https?:\/\//i.test(value);
 }
 
 export function parseSocialLinks(value: unknown): SocialLinks {
-  if (!value || typeof value !== "object") return {};
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
   const result: SocialLinks = {};
   for (const { key } of SOCIAL_PLATFORMS) {
     const raw = (value as Record<string, unknown>)[key];
@@ -32,6 +53,39 @@ export function parseSocialLinks(value: unknown): SocialLinks {
       // 個人頁的 Discord 常填使用者名稱或 ID，不強制要是網址
       result[key] = trimmed;
     }
+  }
+  return result;
+}
+
+export const CUSTOM_SOCIAL_LINK_MAX = 5;
+export const CUSTOM_SOCIAL_LABEL_MAX = 20;
+export const SOCIAL_ICON_PATH_PREFIX = "social-icon-";
+
+export type CustomSocialLink = { label: string; url: string; icon?: string };
+
+/** 自訂圖示的 Storage 路徑格式,公開頁面只信任符合這個格式的值。 */
+const SOCIAL_ICON_PATH_PATTERN = /^[0-9a-zA-Z-]+\/social-icon-[0-9a-zA-Z_-]+\.(png|jpg|webp)$/;
+
+export function isSocialIconPath(value: string): boolean {
+  return SOCIAL_ICON_PATH_PATTERN.test(value);
+}
+
+export function parseCustomSocialLinks(value: unknown): CustomSocialLink[] {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return [];
+  const list = (value as Record<string, unknown>).custom;
+  if (!Array.isArray(list)) return [];
+  const result: CustomSocialLink[] = [];
+  for (const item of list) {
+    if (result.length >= CUSTOM_SOCIAL_LINK_MAX) break;
+    if (!item || typeof item !== "object") continue;
+    const { label, url, icon } = item as Record<string, unknown>;
+    if (typeof label !== "string" || typeof url !== "string") continue;
+    const trimmedLabel = label.trim().slice(0, CUSTOM_SOCIAL_LABEL_MAX);
+    const trimmedUrl = url.trim();
+    if (!trimmedLabel || !isHttpUrl(trimmedUrl)) continue;
+    const link: CustomSocialLink = { label: trimmedLabel, url: trimmedUrl };
+    if (typeof icon === "string" && isSocialIconPath(icon)) link.icon = icon;
+    result.push(link);
   }
   return result;
 }

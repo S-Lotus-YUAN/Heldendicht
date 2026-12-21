@@ -2,6 +2,8 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   isHttpUrl,
+  isSocialIconPath,
+  parseCustomSocialLinks,
   parseSocialLinks,
   parseWorldSocialLinks,
   resolveWorldSocialHref,
@@ -58,5 +60,41 @@ describe("socialLinks", () => {
       "https://instagram.com/custom",
     );
     assert.equal(resolveWorldSocialHref("discord", "not-a-url"), null);
+  });
+});
+
+describe("customSocialLinks", () => {
+  it("parseCustomSocialLinks 只保留合法的自訂連結與圖示路徑", () => {
+    const parsed = parseCustomSocialLinks({
+      x: "https://x.com/test",
+      custom: [
+        { label: " 我的商店 ", url: "https://shop.example", icon: "abc-123/social-icon-1700000000000.png" },
+        { label: "壞圖示", url: "https://ok.example", icon: "../someone-else/avatar_path-1.png" },
+        { label: "危險", url: "javascript:alert(1)" },
+        { label: "", url: "https://empty-label.example" },
+        "not an object",
+      ],
+    });
+
+    assert.deepEqual(parsed, [
+      { label: "我的商店", url: "https://shop.example", icon: "abc-123/social-icon-1700000000000.png" },
+      { label: "壞圖示", url: "https://ok.example" },
+    ]);
+    assert.deepEqual(parseCustomSocialLinks({ x: "https://x.com/a" }), []);
+    assert.deepEqual(parseCustomSocialLinks(null), []);
+  });
+
+  it("parseSocialLinks 不會把 custom 陣列當成平台連結,並支援新增的平台", () => {
+    assert.deepEqual(
+      parseSocialLinks({ threads: "https://www.threads.net/@a", custom: [{ label: "a", url: "https://a" }] }),
+      { threads: "https://www.threads.net/@a" },
+    );
+  });
+
+  it("isSocialIconPath 拒絕路徑遍歷與非圖片副檔名", () => {
+    assert.equal(isSocialIconPath("u1/social-icon-1.webp"), true);
+    assert.equal(isSocialIconPath("u1/../social-icon-1.webp"), false);
+    assert.equal(isSocialIconPath("u1/social-icon-1.svg"), false);
+    assert.equal(isSocialIconPath("u1/avatar_path-1.png"), false);
   });
 });

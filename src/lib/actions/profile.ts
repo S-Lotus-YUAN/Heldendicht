@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import * as z from "zod";
 import { createClient } from "@/lib/supabase/server";
+import type { Json } from "@/lib/supabase/database.types";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireUser } from "@/lib/dal";
 import {
@@ -11,7 +12,16 @@ import {
   PROFILE_MEDIA_ALLOWED_TYPES,
 } from "@/lib/profileMedia";
 import { isOwnedStoragePath } from "@/lib/storagePath";
-import { createSignedUploadTicket } from "@/lib/storageUpload";
+import { createSignedUploadTicket, removeStorageObjects } from "@/lib/storageUpload";
+import {
+  SOCIAL_PLATFORMS,
+  SOCIAL_ICON_PATH_PREFIX,
+  CUSTOM_SOCIAL_LINK_MAX,
+  CUSTOM_SOCIAL_LABEL_MAX,
+  socialFieldName,
+  parseCustomSocialLinks,
+  type CustomSocialLink,
+} from "@/lib/socialLinks";
 
 export type ProfileFormState =
   | { error: string }
@@ -41,14 +51,48 @@ const UpdateProfileSchema = z.object({
   displayName: z.string().trim().max(50, { error: "暱稱最多 50 字" }),
   username: z.union([UsernameSchema, z.literal("")]),
   bio: z.string().trim().max(1000, { error: "自我介紹最多 1000 字" }),
-  socialX: SocialUrlSchema,
-  socialInstagram: SocialUrlSchema,
-  socialPlurk: SocialUrlSchema,
-  socialDiscord: DiscordFieldSchema,
-  socialOther: SocialUrlSchema,
 });
 
-/** 更新個人頁面的暱稱/網址代號/自我介紹。 */
+function platformSchema(key: (typeof SOCIAL_PLATFORMS)[number]["key"]) {
+  return key === "discord" ? DiscordFieldSchema : SocialUrlSchema;
+}
+
+const SOCIAL_ICON_MAX_BYTES = 1024 * 1024;
+
+/** 讀表單裡的自訂連結列(customLabel / customUrl / customIcon 三個同長度的重複欄位)。 */
+function readCustomLinks(
+  formData: FormData,
+  userId: string,
+): { links: CustomSocialLink[] } | { error: string } {
+  const labels = formData.getAll("customLabel").map((v) => (typeof v === "string" ? v.trim() : ""));
+  const urls = formData.getAll("customUrl").map((v) => (typeof v === "string" ? v.trim() : ""));
+  const icons = formData.getAll("customIcon").map((v) => (typeof v === "string" ? v.trim() : ""));
+
+  const links: CustomSocialLink[] = [];
+  for (let i = 0; i < labels.length; i++) {
+    const label = labels[i] ?? "";
+    const url = urls[i] ?? "";
+    const icon = icons[i] ?? "";
+    if (!label && !url) continue; // 整列空白就當作沒填
+    if (!label) return { error: "自訂連結請填寫顯示名稱" };
+    if (label.length > CUSTOM_SOCIAL_LABEL_MAX) {
+      return { error: `自訂連結名稱最多 ${CUSTOM_SOCIAL_LABEL_MAX} 字` };
+    }
+    if (!SocialUrlSchema.safeParse(url).success || !url) {
+      return { error: `「${label}」請輸入有效的網址(需包含 http:// 或 https://)` };
+    }
+    if (icon && !isOwnedStoragePath(icon, `${userId}/${SOCIAL_ICON_PATH_PREFIX}`)) {
+      return { error: "無效的圖示路徑,請重新上傳" };
+    }
+    links.push(icon ? { label, url, icon } : { label, url });
+  }
+  if (links.length > CUSTOM_SOCIAL_LINK_MAX) {
+    return { error: `自訂連結最多 ${CUSTOM_SOCIAL_LINK_MAX} 個` };
+  }
+  return { links };
+}
+
+/** 更新個人頁面的暱稱/網址代號/自我介紹/社群連結。 */
 export async function updateProfileDetails(
   _prevState: ProfileFormState,
   formData: FormData,
@@ -59,31 +103,43 @@ export async function updateProfileDetails(
     displayName: formData.get("displayName") ?? "",
     username: formData.get("username") ?? "",
     bio: formData.get("bio") ?? "",
-    socialX: formData.get("socialX") ?? "",
-    socialInstagram: formData.get("socialInstagram") ?? "",
-    socialPlurk: formData.get("socialPlurk") ?? "",
-    socialDiscord: formData.get("socialDiscord") ?? "",
-    socialOther: formData.get("socialOther") ?? "",
   });
   if (!parsed.success) {
     return { fieldErrors: parsed.error.flatten().fieldErrors };
   }
 
-  const socialLinks: Record<string, string> = {};
-  if (parsed.data.socialX) socialLinks.x = parsed.data.socialX;
-  if (parsed.data.socialInstagram) socialLinks.instagram = parsed.data.socialInstagram;
-  if (parsed.data.socialPlurk) socialLinks.plurk = parsed.data.socialPlurk;
-  if (parsed.data.socialDiscord) socialLinks.discord = parsed.data.socialDiscord;
-  if (parsed.data.socialOther) socialLinks.other = parsed.data.socialOther;
+  const socialLinks: Record<string, unknown> = {};
+  const socialErrors: Record<string, string[]> = {};
+  for (const { key } of SOCIAL_PLATFORMS) {
+    const result = platformSchema(key).safeParse(formData.get(socialFieldName(key)) ?? "");
+    if (!result.success) {
+      socialErrors[key] = result.error.issues.map((issue) => issue.message);
+    } else if (result.data) {
+      socialLinks[key] = result.data;
+    }
+  }
+  if (Object.keys(socialErrors).length > 0) {
+    return { fieldErrors: socialErrors };
+  }
+
+  const custom = readCustomLinks(formData, user.id);
+  if ("error" in custom) return { error: custom.error };
+  if (custom.links.length > 0) socialLinks.custom = custom.links;
 
   const supabase = await createClient();
+  const { data: before } = await supabase
+    .from("profiles")
+    .select("social_links")
+    .eq("id", user.id)
+    .maybeSingle();
+
   const { error } = await supabase
     .from("profiles")
     .update({
       display_name: parsed.data.displayName || null,
       username: parsed.data.username || null,
       bio: parsed.data.bio || null,
-      social_links: socialLinks,
+      social_links: socialLinks as Json,
     })
     .eq("id", user.id);
 
@@ -94,12 +150,50 @@ export async function updateProfileDetails(
     return { error: "更新失敗,請稍後再試" };
   }
 
+  // 被拿掉或換掉的自訂圖示順手從 Storage 清掉,只刪自己前綴底下的檔案。
+  const keptIcons = new Set(custom.links.map((l) => l.icon).filter(Boolean));
+  const staleIcons = parseCustomSocialLinks(before?.social_links)
+    .map((l) => l.icon)
+    .filter(
+      (icon): icon is string =>
+        !!icon &&
+        !keptIcons.has(icon) &&
+        isOwnedStoragePath(icon, `${user.id}/${SOCIAL_ICON_PATH_PREFIX}`),
+    );
+  await removeStorageObjects(PROFILE_MEDIA_BUCKET, staleIcons);
+
   revalidatePath("/dashboard/profile");
   revalidatePath("/dashboard/profile/security");
   revalidatePath("/dashboard/profile/worlds");
   revalidatePath("/dashboard/profile/personas");
   if (parsed.data.username) revalidatePath(`/u/${parsed.data.username}`);
   return undefined;
+}
+
+/**
+ * 自訂社群連結的小圖示:跟頭貼同一套兩段式簽名上傳,但只簽票券、不寫回
+ * 資料庫——圖示路徑會先放在表單的隱藏欄位,按「儲存」時才跟其他社群連結
+ * 一起寫進 profiles.social_links。
+ */
+export async function createSocialIconUploadTicket(
+  contentType: string,
+  fileSize: number,
+): Promise<UploadTicketResult> {
+  const user = await requireUser();
+
+  if (fileSize <= 0) {
+    return { error: "請選擇一張圖片" };
+  }
+  if (fileSize > SOCIAL_ICON_MAX_BYTES) {
+    return { error: "圖示不能超過 1MB" };
+  }
+  const ext = PROFILE_MEDIA_ALLOWED_TYPES[contentType];
+  if (!ext) {
+    return { error: "只接受 PNG / JPEG / WebP 圖片" };
+  }
+
+  const path = `${user.id}/${SOCIAL_ICON_PATH_PREFIX}${Date.now()}.${ext}`;
+  return createSignedUploadTicket(PROFILE_MEDIA_BUCKET, path);
 }
 
 /**
