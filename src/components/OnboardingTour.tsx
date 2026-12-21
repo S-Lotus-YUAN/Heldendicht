@@ -2,14 +2,19 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { getTourWorld, type TourWorld } from "@/lib/actions/tour";
 import {
   CH1_STEPS,
-  CH2_CREATOR_STEPS,
-  CH2_PARTICIPANT_STEPS,
+  CH2_STEPS,
+  CH3_CREATOR_STEPS,
+  CH3_PARTICIPANT_STEPS,
   CHECKLIST_DEFS,
+  CHAPTER_TITLES,
+  CHAPTER_SUBTITLES,
   type ChecklistKey,
+  type TourChapterNumber,
   type TourRole,
   type TourRuntimeContext,
   type TourStep,
@@ -37,18 +42,20 @@ const SPOTLIGHT_PADDING = 8;
 const TOOLTIP_WIDTH = 288;
 const TOOLTIP_GAP = 12;
 const VIEWPORT_MARGIN = 16;
-const FIND_RETRY_MS = 150;
+const FIND_RETRY_MS = 90;
 const FIND_MAX_ATTEMPTS = 20;
 
-type StepPhase = { chapter: 1 | 2; index: number };
-type Phase = "idle" | "intro" | "checkpoint" | "ch2-role" | "outro" | StepPhase;
+type StepPhase = { chapter: TourChapterNumber; index: number };
+// "chapter-select"——遊戲新手教學常見的「章節選單」,可以隨時點進任何
+// 一篇、重看已經看過的篇章,取代原本「只能從頭依序往下走」的線性流程。
+// "checkpoint1"——點第②篇但還沒登入時的提示卡,導去註冊。
+// "role-select"——點第③篇但還沒選過身份時的提示卡。
+type Phase = "idle" | "chapter-select" | "checkpoint1" | "role-select" | "outro" | StepPhase;
 
 type PersistedState = {
   dismissed: boolean;
   phase: Phase;
   userRole: TourRole | null;
-  chapter2Pending: boolean;
-  chapter2Started: boolean;
   createdWorldSlug: string | null;
   // undefined = 還沒抓過;null = 抓過但整站目前沒有公開世界觀。
   tourWorld?: TourWorld | null;
@@ -61,8 +68,6 @@ function emptyState(): PersistedState {
     dismissed: false,
     phase: "idle",
     userRole: null,
-    chapter2Pending: false,
-    chapter2Started: false,
     createdWorldSlug: null,
     tourWorld: undefined,
     checklist: {},
@@ -81,9 +86,10 @@ function loadState(key: string): PersistedState {
   }
 }
 
-function getSteps(chapter: 1 | 2, role: TourRole | null): TourStep[] {
+function getSteps(chapter: TourChapterNumber, role: TourRole | null): TourStep[] {
   if (chapter === 1) return CH1_STEPS;
-  return role === "participant" ? CH2_PARTICIPANT_STEPS : CH2_CREATOR_STEPS;
+  if (chapter === 2) return CH2_STEPS;
+  return role === "participant" ? CH3_PARTICIPANT_STEPS : CH3_CREATOR_STEPS;
 }
 
 function isStepPhase(phase: Phase): phase is StepPhase {
@@ -91,11 +97,15 @@ function isStepPhase(phase: Phase): phase is StepPhase {
 }
 
 /**
- * 全站新手導覽——取代原本只在首頁、只有兩步的版本。現在分成「探索與
- * 社交」「建立與協作」兩篇,中間有檢查點,第二篇開頭問一次身份(創作者
- * /參與者),跨真實頁面導覽(首頁→真的一個公開世界觀→私訊→後台),
- * 第二篇創作者路線甚至會真的陪使用者送出一次「建立世界觀」表單、在
- * 新世界觀頁面自動接著繼續。細節見 steps.ts 的註解。
+ * 全站新手導覽——三篇可以各自獨立點進去看的章節,像遊戲新手教學的章節
+ * 選單一樣,不強迫使用者照順序從頭走到尾:
+ *   ①「首頁與公開世界觀」——不用登入就能逛完。
+ *   ②「註冊與社交」——需要登入(沒登入點進去會先提示去註冊),帶看
+ *      追蹤、動態牆、私訊、通知這些社交功能。
+ *   ③「建立與協作」——先選身份(創作者/參與者),創作者路線會真的陪
+ *      使用者送出一次「建立世界觀」表單,但隨時可以按「跳過這步」不被
+ *      卡住。
+ * 細節見 steps.ts 的註解。
  *
  * 掛在 RootLayout(見 layout.tsx),不是只掛在首頁——這樣元件實例在
  * client-side 轉場之間不會被卸載,跨頁的導覽狀態才能直接留在 React
@@ -119,7 +129,7 @@ export function OnboardingTour({
   const [state, setState] = useState<PersistedState>(() => {
     if (typeof window === "undefined") return loadState(storageKey);
     const forced = new URLSearchParams(window.location.search).get(FORCE_QUERY_PARAM) === "1";
-    return forced ? { ...emptyState(), phase: "intro" } : loadState(storageKey);
+    return forced ? { ...emptyState(), phase: "chapter-select" } : loadState(storageKey);
   });
   const [rect, setRect] = useState<DOMRect | null>(null);
   const [widgetCollapsed, setWidgetCollapsed] = useState(false);
@@ -160,53 +170,45 @@ export function OnboardingTour({
     }
   }, [state, storageKey]);
 
-  // 像第一次造訪那樣,掛載後過一下子自動跳出導覽——跟原本兩步版的行為
+  // 像第一次造訪那樣,掛載後過一下子自動跳出章節選單——跟原本的行為
   // 一致。`?tour=1` 強制重來的情況下,上面 useState 的惰性初始值已經把
-  // phase 設成 "intro",這裡的檢查自然就不會再觸發一次。
+  // phase 設成 "chapter-select",這裡的檢查自然就不會再觸發一次。
   useEffect(() => {
     const t = setTimeout(() => {
-      setState((s) => (!s.dismissed && s.phase === "idle" ? { ...s, phase: "intro" } : s));
+      setState((s) => (!s.dismissed && s.phase === "idle" ? { ...s, phase: "chapter-select" } : s));
     }, 700);
     return () => clearTimeout(t);
   }, []);
 
-  function goToStep(chapter: 1 | 2, index: number) {
+  function goToStep(chapter: TourChapterNumber, index: number) {
     setState((s) => ({ ...s, phase: { chapter, index } }));
   }
 
-  function beginChapter1() {
-    setState((s) => ({ ...s, phase: { chapter: 1, index: 0 } }));
+  function showChapterSelect() {
+    setRect(null);
+    setState((s) => ({ ...s, phase: "chapter-select" }));
   }
 
-  function showCheckpoint() {
+  function enterChapter(chapter: TourChapterNumber) {
     setRect(null);
-    setState((s) => ({ ...s, phase: "checkpoint" }));
-  }
-
-  function showCh2RoleSelect() {
-    setRect(null);
-    setState((s) => {
-      if (s.userRole) {
-        return { ...s, phase: { chapter: 2, index: 0 }, chapter2Started: true, chapter2Pending: false };
-      }
-      return { ...s, phase: "ch2-role" };
-    });
+    if (chapter === 2 && !currentUserId) {
+      setState((s) => ({ ...s, phase: "checkpoint1" }));
+      return;
+    }
+    if (chapter === 3 && !state.userRole) {
+      setState((s) => ({ ...s, phase: "role-select" }));
+      return;
+    }
+    setState((s) => ({
+      ...s,
+      phase: { chapter, index: 0 },
+      checklist: chapter === 2 ? { ...s.checklist, signup: true } : s.checklist,
+    }));
   }
 
   function chooseRole(role: TourRole) {
     setRect(null);
-    setState((s) => ({
-      ...s,
-      userRole: role,
-      phase: { chapter: 2, index: 0 },
-      chapter2Started: true,
-      chapter2Pending: false,
-    }));
-  }
-
-  function deferChapter2() {
-    setRect(null);
-    setState((s) => ({ ...s, phase: "idle", dismissed: true, chapter2Pending: true }));
+    setState((s) => ({ ...s, userRole: role, phase: { chapter: 3, index: 0 } }));
   }
 
   function nextStep() {
@@ -222,10 +224,6 @@ export function OnboardingTour({
   function closeTour() {
     setRect(null);
     setState((s) => ({ ...s, phase: "idle", dismissed: true }));
-  }
-
-  function skipToChapter2() {
-    showCh2RoleSelect();
   }
 
   function setChecklist(key: ChecklistKey, done: boolean) {
@@ -254,8 +252,8 @@ export function OnboardingTour({
       const steps = getSteps(chapter, state.userRole);
       if (index < 0) return;
       if (index >= steps.length) {
-        if (chapter === 1) showCheckpoint();
-        else finishTour();
+        if (chapter === 3) finishTour();
+        else showChapterSelect();
         return;
       }
       const step = steps[index];
@@ -322,7 +320,7 @@ export function OnboardingTour({
         }
         // 還在等使用者自己填表送出——不用找元素重試迴圈,目標按鈕一定在
         // 這一頁上,直接定位,渲染端會用 step.waitForCreation 切換成
-        // 「沒有下一步按鈕」的等待樣式。
+        // 「沒有下一步按鈕,改成跳過這步」的等待樣式。
         const el = findVisibleStepElement(step.selector);
         setRect(el?.getBoundingClientRect() ?? null);
         return;
@@ -333,6 +331,9 @@ export function OnboardingTour({
         if (cancelled) return;
         const el = findVisibleStepElement(step.selector);
         if (el) {
+          // 自動把畫面捲到目標元素置中,不用使用者自己找聚光燈框在哪裡
+          // ——block/inline 都用 "center",大螢幕橫向也會自動置中。
+          el.scrollIntoView({ behavior: shouldReduceMotion ? "auto" : "smooth", block: "center", inline: "center" });
           setRect(el.getBoundingClientRect());
           if (step.checklistItem) setChecklist(step.checklistItem, true);
           return;
@@ -387,9 +388,14 @@ export function OnboardingTour({
   const stepText = activeStep ? activeStep.textByRole?.[state.userRole ?? "creator"] ?? activeStep.text : "";
   const stepIndex = isStepPhase(state.phase) ? state.phase.index : 0;
   const stepCount = isStepPhase(state.phase) ? getSteps(state.phase.chapter, state.userRole).length : 0;
-  const chapterLabel = isStepPhase(state.phase) ? (state.phase.chapter === 1 ? "① 探索與社交" : "② 建立與協作") : "";
+  const activeChapter = isStepPhase(state.phase) ? state.phase.chapter : null;
+  const chapterLabel = activeChapter ? CHAPTER_TITLES[activeChapter] : "";
+  const isLastStep = stepIndex + 1 >= stepCount;
+  const nextLabel = isLastStep ? (activeChapter === 3 ? "完成導覽" : "完成本篇") : "下一步";
 
-  const transition = shouldReduceMotion ? { duration: 0 } : { type: "spring" as const, stiffness: 300, damping: 30 };
+  // 加快回應速度:改用固定時長的 tween,不用彈簧效果的「過沖再回彈」
+  // ——使用者會覺得框跟著元素移動是「馬上到位」,不是悠悠晃過去。
+  const transition = shouldReduceMotion ? { duration: 0 } : { type: "tween" as const, duration: 0.15, ease: "easeOut" as const };
 
   let showAbove = false;
   let tooltipLeft = 0;
@@ -405,12 +411,10 @@ export function OnboardingTour({
 
   // 注意:這裡故意不用 state.dismissed——有些人一開始就點「略過,我自己
   // 摸索」,什麼進度都還沒有,不該因為「導覽視窗被關過一次」就從此一直
-  // 浮著任務清單。真的有進度(勾過幾項、或先休息打算回來繼續第二篇)
-  // 或導覽視窗現在開著,才需要顯示;想徹底不看清單的人可以直接在清單上
-  // 按「不用再提醒」(widgetDismissed)。
+  // 浮著任務清單。真的有進度(勾過幾項任務,或導覽視窗現在開著)才需要
+  // 顯示;想徹底不看清單的人可以直接在清單上按「不用再提醒」(widgetDismissed)。
   const hasEngaged =
-    !state.widgetDismissed &&
-    (state.phase !== "idle" || state.chapter2Pending || Object.values(state.checklist).some(Boolean));
+    !state.widgetDismissed && (state.phase !== "idle" || Object.values(state.checklist).some(Boolean));
 
   return (
     <>
@@ -452,18 +456,27 @@ export function OnboardingTour({
             <p className="mt-1 font-semibold">{stepTitle}</p>
             <p className="mt-1 text-sm text-muted-foreground">{stepText}</p>
             <div className="mt-3 flex items-center justify-between gap-2">
-              <button type="button" onClick={closeTour} className="text-sm text-muted-foreground underline">
+              <button type="button" onClick={showChapterSelect} className="text-sm text-muted-foreground underline">
                 跳過導覽
               </button>
-              {!activeStep.waitForCreation && (
-                <button
-                  type="button"
-                  onClick={nextStep}
-                  className="btn-ink rounded-lg bg-primary px-3 py-1 text-sm text-primary-foreground hover:bg-primary-hover"
-                >
-                  {stepIndex + 1 >= stepCount ? (isStepPhase(state.phase) && state.phase.chapter === 1 ? "下一篇" : "完成") : "下一步"}
-                </button>
-              )}
+              <div className="flex items-center gap-2">
+                {/* 建立世界觀那一步沒有強迫一定要送出表單才能繼續——
+                    隨時可以「跳過這步」直接往下看,不卡住整趟導覽。 */}
+                {activeStep.waitForCreation && (
+                  <button type="button" onClick={nextStep} className="text-sm text-muted-foreground underline">
+                    跳過這步
+                  </button>
+                )}
+                {!activeStep.waitForCreation && (
+                  <button
+                    type="button"
+                    onClick={nextStep}
+                    className="btn-ink rounded-lg bg-primary px-3 py-1 text-sm text-primary-foreground hover:bg-primary-hover"
+                  >
+                    {nextLabel}
+                  </button>
+                )}
+              </div>
             </div>
           </motion.div>
         )}
@@ -482,46 +495,52 @@ export function OnboardingTour({
         )}
       </AnimatePresence>
 
-      <TourFullcard show={state.phase === "intro"}>
+      <TourFullcard show={state.phase === "chapter-select"} wide>
         <span className="text-3xl">🗺️</span>
         <h2 className="text-lg font-semibold">歡迎來到 Heldendicht</h2>
         <p className="text-sm text-muted-foreground">
-          這趟導覽分成兩篇:先看「探索與社交」,看完可以選擇休息,或接著走「建立與協作」篇,學怎麼自己動手創作。已經很熟悉怎麼逛網站的話,也可以直接跳到第二篇。
+          導覽分成三篇,點一篇開始,看完也可以隨時回來點別篇——不用照順序走完。
         </p>
-        <div className="flex flex-wrap items-center justify-center gap-2">
-          <button type="button" onClick={beginChapter1} className="btn-ink rounded-lg bg-primary px-4 py-2 text-base text-primary-foreground hover:bg-primary-hover">
-            開始「探索與社交」篇
-          </button>
-          <button type="button" onClick={skipToChapter2} className="btn-ink rounded-lg border border-border px-4 py-2 text-base hover:bg-muted">
-            直接看「建立與協作」篇
-          </button>
+        <div className="mt-1 flex w-full flex-col gap-2">
+          {([1, 2, 3] as const).map((chapterNum) => (
+            <ChapterTile
+              key={chapterNum}
+              chapterNum={chapterNum}
+              checklist={state.checklist}
+              locked={chapterNum === 2 && !currentUserId}
+              onClick={() => enterChapter(chapterNum)}
+            />
+          ))}
         </div>
         <button type="button" onClick={closeTour} className="text-sm text-muted-foreground underline">
           略過,我自己摸索
         </button>
       </TourFullcard>
 
-      <TourFullcard show={state.phase === "checkpoint"}>
-        <span className="text-3xl">🧭</span>
-        <h2 className="text-lg font-semibold">「探索與社交」篇完成!</h2>
+      <TourFullcard show={state.phase === "checkpoint1"}>
+        <span className="text-3xl">🔑</span>
+        <h2 className="text-lg font-semibold">先註冊,才能繼續「{CHAPTER_TITLES[2]}」</h2>
         <p className="text-sm text-muted-foreground">
-          接下來是「建立與協作」篇,帶你看怎麼建立自己的世界觀、邀請人一起共編。要現在繼續,還是先休息?
+          追蹤、動態牆、私訊、通知都需要帳號。先去註冊,回來之後再從章節選單點進這一篇。
         </p>
         <div className="flex flex-wrap items-center justify-center gap-2">
-          <button type="button" onClick={showCh2RoleSelect} className="btn-ink rounded-lg bg-primary px-4 py-2 text-base text-primary-foreground hover:bg-primary-hover">
-            繼續「建立與協作」篇
-          </button>
-          <button type="button" onClick={deferChapter2} className="btn-ink rounded-lg border border-border px-4 py-2 text-base hover:bg-muted">
-            先休息,之後再繼續
+          <Link
+            href="/signup"
+            className="btn-ink rounded-lg bg-primary px-4 py-2 text-base text-primary-foreground hover:bg-primary-hover"
+          >
+            前往註冊
+          </Link>
+          <button type="button" onClick={showChapterSelect} className="btn-ink rounded-lg border border-border px-4 py-2 text-base hover:bg-muted">
+            返回章節選單
           </button>
         </div>
       </TourFullcard>
 
-      <TourFullcard show={state.phase === "ch2-role"}>
+      <TourFullcard show={state.phase === "role-select"}>
         <span className="text-3xl">🎭</span>
         <h2 className="text-lg font-semibold">你現在比較想⋯</h2>
         <p className="text-sm text-muted-foreground">
-          「建立與協作」篇接下來的內容,創作者跟參與者會看到不太一樣的重點,選一個最符合你現在狀態的。
+          「{CHAPTER_TITLES[3]}」接下來的內容,創作者跟參與者會看到不太一樣的重點,選一個最符合你現在狀態的。
         </p>
         <div className="flex flex-wrap items-center justify-center gap-2">
           <button
@@ -539,13 +558,16 @@ export function OnboardingTour({
             我主要想參與/共編別人的
           </button>
         </div>
+        <button type="button" onClick={showChapterSelect} className="text-sm text-muted-foreground underline">
+          返回章節選單
+        </button>
       </TourFullcard>
 
       <TourFullcard show={state.phase === "outro"}>
         <span className="text-3xl">🎉</span>
-        <h2 className="text-lg font-semibold">兩篇都導覽完成!</h2>
+        <h2 className="text-lg font-semibold">三篇都導覽完成!</h2>
         <p className="text-sm text-muted-foreground">
-          基本操作都走過一遍了。左下角的「新手任務清單」會留著,提醒你還有哪些任務沒完成。
+          基本操作都走過一遍了。左下角的「新手任務清單」會留著,提醒你還有哪些任務沒完成,也可以隨時從那裡回到章節選單重看。
         </p>
         <button type="button" onClick={closeTour} className="btn-ink rounded-lg bg-primary px-4 py-2 text-base text-primary-foreground hover:bg-primary-hover">
           關閉導覽
@@ -557,9 +579,7 @@ export function OnboardingTour({
           checklist={state.checklist}
           collapsed={widgetCollapsed}
           onToggleCollapsed={() => setWidgetCollapsed((v) => !v)}
-          chapter2Pending={state.chapter2Pending}
-          chapter2Started={state.chapter2Started}
-          onResumeChapter2={showCh2RoleSelect}
+          onShowChapterSelect={showChapterSelect}
           onDismiss={dismissWidget}
         />
       )}
@@ -567,7 +587,38 @@ export function OnboardingTour({
   );
 }
 
-function TourFullcard({ show, children }: { show: boolean; children: React.ReactNode }) {
+function ChapterTile({
+  chapterNum,
+  checklist,
+  locked,
+  onClick,
+}: {
+  chapterNum: TourChapterNumber;
+  checklist: Partial<Record<ChecklistKey, boolean>>;
+  locked: boolean;
+  onClick: () => void;
+}) {
+  const def = CHECKLIST_DEFS[chapterNum];
+  const done = def.items.filter((i) => checklist[i.key]).length;
+  const complete = done === def.items.length;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex w-full flex-col gap-1 rounded-lg border border-border bg-background p-3 text-left transition hover:-translate-y-0.5 hover:border-primary hover:shadow-md"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-semibold">{CHAPTER_TITLES[chapterNum]}</span>
+        <span className="shrink-0 text-xs text-muted-foreground">
+          {complete ? "✓ 已完成" : locked ? "🔒 需要先註冊" : `${done}/${def.items.length}`}
+        </span>
+      </div>
+      <p className="text-xs text-muted-foreground">{CHAPTER_SUBTITLES[chapterNum]}</p>
+    </button>
+  );
+}
+
+function TourFullcard({ show, wide, children }: { show: boolean; wide?: boolean; children: React.ReactNode }) {
   return (
     <AnimatePresence>
       {show && (
@@ -580,7 +631,7 @@ function TourFullcard({ show, children }: { show: boolean; children: React.React
           <motion.div
             role="dialog"
             aria-modal
-            className="flex max-w-sm flex-col items-center gap-3 rounded-lg border border-border bg-surface p-6 text-center shadow-lg"
+            className={`flex ${wide ? "max-w-md" : "max-w-sm"} flex-col items-center gap-3 rounded-lg border border-border bg-surface p-6 text-center shadow-lg`}
             initial={{ opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.97 }}
@@ -597,21 +648,17 @@ function OnboardingChecklistWidget({
   checklist,
   collapsed,
   onToggleCollapsed,
-  chapter2Pending,
-  chapter2Started,
-  onResumeChapter2,
+  onShowChapterSelect,
   onDismiss,
 }: {
   checklist: Partial<Record<ChecklistKey, boolean>>;
   collapsed: boolean;
   onToggleCollapsed: () => void;
-  chapter2Pending: boolean;
-  chapter2Started: boolean;
-  onResumeChapter2: () => void;
+  onShowChapterSelect: () => void;
   onDismiss: () => void;
 }) {
   const totalDone = Object.values(checklist).filter(Boolean).length;
-  const totalAll = CHECKLIST_DEFS[1].items.length + CHECKLIST_DEFS[2].items.length;
+  const totalAll = CHECKLIST_DEFS[1].items.length + CHECKLIST_DEFS[2].items.length + CHECKLIST_DEFS[3].items.length;
 
   return (
     <div
@@ -644,7 +691,14 @@ function OnboardingChecklistWidget({
       </div>
       {!collapsed && (
         <div className="flex flex-col gap-3 overflow-y-auto p-3">
-          {([1, 2] as const).map((chapterNum) => {
+          <button
+            type="button"
+            onClick={onShowChapterSelect}
+            className="w-fit text-xs font-semibold text-badge-info-fg underline decoration-badge-info-fg/50"
+          >
+            🗺 查看章節選單
+          </button>
+          {([1, 2, 3] as const).map((chapterNum) => {
             const def = CHECKLIST_DEFS[chapterNum];
             const done = def.items.filter((i) => checklist[i.key]).length;
             const pct = Math.round((done / def.items.length) * 100);
@@ -659,14 +713,6 @@ function OnboardingChecklistWidget({
                 <div className="h-1.5 overflow-hidden rounded-full bg-muted">
                   <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${pct}%` }} />
                 </div>
-                {chapterNum === 2 && chapter2Pending && !chapter2Started && (
-                  <div className="flex items-center justify-between gap-2 rounded-lg border border-primary/40 bg-primary/5 px-2 py-1.5 text-xs">
-                    <span>還沒開始這篇</span>
-                    <button type="button" onClick={onResumeChapter2} className="font-semibold text-primary underline">
-                      ▶ 繼續導覽
-                    </button>
-                  </div>
-                )}
                 {def.items.map((item) => {
                   const isDone = Boolean(checklist[item.key]);
                   return (

@@ -115,6 +115,7 @@ export default async function DashboardPage() {
       <nav aria-label="快速入口" className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Link
           href="/dashboard/feed"
+          data-tour="feed-card"
           className="flex flex-col gap-1 rounded-lg border border-border bg-surface p-4 hover:border-primary"
         >
           <span className="font-medium">📰 動態</span>

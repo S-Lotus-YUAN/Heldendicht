@@ -5,10 +5,11 @@ export type TourRole = "creator" | "participant";
 export type ChecklistKey =
   | "explore"
   | "directory"
-  | "follow"
-  | "signup"
-  | "messages"
   | "theme"
+  | "signup"
+  | "follow"
+  | "feed"
+  | "messages"
   | "create"
   | "announce"
   | "invite";
@@ -40,13 +41,19 @@ export type TourStep = {
   /**
    * 標記「建立世界觀」表單那一步——沒有「下一步」按鈕,導覽引擎改成
    * 監看網址,等使用者真的送出表單、頁面轉址到新世界觀首頁(?new=1)
-   * 才自動接著繼續,見 OnboardingTour.tsx 的 waitForCreation 處理。
+   * 才自動接著繼續,見 OnboardingTour.tsx 的 waitForCreation 處理。就算
+   * 這樣,使用者還是可以按「跳過這步」直接結束導覽,不強迫一定要送出
+   * 表單才能繼續看完整趟導覽。
    */
   waitForCreation?: boolean;
   widgetTarget?: boolean;
 };
 
-/** 第一篇「探索與社交」——不分身份,所有人看到的內容一樣。 */
+export type TourChapterNumber = 1 | 2 | 3;
+
+/**
+ * 第①篇「首頁與公開世界觀」——不需要登入就能看的部分,訪客也能走完整篇。
+ */
 export const CH1_STEPS: TourStep[] = [
   {
     id: "explore-worlds",
@@ -73,14 +80,22 @@ export const CH1_STEPS: TourStep[] = [
     checklistItem: "directory",
   },
   {
-    id: "signup-btn",
-    title: "還沒有帳號?先註冊",
-    text: "註冊之後才能追蹤、傳私訊、建立自己的世界觀,身分也會留著方便之後編輯。",
-    selector: '[data-tour="signup-btn"]',
+    id: "theme-switcher",
+    title: "換一套排版風格",
+    text: "喜歡的字體跟配色不一樣?這裡隨時可以切換,設定會記住你的選擇。",
+    selector: '[data-tour="theme-switcher"]',
     href: () => "/",
-    available: (ctx) => !ctx.isLoggedIn,
-    checklistItem: "signup",
+    checklistItem: "theme",
   },
+];
+
+/**
+ * 第②篇「註冊與社交」——需要登入才能真的操作,所以導覽引擎會在使用者
+ * 還沒登入時,先用一個 checkpoint 導去註冊,再進來這篇(見
+ * OnboardingTour.tsx 的 chapter gate 處理)。內容是登入後才有意義的社交
+ * 功能:追蹤、動態牆、私訊、通知。
+ */
+export const CH2_STEPS: TourStep[] = [
   {
     id: "follow-creator",
     title: "追蹤喜歡的世界觀創作者",
@@ -92,12 +107,19 @@ export const CH1_STEPS: TourStep[] = [
     checklistItem: "follow",
   },
   {
+    id: "feed-card",
+    title: "動態牆:一次看完所有追蹤更新",
+    text: "追蹤的人跟世界觀一有更新,都會集中在這裡,不用一個一個點進去看。",
+    selector: '[data-tour="feed-card"]',
+    href: () => "/dashboard",
+    checklistItem: "feed",
+  },
+  {
     id: "messages-icon",
     title: "私訊與群組:站內訊息",
     text: "想跟創作者或玩家一對一私訊、或開群組討論,不想留公開留言的話,可以用訊息——後台首頁的「訊息」卡片就是入口。",
     selector: '[data-tour="messages-icon"]',
     href: () => "/dashboard",
-    available: (ctx) => ctx.isLoggedIn,
     checklistItem: "messages",
   },
   {
@@ -106,20 +128,11 @@ export const CH1_STEPS: TourStep[] = [
     text: "追蹤更新、協作邀請——所有跟你有關的動態都會集中在這個鈴鐺裡。",
     selector: '[data-tour="notifications"]',
     href: () => "/dashboard",
-    available: (ctx) => ctx.isLoggedIn,
-  },
-  {
-    id: "theme-switcher",
-    title: "換一套排版風格",
-    text: "喜歡的字體跟配色不一樣?這裡隨時可以切換,設定會記住你的選擇。",
-    selector: '[data-tour="theme-switcher"]',
-    href: () => "/",
-    checklistItem: "theme",
   },
 ];
 
-/** 第二篇「建立與協作」——創作者視角:真的走一次建立世界觀的流程。 */
-export const CH2_CREATOR_STEPS: TourStep[] = [
+/** 第③篇「建立與協作」——創作者視角:真的走一次建立世界觀的流程。 */
+export const CH3_CREATOR_STEPS: TourStep[] = [
   {
     id: "create-world",
     title: "建立你的第一個世界觀",
@@ -130,7 +143,7 @@ export const CH2_CREATOR_STEPS: TourStep[] = [
   {
     id: "create-world-submit",
     title: "填好之後送出",
-    text: "名稱、slug 填好,世界觀類型記得照實際情況選:企劃(共筆者的角色跟條目都要你審核過才生效)、Paro(共筆者建立角色直接生效,不用審核)、個人創作(不開放別人加入)。其他欄位可以先留預設值,按下面的「建立世界觀」送出——我們會在新世界觀頁面自動接著繼續導覽。",
+    text: "名稱、slug 填好,世界觀類型記得照實際情況選:企劃(共筆者的角色跟條目都要你審核過才生效)、Paro(共筆者建立角色直接生效,不用審核)、個人創作(不開放別人加入)。其他欄位可以先留預設值,按下面的「建立世界觀」送出——我們會在新世界觀頁面自動接著繼續導覽。不想現在就建立的話,也可以按「跳過這步」直接看完後面的介紹。",
     selector: '[data-tour="create-world-submit"]',
     href: () => "/dashboard/worlds/new",
     waitForCreation: true,
@@ -168,8 +181,8 @@ export const CH2_CREATOR_STEPS: TourStep[] = [
   },
 ];
 
-/** 第二篇「建立與協作」——參與者視角:主要想共編別人的世界觀,不強迫真的建立一個。 */
-export const CH2_PARTICIPANT_STEPS: TourStep[] = [
+/** 第③篇「建立與協作」——參與者視角:主要想共編別人的世界觀,不強迫真的建立一個。 */
+export const CH3_PARTICIPANT_STEPS: TourStep[] = [
   {
     id: "joined-worlds",
     title: "被邀請加入別人的世界觀",
@@ -187,20 +200,38 @@ export const CH2_PARTICIPANT_STEPS: TourStep[] = [
   },
 ];
 
-export const CHECKLIST_DEFS: Record<1 | 2, { title: string; items: { key: ChecklistKey; label: string }[] }> = {
+export const CHAPTER_TITLES: Record<TourChapterNumber, string> = {
+  1: "① 首頁與公開世界觀",
+  2: "② 註冊與社交",
+  3: "③ 建立與協作",
+};
+
+export const CHAPTER_SUBTITLES: Record<TourChapterNumber, string> = {
+  1: "不用登入就能逛——公開世界觀、百科目錄、排版風格切換。",
+  2: "註冊之後的社交功能——追蹤創作者、動態牆、私訊、通知。",
+  3: "選擇你比較想做的事——動手建立世界觀,或是加入別人的企劃。",
+};
+
+export const CHECKLIST_DEFS: Record<TourChapterNumber, { title: string; items: { key: ChecklistKey; label: string }[] }> = {
   1: {
-    title: "① 探索與社交",
+    title: CHAPTER_TITLES[1],
     items: [
       { key: "explore", label: "瀏覽一個世界觀" },
       { key: "directory", label: "打開百科目錄看一篇條目" },
-      { key: "follow", label: "追蹤一個創作者" },
-      { key: "signup", label: "註冊帳號" },
-      { key: "messages", label: "傳一則私訊" },
       { key: "theme", label: "切換排版風格" },
     ],
   },
   2: {
-    title: "② 建立與協作",
+    title: CHAPTER_TITLES[2],
+    items: [
+      { key: "signup", label: "註冊帳號" },
+      { key: "follow", label: "追蹤一個創作者" },
+      { key: "feed", label: "看一次動態牆" },
+      { key: "messages", label: "傳一則私訊" },
+    ],
+  },
+  3: {
+    title: CHAPTER_TITLES[3],
     items: [
       { key: "create", label: "建立你的第一個世界觀" },
       { key: "announce", label: "發布第一篇公告" },
