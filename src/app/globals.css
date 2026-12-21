@@ -1312,7 +1312,7 @@ body {
   padding: 1rem 1.1rem 0.9rem;
   transform: rotate(-1deg);
   box-shadow: 2px 4px 10px rgba(0, 0, 0, 0.18);
-  font-family: var(--font-gazette-hand), var(--font-cjk-body), "Songti TC", cursive;
+  font-family: var(--font-gazette-hand), var(--font-zhaohua), "Songti TC", cursive;
   font-size: 1.05rem;
   line-height: 1.5;
 }
@@ -1332,7 +1332,7 @@ body {
   opacity: 0.9;
 }
 :root[data-art-theme="gazette"] .sticky-note h3 {
-  font-family: var(--font-gazette-hand), var(--font-cjk-body), "Songti TC", cursive;
+  font-family: var(--font-gazette-hand), var(--font-zhaohua), "Songti TC", cursive;
   font-size: 1.2rem;
   font-weight: 700;
   letter-spacing: 0;
