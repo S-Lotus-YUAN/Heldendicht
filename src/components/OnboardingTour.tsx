@@ -474,10 +474,10 @@ export function OnboardingTour({
           這趟導覽分成兩篇:先看「探索與社交」,看完可以選擇休息,或接著走「建立與協作」篇,學怎麼自己動手創作。已經很熟悉怎麼逛網站的話,也可以直接跳到第二篇。
         </p>
         <div className="flex flex-wrap items-center justify-center gap-2">
-          <button type="button" onClick={beginChapter1} className="btn-ink rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary-hover">
+          <button type="button" onClick={beginChapter1} className="btn-ink rounded-lg bg-primary px-4 py-2 text-base text-primary-foreground hover:bg-primary-hover">
             開始「探索與社交」篇
           </button>
-          <button type="button" onClick={skipToChapter2} className="btn-ink rounded-lg border border-border px-4 py-2 text-sm hover:bg-muted">
+          <button type="button" onClick={skipToChapter2} className="btn-ink rounded-lg border border-border px-4 py-2 text-base hover:bg-muted">
             直接看「建立與協作」篇
           </button>
         </div>
@@ -493,10 +493,10 @@ export function OnboardingTour({
           接下來是「建立與協作」篇,帶你看怎麼建立自己的世界觀、邀請人一起共編。要現在繼續,還是先休息?
         </p>
         <div className="flex flex-wrap items-center justify-center gap-2">
-          <button type="button" onClick={showCh2RoleSelect} className="btn-ink rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary-hover">
+          <button type="button" onClick={showCh2RoleSelect} className="btn-ink rounded-lg bg-primary px-4 py-2 text-base text-primary-foreground hover:bg-primary-hover">
             繼續「建立與協作」篇
           </button>
-          <button type="button" onClick={deferChapter2} className="btn-ink rounded-lg border border-border px-4 py-2 text-sm hover:bg-muted">
+          <button type="button" onClick={deferChapter2} className="btn-ink rounded-lg border border-border px-4 py-2 text-base hover:bg-muted">
             先休息,之後再繼續
           </button>
         </div>
@@ -512,14 +512,14 @@ export function OnboardingTour({
           <button
             type="button"
             onClick={() => chooseRole("creator")}
-            className="btn-ink rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary-hover"
+            className="btn-ink rounded-lg bg-primary px-4 py-2 text-base text-primary-foreground hover:bg-primary-hover"
           >
             我想動手建立世界觀
           </button>
           <button
             type="button"
             onClick={() => chooseRole("participant")}
-            className="btn-ink rounded-lg border border-border px-4 py-2 text-sm hover:bg-muted"
+            className="btn-ink rounded-lg border border-border px-4 py-2 text-base hover:bg-muted"
           >
             我主要想參與/共編別人的
           </button>
@@ -532,7 +532,7 @@ export function OnboardingTour({
         <p className="text-sm text-muted-foreground">
           基本操作都走過一遍了。左下角的「新手任務清單」會留著,提醒你還有哪些任務沒完成。
         </p>
-        <button type="button" onClick={closeTour} className="btn-ink rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary-hover">
+        <button type="button" onClick={closeTour} className="btn-ink rounded-lg bg-primary px-4 py-2 text-base text-primary-foreground hover:bg-primary-hover">
           關閉導覽
         </button>
       </TourFullcard>
