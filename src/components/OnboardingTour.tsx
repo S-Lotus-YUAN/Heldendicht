@@ -22,6 +22,7 @@ import {
 
 const FORCE_QUERY_PARAM = "tour";
 const STORAGE_PREFIX = "heldendicht-onboarding-tour:";
+const AUTH_ROUTES = new Set(["/login", "/signup", "/forgot-password", "/reset-password"]);
 
 /**
  * 同一個 data-tour 選字串可能同時對應手機版/電腦版兩份 DOM(用 CSS
@@ -173,12 +174,18 @@ export function OnboardingTour({
   // 像第一次造訪那樣,掛載後過一下子自動跳出章節選單——跟原本的行為
   // 一致。`?tour=1` 強制重來的情況下,上面 useState 的惰性初始值已經把
   // phase 設成 "chapter-select",這裡的檢查自然就不會再觸發一次。
+  //
+  // 登入/註冊這幾頁不要自動跳出來——這個全版面的選單會整個蓋住表單,
+  // 使用者在填登入密碼的時候突然被擋住會以為頁面卡住了(選單剛好蓋住
+  // 「登入」按鈕)。這幾頁依賴 pathname 重新判斷,所以離開這幾頁之後
+  // (例如登入成功轉去 /dashboard)還是會正常跳出來。
   useEffect(() => {
+    if (AUTH_ROUTES.has(pathname)) return;
     const t = setTimeout(() => {
       setState((s) => (!s.dismissed && s.phase === "idle" ? { ...s, phase: "chapter-select" } : s));
     }, 700);
     return () => clearTimeout(t);
-  }, []);
+  }, [pathname]);
 
   function goToStep(chapter: TourChapterNumber, index: number) {
     setState((s) => ({ ...s, phase: { chapter, index } }));
