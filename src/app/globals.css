@@ -1199,7 +1199,10 @@ h3,
 :root[data-art-theme="almanac"] .font-display {
   font-family: var(--font-display), var(--font-zhaohua), "Kaiti TC",
     "BiauKai", "STKaiti", "DFKai-SB", "KaiTi", "Songti TC", serif;
-  font-style: italic;
+  /* 拉丁字母用的 Cormorant Garamond 只載了斜體字重,本來就長斜體;
+     這裡不再額外強制 font-style: italic——之前連中文字(朝華打字機)
+     都被迫斜體顯示,整頁標題看起來到處都是斜的,拿掉後中文標題維持
+     正常字形,只有拉丁字母本身自然帶斜。 */
   letter-spacing: 0.02em;
   text-transform: none;
 }
