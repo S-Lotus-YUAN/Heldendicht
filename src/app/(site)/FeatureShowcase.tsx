@@ -12,7 +12,13 @@ export type ShowcaseSlide = { id: string; label: string; content: ReactNode };
  * 非目前這張的卡片加上 inert,鍵盤與螢幕閱讀器不會跑進被藏起來的卡片裡;
  * 使用者設定「減少動態效果」時不做位移動畫。
  */
-export function FeatureShowcase({ slides }: { slides: ShowcaseSlide[] }) {
+export function FeatureShowcase({
+  slides,
+  label = "推薦與分享",
+}: {
+  slides: ShowcaseSlide[];
+  label?: string;
+}) {
   const [active, setActive] = useState(0);
   const count = slides.length;
   const go = (index: number) => setActive(Math.min(count - 1, Math.max(0, index)));
@@ -20,7 +26,7 @@ export function FeatureShowcase({ slides }: { slides: ShowcaseSlide[] }) {
   return (
     <section
       aria-roledescription="carousel"
-      aria-label="推薦與分享"
+      aria-label={label}
       className="relative mt-6 w-full select-none"
       onKeyDown={(e) => {
         if (e.key === "ArrowLeft") go(active - 1);

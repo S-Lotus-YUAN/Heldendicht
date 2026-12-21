@@ -23,6 +23,7 @@ import {
 import { loadProfilePosts } from "@/lib/actions/profilePosts";
 import { ProfilePostsList } from "@/components/ProfilePostsList";
 import { ProfileMotionGrid, ProfileMotionCard } from "./ProfileMotionGrid";
+import { FeatureShowcase, type ShowcaseSlide } from "../../FeatureShowcase";
 
 const WORLD_CARDS_PREVIEW_LIMIT = 6;
 const POSTS_PREVIEW_LIMIT = 3;
@@ -188,6 +189,73 @@ export default async function PublicProfilePage({
       },
     ];
   });
+
+  // 電腦版(lg 以上)的 PC 角色身分用展示輪播呈現:左邊大頭貼、右邊文字資訊;
+  // 手機/平板維持下面的網格。
+  const personaSlides: ShowcaseSlide[] = personaCards.map((p) => ({
+    id: p.id,
+    label: p.name,
+    content: (
+      <div className="flex h-full">
+        <div
+          className="relative w-2/5 shrink-0 bg-cover bg-center"
+          style={
+            p.avatarUrl
+              ? { backgroundImage: `url(${p.avatarUrl})` }
+              : { background: "linear-gradient(135deg, var(--primary), var(--muted))" }
+          }
+        >
+          {!p.avatarUrl && (
+            <span
+              aria-hidden="true"
+              className="absolute inset-0 flex items-center justify-center font-display text-6xl text-white/90"
+            >
+              {p.name.slice(0, 1)}
+            </span>
+          )}
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col gap-2 overflow-y-auto p-6">
+          <Link
+            href={`/u/${username}/personas/${p.id}`}
+            className="font-display text-2xl font-semibold hover:underline"
+          >
+            {p.name}
+          </Link>
+          {p.tagline && (
+            <p className="text-sm italic text-muted-foreground">「{p.tagline}」</p>
+          )}
+          {p.fields.length > 0 && (
+            <dl className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs">
+              {p.fields.map((f, i) => (
+                <div key={i} className="flex gap-1">
+                  <dt className="text-muted-foreground">{f.label}</dt>
+                  <dd>{f.value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {p.bio && (
+            <p className="line-clamp-3 whitespace-pre-wrap text-sm text-muted-foreground">
+              {p.bio}
+            </p>
+          )}
+          <ul className="mt-auto flex flex-wrap gap-x-3 gap-y-1 pt-1 text-xs text-muted-foreground">
+            {p.links.map((link, i) => (
+              <li key={i}>
+                <Link
+                  href={`/worlds/${link.worldSlug}/nodes/${link.nodeSlug}`}
+                  className="hover:underline"
+                >
+                  {link.worldName} ·{link.title}
+                  {link.status === "pending" && "(未正式過審)"}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    ),
+  }));
 
   return (
     <div className="flex flex-1 flex-col bg-background">
@@ -434,7 +502,10 @@ export default async function PublicProfilePage({
         {personaCards.length > 0 && (
           <>
             <h2 className="mt-10 text-lg font-semibold">PC</h2>
-            <ProfileMotionGrid className="mt-4 grid gap-4 sm:grid-cols-2">
+            <div className="hidden w-full lg:block">
+              <FeatureShowcase slides={personaSlides} label="PC 角色身分" />
+            </div>
+            <ProfileMotionGrid className="mt-4 grid gap-4 sm:grid-cols-2 lg:hidden">
               {personaCards.map((p) => (
                 <ProfileMotionCard
                   key={p.id}
