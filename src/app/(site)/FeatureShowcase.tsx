@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 export type ShowcaseSlide = { id: string; label: string; content: ReactNode };
 
 /**
- * 首頁「推薦與分享」的電腦版展示輪播:中間一張放大的主卡,前後兩張縮小、
+ * 展示輪播:中間一張放大的主卡,前後兩張縮小、
  * 變淡的卡片從兩側探出來,左右箭頭或下方圓點切換(點兩側的卡片也可以)。
  * 只負責位置與切換,卡片內容由伺服器端組好後從 slides 傳進來。
  *
@@ -22,6 +22,8 @@ export function FeatureShowcase({
   const [active, setActive] = useState(0);
   const count = slides.length;
   const go = (index: number) => setActive(Math.min(count - 1, Math.max(0, index)));
+  // 手機沒有滑鼠:左右滑動超過 40px 就換一張(垂直捲動不受影響,見 touch-pan-y)
+  const touchStartX = useRef<number | null>(null);
 
   return (
     <section
@@ -33,7 +35,20 @@ export function FeatureShowcase({
         if (e.key === "ArrowRight") go(active + 1);
       }}
     >
-      <div className="relative h-80 overflow-hidden">
+      <div
+        className="relative h-96 touch-pan-y overflow-hidden sm:h-80"
+        onTouchStart={(e) => {
+          touchStartX.current = e.touches[0]?.clientX ?? null;
+        }}
+        onTouchEnd={(e) => {
+          const start = touchStartX.current;
+          touchStartX.current = null;
+          const end = e.changedTouches[0]?.clientX;
+          if (start === null || end === undefined) return;
+          if (end - start > 40) go(active - 1);
+          else if (start - end > 40) go(active + 1);
+        }}
+      >
         {slides.map((slide, i) => {
           const offset = i - active;
           const visible = Math.abs(offset) <= 1;
@@ -45,7 +60,7 @@ export function FeatureShowcase({
               aria-label={`${i + 1} / ${count}:${slide.label}`}
               inert={offset !== 0}
               onClick={offset !== 0 && visible ? () => go(i) : undefined}
-              className={`absolute inset-y-0 left-[12.5%] w-3/4 transition-all duration-500 ease-out motion-reduce:transition-none ${
+              className={`absolute inset-y-0 left-[10%] w-4/5 transition-all sm:left-[12.5%] sm:w-3/4 duration-500 ease-out motion-reduce:transition-none ${
                 offset !== 0 && visible ? "cursor-pointer" : ""
               }`}
               style={{
@@ -61,8 +76,6 @@ export function FeatureShowcase({
             </div>
           );
         })}
-      </div>
-
       {count > 1 && (
         <>
           <button
@@ -70,7 +83,7 @@ export function FeatureShowcase({
             onClick={() => go(active - 1)}
             disabled={active === 0}
             aria-label="上一張"
-            className="absolute left-0 top-40 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-surface text-lg shadow transition hover:bg-muted disabled:opacity-30"
+            className="absolute left-0 top-1/2 z-20 hidden h-10 w-10 -translate-y-1/2 items-center sm:flex justify-center rounded-full border border-border bg-surface text-lg shadow transition hover:bg-muted disabled:opacity-30"
           >
             ‹
           </button>
@@ -79,10 +92,16 @@ export function FeatureShowcase({
             onClick={() => go(active + 1)}
             disabled={active === count - 1}
             aria-label="下一張"
-            className="absolute right-0 top-40 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-surface text-lg shadow transition hover:bg-muted disabled:opacity-30"
+            className="absolute right-0 top-1/2 z-20 hidden h-10 w-10 -translate-y-1/2 items-center sm:flex justify-center rounded-full border border-border bg-surface text-lg shadow transition hover:bg-muted disabled:opacity-30"
           >
             ›
           </button>
+        </>
+      )}
+      </div>
+
+      {count > 1 && (
+        <>
           <div className="mt-4 flex justify-center gap-2">
             {slides.map((slide, i) => (
               <button
