@@ -59,11 +59,10 @@ export default async function SiteHomepageSettingsPage() {
       />
 
       <div className="mt-10 border-t border-border pt-6">
-        <h2 className="text-lg font-semibold">What&apos;s New 卡片</h2>
+        <h2 className="text-lg font-semibold">推薦與分享卡片</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          首頁「What&apos;s New」區塊的卡片清單,數量不限,可以新增/刪除/排序。內容支援簡易
-          markdown,要推廣某個世界觀就直接在內容裡放
-          [文字](/worlds/該世界觀slug) 連結。
+          首頁「推薦與分享」區塊的卡片清單,數量不限,可以新增/刪除/排序。內容支援簡易
+          markdown、[文字](網址) 連結,也可以用工具列的「插入圖片網址」貼一張外部圖片(迷因圖、介紹圖⋯⋯皆可,給網址就好,不用上傳檔案)——適合拿來科普梗、推薦新入世界觀,或單純分享一個網址。
         </p>
         <OrderedContentEditor
           items={featureCards}
@@ -72,13 +71,14 @@ export default async function SiteHomepageSettingsPage() {
           onDelete={deleteSiteFeatureCard}
           onMove={moveSiteFeatureCard}
           newLabel="新增卡片"
-          newLabelPlaceholder="例如「10 月更新公告」"
-          emptyText="還沒有設定任何特色卡片,首頁不會顯示這個區塊。"
+          newLabelPlaceholder="例如「這個梗你聽過嗎」"
+          emptyText="還沒有設定任何推薦/分享卡片,首頁不會顯示這個區塊。"
+          allowImageUrl
         />
       </div>
 
       <div className="mt-10 border-t border-border pt-6">
-        <h2 className="text-lg font-semibold">What&apos;s New 世界觀卡片</h2>
+        <h2 className="text-lg font-semibold">推薦世界觀卡片</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           勾選要在首頁展示的公開世界觀,呈現方式跟個人頁面的世界觀卡片一樣(橫幅+頭貼+一句話介紹),內容即時讀取世界觀目前的資料,不用另外維護文字。
         </p>

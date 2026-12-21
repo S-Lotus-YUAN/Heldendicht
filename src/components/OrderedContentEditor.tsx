@@ -35,6 +35,7 @@ export function OrderedContentEditor({
   newLabel,
   newLabelPlaceholder,
   emptyText,
+  allowImageUrl = false,
 }: {
   items: OrderedContentItem[];
   extraHiddenFields?: ReactNode;
@@ -51,6 +52,7 @@ export function OrderedContentEditor({
   newLabel: string;
   newLabelPlaceholder: string;
   emptyText: string;
+  allowImageUrl?: boolean;
 }) {
   const [createState, createAction_, createPending] = useActionState(
     createAction,
@@ -72,6 +74,7 @@ export function OrderedContentEditor({
             updateAction={updateAction}
             onDelete={onDelete}
             onMove={onMove}
+            allowImageUrl={allowImageUrl}
           />
         ))}
         {items.length === 0 && (
@@ -100,7 +103,7 @@ export function OrderedContentEditor({
             className="rounded-lg border border-border bg-surface px-3 py-1.5 text-sm"
           />
         </div>
-        <MarkdownToolbar textareaRef={contentRef} />
+        <MarkdownToolbar textareaRef={contentRef} allowImageUrl={allowImageUrl} />
         <textarea
           ref={contentRef}
           name="content"
@@ -137,6 +140,7 @@ function OrderedContentItemRow({
   updateAction,
   onDelete,
   onMove,
+  allowImageUrl,
 }: {
   item: OrderedContentItem;
   index: number;
@@ -148,6 +152,7 @@ function OrderedContentItemRow({
   ) => Promise<ContentFormState>;
   onDelete: (id: string) => void;
   onMove: (id: string, direction: "up" | "down") => void;
+  allowImageUrl?: boolean;
 }) {
   const [isEditing, setIsEditing] = useState(false);
   const [state, formAction, pending] = useActionState(updateAction, undefined);
@@ -170,7 +175,7 @@ function OrderedContentItemRow({
           required
           className="rounded-lg border border-border bg-background px-2 py-1 text-sm font-medium"
         />
-        <MarkdownToolbar textareaRef={contentRef} />
+        <MarkdownToolbar textareaRef={contentRef} allowImageUrl={allowImageUrl} />
         <textarea
           ref={contentRef}
           name="content"

@@ -26,9 +26,15 @@ export type MarkdownImageUploadResult = { error: string } | { token: string };
 export function MarkdownToolbar({
   textareaRef,
   onUploadImage,
+  allowImageUrl = false,
 }: {
   textareaRef: RefObject<HTMLTextAreaElement | null>;
   onUploadImage?: (file: File) => Promise<MarkdownImageUploadResult>;
+  // 站內上傳(onUploadImage)需要附件表+儲存桶,只有少數有這類基礎建設的
+  // 欄位(世界觀公告)能用。這個開關給「只是要貼一張外部圖片網址」的
+  // 場合(例如首頁推薦分享板塊,引用的是其他網站的迷因圖/世界觀封面連結),
+  // 不用上傳,直接問網址就好,插入標準 markdown 的 ![alt](url) 語法。
+  allowImageUrl?: boolean;
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
@@ -74,6 +80,18 @@ export function MarkdownToolbar({
       const needsLeadingNewline = start > 0 && textarea.value[start - 1] !== "\n";
       insertTextAtCursor(textarea, `${needsLeadingNewline ? "\n" : ""}${text}\n`);
     });
+  }
+
+  function handleInsertImageUrl() {
+    const url = window.prompt("圖片網址(http:// 或 https:// 開頭)");
+    if (!url) return;
+    if (!/^https?:\/\//i.test(url.trim())) {
+      setUploadError("網址要以 http:// 或 https:// 開頭");
+      return;
+    }
+    setUploadError(null);
+    const alt = window.prompt("圖片說明(選填,給看不到圖片的人看)") ?? "";
+    insertLine(`![${alt}](${url.trim()})`);
   }
 
   async function handleFileChosen(e: React.ChangeEvent<HTMLInputElement>) {
@@ -160,6 +178,14 @@ export function MarkdownToolbar({
               className="hidden"
               onChange={handleFileChosen}
             />
+          </>
+        )}
+        {allowImageUrl && (
+          <>
+            <span className="mx-0.5 h-4 w-px bg-border" aria-hidden="true" />
+            <ToolbarButton label="插入圖片網址" title="插入圖片網址" onClick={handleInsertImageUrl}>
+              🖼
+            </ToolbarButton>
           </>
         )}
       </div>

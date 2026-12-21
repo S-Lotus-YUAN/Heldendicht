@@ -6,7 +6,8 @@ type Block =
   | { type: "list"; ordered: boolean; items: string[] }
   | { type: "heading"; level: number; text: string }
   | { type: "hr" }
-  | { type: "image"; id: string };
+  | { type: "image"; id: string }
+  | { type: "url-image"; url: string; alt: string };
 
 export type MarkdownImage = { url: string; fileName: string };
 
@@ -18,6 +19,10 @@ const HR = /^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/;
 // WikiLinkContent.tsx 節點內文的嵌入慣例共用同一套 `{{image:<id>}}`
 // token 格式,方便之後其他地方也要支援圖片嵌入時直接照搬。
 const IMAGE_LINE = /^\s*\{\{image:([0-9a-fA-F-]+)\}\}\s*$/;
+// 標準 markdown 圖片語法,只接受 http(s) 開頭的外部網址——不經過簽名 URL
+// 查表,給「分享板塊」這種引用外部圖片(迷因圖、推薦世界觀封面連結)的
+// 場合用,跟 {{image:<id>}} 那套「平台內上傳的附件」語法是兩回事。
+const URL_IMAGE_LINE = /^\s*!\[([^\]]*)\]\((https?:\/\/[^\s()]+)\)\s*$/;
 
 function parseBlocks(text: string): Block[] {
   const rawLines = text.split(/\r?\n/);
@@ -51,6 +56,13 @@ function parseBlocks(text: string): Block[] {
       continue;
     }
 
+    const urlImageLine = URL_IMAGE_LINE.exec(line);
+    if (urlImageLine) {
+      blocks.push({ type: "url-image", alt: urlImageLine[1], url: urlImageLine[2] });
+      i++;
+      continue;
+    }
+
     const ordered = ORDERED_ITEM.exec(line);
     const unordered = UNORDERED_ITEM.exec(line);
     if (ordered || unordered) {
@@ -77,7 +89,8 @@ function parseBlocks(text: string): Block[] {
       !UNORDERED_ITEM.test(rawLines[i]) &&
       !HEADING.test(rawLines[i]) &&
       !HR.test(rawLines[i]) &&
-      !IMAGE_LINE.test(rawLines[i])
+      !IMAGE_LINE.test(rawLines[i]) &&
+      !URL_IMAGE_LINE.test(rawLines[i])
     ) {
       lines.push(rawLines[i]);
       i++;
@@ -218,6 +231,8 @@ export function MarkdownText({
             return <Paragraph key={i} lines={block.lines} images={images} size={size} />;
           case "image":
             return <BlockImage key={i} id={block.id} images={images} />;
+          case "url-image":
+            return <BlockUrlImage key={i} url={block.url} alt={block.alt} />;
         }
       })}
     </>
@@ -323,6 +338,17 @@ function BlockImage({ id, images }: { id: string; images?: Map<string, MarkdownI
     <img
       src={image.url}
       alt={image.fileName}
+      className="my-2 block max-h-96 max-w-full rounded-lg border border-border first:mt-0"
+    />
+  );
+}
+
+function BlockUrlImage({ url, alt }: { url: string; alt: string }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- 外部網址圖片,無法用 next/image 白名單網域
+    <img
+      src={url}
+      alt={alt}
       className="my-2 block max-h-96 max-w-full rounded-lg border border-border first:mt-0"
     />
   );

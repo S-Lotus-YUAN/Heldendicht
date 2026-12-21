@@ -162,7 +162,7 @@ export default async function Home() {
 
         {(featureCards.length > 0 || featuredWorldCards.length > 0) && (
           <section className="mt-12">
-            <h2 className="text-xl font-semibold">What&apos;s New</h2>
+            <h2 className="text-xl font-semibold">推薦與分享</h2>
             <FeatureCardsCarousel cards={featureCards} worldCards={featuredWorldCards} />
           </section>
         )}
