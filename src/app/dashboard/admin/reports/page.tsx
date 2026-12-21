@@ -193,12 +193,12 @@ export default async function AdminReportsPage({
               {report.status === "open" && (
                 <div className="mt-3 flex gap-2">
                   <form action={resolveReport.bind(null, report.id, "/dashboard/admin/reports", "resolved")}>
-                    <button className="rounded-lg bg-success px-3 py-1.5 text-sm text-success-foreground transition hover:bg-success-hover">
+                    <button className="rounded-lg bg-success min-h-11 px-3 py-1.5 sm:min-h-0 text-sm text-success-foreground transition hover:bg-success-hover">
                       標記已處理
                     </button>
                   </form>
                   <form action={resolveReport.bind(null, report.id, "/dashboard/admin/reports", "dismissed")}>
-                    <button className="rounded-lg border border-border bg-surface px-3 py-1.5 text-sm">
+                    <button className="rounded-lg border border-border bg-surface min-h-11 px-3 py-1.5 sm:min-h-0 text-sm">
                       駁回(不處理)
                     </button>
                   </form>

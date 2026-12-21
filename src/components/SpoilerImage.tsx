@@ -20,7 +20,7 @@ export function SpoilerImage({
 
   if (revealed) {
     // eslint-disable-next-line @next/next/no-img-element -- signed URL,無法用 next/image 白名單網域
-    return <img src={src} alt={alt} className={className} />;
+    return <img src={src} alt={alt} loading="lazy" decoding="async" className={className} />;
   }
 
   return (

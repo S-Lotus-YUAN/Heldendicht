@@ -38,7 +38,7 @@ export function SuspendUserForm({
         placeholder="停權原因(選填)"
         className="w-56 rounded-lg border border-border bg-background px-2 py-1 text-xs"
       />
-      <button className="rounded-lg bg-danger px-3 py-1.5 text-xs text-danger-foreground transition hover:bg-danger-hover">
+      <button className="rounded-lg bg-danger min-h-11 px-3 py-1.5 sm:min-h-0 text-xs text-danger-foreground transition hover:bg-danger-hover">
         停權
       </button>
     </form>

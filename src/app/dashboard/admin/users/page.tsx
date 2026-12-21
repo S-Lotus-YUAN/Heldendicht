@@ -120,7 +120,7 @@ export default async function AdminUsersPage({
             <div className="mt-2">
               {u.is_suspended ? (
                 <form action={unsuspendUser.bind(null, u.id, "/dashboard/admin/users")}>
-                  <button className="rounded-lg bg-success px-3 py-1.5 text-xs text-success-foreground transition hover:bg-success-hover">
+                  <button className="rounded-lg bg-success min-h-11 px-3 py-1.5 sm:min-h-0 text-xs text-success-foreground transition hover:bg-success-hover">
                     解除停權
                   </button>
                 </form>
