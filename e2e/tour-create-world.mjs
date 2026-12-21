@@ -194,6 +194,25 @@ const scenarios = {
     }
   },
 
+  // 已經選過身分(創作者)之後,直接從章節選單點第③篇進入:不會再問身分,
+  // 第 1 步要自己導去 /dashboard 並顯示出來。從幾個不同的頁面出發,並且
+  // 在「跳過導覽」之後再點一次。
+  async chapter3Direct(page) {
+    const tour = page.locator(TOUR);
+    const starts = ["/", "/dashboard/profile", "/dashboard/worlds/new", "/dashboard"];
+    for (const start of starts) {
+      await page.goto(`${base}${start}?tour=1`);
+      await page.getByRole("button", { name: /③ 建立與協作/ }).click({ timeout: STEP_TIMEOUT });
+      if (await page.getByRole("button", { name: "我想動手建立世界觀" }).isVisible().catch(() => false)) {
+        await page.getByRole("button", { name: "我想動手建立世界觀" }).click();
+      }
+      await tour.getByText("建立你的第一個世界觀").waitFor({ timeout: STEP_TIMEOUT }).catch((e) => {
+        throw new Error(`從 ${start} 點第③篇後沒有顯示第 1 步:${e.message.split("\n")[0]}`);
+      });
+      await page.getByRole("button", { name: "跳過導覽" }).click();
+    }
+  },
+
   // 註冊頁的邀請碼欄位下面要有「沒有邀請碼?請洽站務人員」,連到 /staff。
   async signupInviteHint(page) {
     await page.goto(`${base}/signup`);
@@ -222,7 +241,13 @@ for (const [name, fn] of Object.entries(scenarios)) {
   if (only && !only.includes(name)) continue;
   summary[name] = { pass: 0, fail: 0 };
   for (let i = 0; i < runs; i++) {
-    const context = await browser.newContext({ reducedMotion, viewport: { width: 1280, height: 720 } });
+    // E2E_MOBILE=1:用手機尺寸(Android 常見的 412x915、觸控)重跑同樣的流程。
+    const mobile = process.env.E2E_MOBILE === "1";
+    const context = await browser.newContext(
+      mobile
+        ? { reducedMotion, viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2.625 }
+        : { reducedMotion, viewport: { width: 1280, height: 720 } },
+    );
     // signupCheckpoint、signupInviteHint 要以訪客身分測試,不帶登入 cookie。
     if (!["signupCheckpoint", "signupInviteHint"].includes(name)) {
       await context.addCookies([{ name: cookieName, value: makeSessionCookieValue(), url: base }]);
