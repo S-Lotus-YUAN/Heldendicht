@@ -177,6 +177,23 @@ const scenarios = {
     await expectCreatedAndTourContinues(page, tour, slug);
   },
 
+  // 訪客(沒登入)點第②篇 → 提示卡「前往註冊」→ 註冊頁要能正常輸入。
+  // 這個情境不用登入 cookie,所以 context 要是乾淨的。
+  async signupCheckpoint(page) {
+    await page.goto(`${base}/?tour=1`);
+    await page.getByRole("button", { name: /② 註冊與社交/ }).click({ timeout: STEP_TIMEOUT });
+    await page.getByRole("link", { name: "前往註冊" }).click();
+    await page.waitForURL(/\/signup/, { timeout: STEP_TIMEOUT });
+    await page.waitForTimeout(800);
+    const email = page.locator('input[type="email"]');
+    await email.fill("e2e-visitor@example.com", { timeout: STEP_TIMEOUT });
+    const value = await email.inputValue();
+    if (value !== "e2e-visitor@example.com") throw new Error("註冊頁的 Email 沒有填進去");
+    if (await page.getByText("先註冊,才能繼續").isVisible()) {
+      throw new Error("已經到註冊頁,但「先註冊」提示卡還蓋在上面");
+    }
+  },
+
   // 「跳過這步」也要能往下走。
   async skipStep(page) {
     const tour = await enterCreateWorldForm(page);
@@ -196,7 +213,10 @@ for (const [name, fn] of Object.entries(scenarios)) {
   summary[name] = { pass: 0, fail: 0 };
   for (let i = 0; i < runs; i++) {
     const context = await browser.newContext({ reducedMotion, viewport: { width: 1280, height: 720 } });
-    await context.addCookies([{ name: cookieName, value: makeSessionCookieValue(), url: base }]);
+    // signupCheckpoint 要以訪客身分測試,不帶登入 cookie。
+    if (name !== "signupCheckpoint") {
+      await context.addCookies([{ name: cookieName, value: makeSessionCookieValue(), url: base }]);
+    }
     const page = await context.newPage();
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));

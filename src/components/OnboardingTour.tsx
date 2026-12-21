@@ -154,6 +154,21 @@ export function OnboardingTour({
     setState(loadState(storageKey));
   }
 
+  // 「前往註冊」是一般連結,點了直接換到 /signup,但章節選單/提示卡的
+  // 全螢幕遮罩還留在 state 裡,整頁蓋住註冊表單,使用者看得到頁面、卻點
+  // 不了輸入框。換到登入/註冊這幾頁時,把這類提示卡收掉(照 React 官方
+  // 的「props 變了就在 render 時調整 state」模式,不放進 useEffect)。
+  const [lastPathname, setLastPathname] = useState(pathname);
+  if (pathname !== lastPathname) {
+    setLastPathname(pathname);
+    if (
+      AUTH_ROUTES.has(pathname) &&
+      (state.phase === "checkpoint1" || state.phase === "chapter-select" || state.phase === "role-select")
+    ) {
+      setState((s) => ({ ...s, phase: "idle" }));
+    }
+  }
+
   // 網址上的 `?tour=1` 只是用來觸發一次性的動作,不是這個頁面真正的狀態,
   // 清掉但不留在網址上(是否要強制重來已經在上面 useState 的惰性初始值
   // 裡處理掉了,這裡純粹是清網址,不叫 setState)。
