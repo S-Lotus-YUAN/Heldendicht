@@ -331,7 +331,16 @@ export function OnboardingTour({
         // 一樣要捲到置中,不然「建立世界觀」按鈕可能整個在畫面外,連
         // 提示框都跟著定位到看不到的地方。
         const el = findVisibleStepElement(step.selector);
-        if (el) el.scrollIntoView({ behavior: shouldReduceMotion ? "auto" : "smooth", block: "center", inline: "center" });
+        if (el) {
+          el.scrollIntoView({ behavior: shouldReduceMotion ? "auto" : "smooth", block: "center", inline: "center" });
+          // 實測發現導覽的聚光燈/提示框開著的狀態下按這顆按鈕送出表單,
+          // 伺服器動作確實有送出也收到回應,但頁面偶爾完全沒有照 redirect()
+          // 導向新世界觀頁面——目前還沒抓到確切原因,但只要在真的點下去
+          // 那一刻先把聚光燈收起來,就不會再卡住,所以用這個土法但有效的
+          // 辦法先擋住:一按下去就馬上收起(不等 React 重新渲染),之後
+          // pathname 換過去,上面的 effect 會自己接著繼續導覽。
+          el.addEventListener("click", () => setRect(null), { once: true });
+        }
         setRect(el?.getBoundingClientRect() ?? null);
         return;
       }
