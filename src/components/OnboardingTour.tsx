@@ -320,8 +320,11 @@ export function OnboardingTour({
         }
         // 還在等使用者自己填表送出——不用找元素重試迴圈,目標按鈕一定在
         // 這一頁上,直接定位,渲染端會用 step.waitForCreation 切換成
-        // 「沒有下一步按鈕,改成跳過這步」的等待樣式。
+        // 「沒有下一步按鈕,改成跳過這步」的等待樣式。表單通常比畫面高,
+        // 一樣要捲到置中,不然「建立世界觀」按鈕可能整個在畫面外,連
+        // 提示框都跟著定位到看不到的地方。
         const el = findVisibleStepElement(step.selector);
+        if (el) el.scrollIntoView({ behavior: shouldReduceMotion ? "auto" : "smooth", block: "center", inline: "center" });
         setRect(el?.getBoundingClientRect() ?? null);
         return;
       }
