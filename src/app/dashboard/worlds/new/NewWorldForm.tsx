@@ -34,7 +34,9 @@ export function NewWorldForm() {
           id="slug"
           name="slug"
           required
-          pattern="[a-z0-9-]+"
+          // 瀏覽器用 RegExp 的 v 旗標編譯 pattern,字元集裡的連字號一定要跳脫,
+          // 不然整條規則會被當成無效而忽略,格式不對也照樣送出。
+          pattern="[a-z0-9\-]+"
           className="rounded-lg border border-border bg-surface px-3 py-2 font-mono text-sm"
         />
         {state && "fieldErrors" in state && state.fieldErrors.slug && (
