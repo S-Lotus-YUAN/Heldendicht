@@ -31,6 +31,18 @@ const CreateNodeSchema = z.object({
 
 const MAX_SLUG_ATTEMPTS = 5;
 
+/** 資料庫 trigger 丟出來、可以直接顯示給使用者看的規則說明。 */
+const NODE_RULE_MESSAGES = [
+  "這個分類目前不開放投稿",
+  "必須選擇一個分類",
+  "這個世界觀目前不開放一般成員新增物產",
+  "Paro 世界觀只開放成員",
+];
+
+function isNodeRuleMessage(message: string): boolean {
+  return NODE_RULE_MESSAGES.some((m) => message.includes(m));
+}
+
 /**
  * 建立地點/物產節點(角色正史走 characters.ts 的 create_character RPC,不走這裡)。
  * 建立者必須是該世界觀成員,狀態一律從 pending 開始 —— 這兩點都由
@@ -116,8 +128,7 @@ export async function createNode(
   if (error) {
     return {
       error:
-        error.message.includes("這個分類目前不開放投稿") ||
-        error.message.includes("必須選擇一個分類")
+        isNodeRuleMessage(error.message)
           ? error.message
           : error.code === "23505"
             ? "建立失敗,請稍後再試"
@@ -212,8 +223,7 @@ export async function updateNodeContent(
   if (error) {
     return {
       error:
-        error.message.includes("這個分類目前不開放投稿") ||
-        error.message.includes("必須選擇一個分類")
+        isNodeRuleMessage(error.message)
           ? error.message
           : "更新失敗,請稍後再試",
     };

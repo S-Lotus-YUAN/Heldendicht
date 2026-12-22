@@ -40,6 +40,7 @@ export function SettingsForm({
     pc_auto_approve: boolean;
     npc_auto_approve: boolean;
     is_solo: boolean;
+    member_items_open: boolean;
   };
   socialLinks: WorldSocialLinks;
 }) {
@@ -167,6 +168,24 @@ export function SettingsForm({
         <div className="rounded-lg border border-badge-pending-fg/30 bg-badge-pending-bg p-3 text-sm">
           <p className="text-badge-pending-fg">⚠️ {typeChangeWarning}</p>
         </div>
+      )}
+
+      {worldType === "project" && (
+        <label className="flex items-start gap-2 text-sm">
+          <input type="hidden" name="memberItemsOpenShown" value="1" />
+          <input
+            type="checkbox"
+            name="memberItemsOpen"
+            defaultChecked={world.member_items_open}
+            className="mt-1"
+          />
+          <span>
+            開放一般成員新增物產
+            <span className="block text-xs text-muted-foreground">
+              預設關閉,只有主辦/編輯能新增物產。開啟後,成員新增的物產一樣要先經過審核。
+            </span>
+          </span>
+        </label>
       )}
 
       {state && "error" in state && (

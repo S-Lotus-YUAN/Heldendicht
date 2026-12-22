@@ -5,8 +5,9 @@
  * 徽章)跟 server action 都共用同一份邏輯,不要各自重複判斷。
  *
  * 企劃:多人共筆,角色跟條目一律要審核(對應資料庫既有的預設值)。
- * Paro:多人共筆,但 PC/NPC 角色建立後直接生效,不用審核;角色以外的
- *       條目(地點/物品等)維持跟企劃一樣要審核。
+ * Paro:多人共筆,一般成員只能建立/編輯 PC/NPC 角色,建立後直接生效,
+ *       不用審核;角色以外的條目(地點/物產等)鎖住,只有主辦/編輯能動。
+ *       真正的把關在資料庫的 guard_node_world_type trigger。
  * 個人創作:就是原本的「個人寫作」(is_solo),不開放共筆。
  */
 export type WorldType = "project" | "paro" | "personal";
@@ -20,7 +21,7 @@ export const WORLD_TYPE_LABEL: Record<WorldType, string> = {
 export const WORLD_TYPE_DESCRIPTION: Record<WorldType, string> = {
   project:
     "可以邀請其他人加入共筆,但共筆者新增的角色跟條目都要先經過所屬創作者審核才會生效——適合共筆內容會直接影響世界觀正史的企劃。",
-  paro: "可以邀請其他人加入共筆,共筆者建立的 PC/NPC 角色直接生效、不用等審核;地點/物品等其他條目一樣要先審核——適合共筆內容主要是角色互動、較少動到世界觀本體的帕羅。",
+  paro: "可以邀請其他人加入共筆,共筆者建立的 PC/NPC 角色直接生效、不用等審核;地點、物產等其他條目只有主辦/編輯能新增跟編輯——適合以角色互動為主、不希望成員動到世界觀本體的 Paro。",
   personal: "只有自己一個人寫,不開放別人加入,所有內容建立後直接生效,不用審核。",
 };
 
@@ -48,9 +49,9 @@ export function getWorldTypeChangeWarning(from: WorldType, to: WorldType): strin
     return `切換成「${WORLD_TYPE_LABEL[to]}」之後,世界觀會開放邀請其他人加入共筆。`;
   }
   if (to === "paro") {
-    return "切換成「Paro」之後,之後共筆者新建立的 PC/NPC 角色會直接生效,不需要你審核;已經審核過的角色不受影響。";
+    return "切換成「Paro」之後,之後共筆者新建立的 PC/NPC 角色會直接生效,不需要你審核;角色以外的條目會鎖住,一般成員不能再新增或編輯,包含他們之前自己建立的條目。";
   }
-  return "切換成「企劃」之後,之後共筆者新建立的 PC/NPC 角色要先經過你審核才會生效;已經生效的角色不會被收回重新審核。";
+  return "切換成「企劃」之後,之後共筆者新建立的 PC/NPC 角色要先經過你審核才會生效;已經生效的角色不會被收回重新審核。角色以外的條目也會重新開放共筆者投稿。";
 }
 
 export function worldTypeToFlags(type: WorldType): {
@@ -66,4 +67,14 @@ export function worldTypeToFlags(type: WorldType): {
     case "project":
       return { is_solo: false, pc_auto_approve: false, npc_auto_approve: false };
   }
+}
+
+type WorldTypeFlags = Parameters<typeof deriveWorldType>[0];
+
+/**
+ * 一般成員在這個世界觀能不能新增/編輯「角色以外」的條目——Paro 一律鎖住。
+ * 只決定 UI 要不要顯示,跟資料庫的 world_is_paro() 對應。
+ */
+export function membersCanEditNonCharacterNodes(world: WorldTypeFlags): boolean {
+  return deriveWorldType(world) !== "paro";
 }

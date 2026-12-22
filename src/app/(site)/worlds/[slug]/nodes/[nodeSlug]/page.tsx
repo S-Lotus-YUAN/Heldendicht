@@ -1,3 +1,6 @@
+import { NodeUsageBadge } from "@/components/NodeUsageBadge";
+import { deriveNodeUsage, describeNodeUsage } from "@/lib/nodeUsage";
+import { membersCanEditNonCharacterNodes } from "@/lib/worldType";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
@@ -85,7 +88,7 @@ export default async function PublicNodeDetailPage({
 
   const { data: world } = await supabase
     .from("worlds")
-    .select("id, slug, name")
+    .select("id, slug, name, is_solo, pc_auto_approve, npc_auto_approve")
     .eq("slug", slug)
     .maybeSingle();
   if (!world) notFound();
@@ -93,7 +96,7 @@ export default async function PublicNodeDetailPage({
   const { data: node } = await supabase
     .from("nodes")
     .select(
-      "id, title, slug, node_type, content, status, is_placeholder, creator_id, edit_mode, category_id, image_path, characters(character_type, owner_id, avatar_path, illustration_path, profiles(display_name, username))",
+      "id, title, slug, node_type, content, status, is_placeholder, creator_id, edit_mode, category_id, image_path, is_official, usage_permission, characters(character_type, owner_id, avatar_path, illustration_path, profiles(display_name, username))",
     )
     .eq("world_id", world.id)
     .eq("slug", nodeSlug)
@@ -125,6 +128,7 @@ export default async function PublicNodeDetailPage({
     { data: isStaff },
     { data: isMember },
     { data: creatorIsStaff },
+    { data: myUsageGrant },
   ] = await Promise.all([
     supabase
       .from("wikilinks")
@@ -214,6 +218,14 @@ export default async function PublicNodeDetailPage({
           p_world_id: world.id,
         })
       : Promise.resolve({ data: null }),
+    user && node.usage_permission === "granted"
+      ? supabase
+          .from("node_usage_grants")
+          .select("user_id")
+          .eq("node_id", node.id)
+          .eq("user_id", user.id)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
   ]);
 
   // 跟後台頁面(dashboard/.../nodes/[nodeSlug]/page.tsx)同一套判斷——
@@ -221,6 +233,9 @@ export default async function PublicNodeDetailPage({
   // 頁面本身的寫入權限邊界(公開頁面本來就不含任何編輯操作)。
   const canEdit =
     Boolean(user) &&
+    (Boolean(isStaff) ||
+      node.node_type === "character" ||
+      membersCanEditNonCharacterNodes(world)) &&
     (node.creator_id === user?.id ||
       (node.edit_mode === "collaborative" && Boolean(isMember)) ||
       (Boolean(isStaff) && Boolean(creatorIsStaff)));
@@ -342,11 +357,19 @@ export default async function PublicNodeDetailPage({
   }));
 
   const isCharacter = node.node_type === "character" && character;
-  const extraBadges = node.status === "pending" ? (
-    <span className="rounded-full bg-badge-pending-bg px-2 py-0.5 text-xs text-badge-pending-fg">
-      {NODE_STATUS_LABEL[node.status]}
-    </span>
-  ) : undefined;
+  const usage = deriveNodeUsage(node, world);
+  const showUsageBadge = !world.is_solo && !node.is_placeholder;
+  const extraBadges =
+    showUsageBadge || node.status === "pending" ? (
+      <>
+        {showUsageBadge && <NodeUsageBadge usage={usage} />}
+        {node.status === "pending" && (
+          <span className="rounded-full bg-badge-pending-bg px-2 py-0.5 text-xs text-badge-pending-fg">
+            {NODE_STATUS_LABEL[node.status]}
+          </span>
+        )}
+      </>
+    ) : undefined;
   const ownerLabel =
     isCharacter && character.character_type === "pc"
       ? characterOwner?.display_name || characterOwner?.username || "未知玩家"
@@ -377,6 +400,11 @@ export default async function PublicNodeDetailPage({
       <div className="mt-2">
         <NodeHero {...heroProps} />
       </div>
+      {!node.is_placeholder && (
+        <p className="mt-2 text-sm text-muted-foreground">
+          使用授權:{describeNodeUsage(usage, Boolean(myUsageGrant))}
+        </p>
+      )}
 
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-8">
         <div className="lg:order-2 lg:col-span-4">

@@ -70,6 +70,7 @@ export function WorldDirectoryTab({
   worldSlug,
   currentUserId,
   fieldsByCategory,
+  canCreateNodes,
 }: {
   categoryGroups: DashboardCategoryGroup[];
   uncategorizedByType: DashboardTypeGroup[];
@@ -81,6 +82,8 @@ export function WorldDirectoryTab({
   /** 分類 id → 該分類的欄位清單,給分類清單頂端的「複製分類範本」用;
    * 沒有任何欄位的分類不傳或傳空陣列即可,NodeList 會自動不顯示那顆按鈕。 */
   fieldsByCategory?: Record<string, CategoryFieldSummary[]>;
+  /** Paro 的一般成員不能新增角色以外的條目,不顯示新增連結。 */
+  canCreateNodes: boolean;
 }) {
   const hasCategories = categoryGroups.length > 0;
   const isCompletelyEmpty =
@@ -109,8 +112,8 @@ export function WorldDirectoryTab({
       <EmptyState
         title="這個世界觀還沒有任何條目"
         description="新增第一個地點、角色或條目,開始建立這個世界觀的內容。"
-        actionHref={`/dashboard/worlds/${worldSlug}/nodes/new`}
-        actionLabel="+ 新增條目"
+        actionHref={`/dashboard/worlds/${worldSlug}/${canCreateNodes ? "nodes" : "characters"}/new`}
+        actionLabel={canCreateNodes ? "+ 新增條目" : "+ 新增角色"}
       />
     );
   }
@@ -185,9 +188,11 @@ export function WorldDirectoryTab({
         <section>
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-semibold">{hasCategories ? "未分類內容" : "地點 / 物產"}</h2>
-            <Link href={`/dashboard/worlds/${worldSlug}/nodes/new`} className="text-sm underline">
-              + 新增條目
-            </Link>
+            {canCreateNodes && (
+              <Link href={`/dashboard/worlds/${worldSlug}/nodes/new`} className="text-sm underline">
+                + 新增條目
+              </Link>
+            )}
           </div>
           <div className="mt-3 flex flex-col gap-3">
             {uncategorizedByType.map(({ nodeType, nodes: typeNodes }) => (

@@ -24,6 +24,7 @@ export function EditNodeForm({
   categories,
   currentCategoryId,
   isStaff,
+  canCreateItems,
 }: {
   nodeId: string;
   worldSlug: string;
@@ -35,6 +36,8 @@ export function EditNodeForm({
   categories: { id: string; name: string; accepts_submissions: boolean; parent_id: string | null }[];
   currentCategoryId: string | null;
   isStaff: boolean;
+  /** 待撰寫條目能不能補完成物產,規則跟新增物產相同。 */
+  canCreateItems: boolean;
 }) {
   // 一般節點(不含角色)一定要選一個分類才能保留/建立(見
   // guard_node_category trigger),不能改回「不掛分類」——角色節點的分類
@@ -135,7 +138,7 @@ export function EditNodeForm({
                 選擇類型
               </option>
               <option value="location">地點</option>
-              <option value="item">物產</option>
+              {canCreateItems && <option value="item">物產</option>}
               <option value="faction">勢力</option>
               <option value="concept">概念</option>
               <option value="event">事件</option>
