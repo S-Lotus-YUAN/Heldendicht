@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
@@ -47,6 +47,17 @@ const FIND_RETRY_MS = 90;
 const FIND_MAX_ATTEMPTS = 20;
 /** loading.tsx 骨架畫面上的標記,見 app/(site)/loading.tsx、app/dashboard/loading.tsx。 */
 const ROUTE_LOADING_SELECTOR = "[data-route-loading]";
+
+const subscribeNothing = () => () => {};
+
+/** 伺服器端與 hydrate 的第一次 render 是 false,之後才是 true。 */
+function useHydrated(): boolean {
+  return useSyncExternalStore(
+    subscribeNothing,
+    () => true,
+    () => false,
+  );
+}
 
 type StepPhase = { chapter: TourChapterNumber; index: number };
 // "chapter-select"——遊戲新手教學常見的「章節選單」,可以隨時點進任何
@@ -124,6 +135,7 @@ export function OnboardingTour({
   currentUserId: string | null;
   currentUsername: string | null;
 }) {
+  const hydrated = useHydrated();
   const shouldReduceMotion = useReducedMotion();
   const router = useRouter();
   const pathname = usePathname();
@@ -492,6 +504,11 @@ export function OnboardingTour({
   // 顯示;想徹底不看清單的人可以直接在清單上按「不用再提醒」(widgetDismissed)。
   const hasEngaged =
     !state.widgetDismissed && (state.phase !== "idle" || Object.values(state.checklist).some(Boolean));
+
+  // state 的初始值在瀏覽器端會讀 localStorage 跟 ?tour=1,伺服器端讀不到、
+  // 一律輸出空的。hydrate 的第一次 render 要跟伺服器一樣什麼都不畫,不然
+  // 有導覽進度的人每次整頁載入都會觸發 hydration mismatch(React #418)。
+  if (!hydrated) return null;
 
   return (
     <>
