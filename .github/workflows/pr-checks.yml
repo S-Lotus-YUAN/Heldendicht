@@ -1,0 +1,105 @@
+# 每次開 PR 或 PR 有新提交時,自動跑程式碼檢查、單元測試、正式版建置與新手導覽測試。
+#
+# 這裡不使用任何真實金鑰,也不會連到正式站或正式資料庫:
+# 建置與導覽測試連的是 e2e/mock-supabase.mjs(跑在同一台機器上的假 Supabase)。
+# 需要真實帳密、預設打正式站的 e2e/smoke.mjs 刻意不放進來。
+name: PR 檢查
+
+on:
+  pull_request:
+
+# 只需要讀程式碼,不給寫入權限。
+permissions:
+  contents: read
+
+# 同一個 PR 有新提交時,取消還在跑的舊檢查。
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  lint-and-test:
+    name: 程式碼檢查與單元測試
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: 安裝套件
+        id: install
+        run: npm ci
+      - name: 程式碼檢查(ESLint)
+        run: npm run lint
+      # 就算上一步沒過也照跑,一次看到所有問題。
+      - name: 單元測試
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm test
+
+  build-and-tour:
+    name: 建置與新手導覽測試
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # 假 Supabase 的位址與無意義的金鑰,不是真的憑證。
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54399
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: anon
+      SUPABASE_SERVICE_ROLE_KEY: service
+      E2E_BASE_URL: http://127.0.0.1:3100
+      # 每種情境跑兩次;要抓偶發問題時在本機把次數調高。
+      E2E_RUNS: "2"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: 安裝套件
+        run: npm ci
+      - name: 啟動假 Supabase
+        run: node e2e/mock-supabase.mjs > "$RUNNER_TEMP/mock-supabase.log" 2>&1 &
+      - name: 正式版建置(含型別檢查)
+        run: npm run build
+      # playwright 不在 package.json 裡(見 README),這裡固定版本、不寫回 package.json。
+      - name: 安裝測試用瀏覽器
+        run: |
+          npm install --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: 啟動網站
+        run: |
+          npx next start -p 3100 > "$RUNNER_TEMP/next-start.log" 2>&1 &
+          for _ in $(seq 1 60); do
+            if curl -fsS -o /dev/null "$E2E_BASE_URL/signup"; then exit 0; fi
+            sleep 1
+          done
+          echo "網站在 60 秒內沒有啟動"
+          cat "$RUNNER_TEMP/next-start.log"
+          exit 1
+      - name: 新手導覽測試(電腦版)
+        id: tour
+        run: node e2e/tour-create-world.mjs
+      - name: 新手導覽測試(手機版)
+        if: ${{ !cancelled() && steps.tour.outcome != 'skipped' }}
+        env:
+          E2E_MOBILE: "1"
+        run: node e2e/tour-create-world.mjs
+      - name: 保留失敗截圖與紀錄
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: tour-failure
+          path: |
+            /tmp/tour-e2e-*.png
+            ${{ runner.temp }}/mock-supabase.log
+            ${{ runner.temp }}/next-start.log
+          if-no-files-found: ignore
+          retention-days: 7
