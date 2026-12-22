@@ -1342,6 +1342,12 @@ body {
   :root[data-art-theme="gazette"] .sticky-note {
     background: #423b22;
     color: #eae5d9;
+    /* 便條紙底色比一般卡片亮,全站的小字、紅字在這裡對比不到 4.5:1,
+       只在便條紙裡換成亮一階的同色相版本。 */
+    --muted-foreground: #aba794;
+    --danger: #dd948c;
+    --primary: #e98e81;
+    --primary-hover: #f0a79b;
   }
 }
 
@@ -1529,18 +1535,21 @@ body {
 /* 首頁「全站最新動態」的分類標籤——跟關係圖譜圖例共用同一組
    --category-* 顏色(見檔案最上面那組變數的說明),character 沒有
    自己的分類色,借 --category-pc 用(人物類)。其他六個主題沒有
-   data-node-type 對應的規則,標籤維持原本中性配色,不受影響。 */
+   data-node-type 對應的規則,標籤維持原本中性配色,不受影響。
+   綠、橘、黃三色配白字對比不到 4.5:1,改用深色字、底色不動,標籤才跟
+   圖例同色、彼此也一樣好分辨;地點的藍色深淺字都差一點,只在標籤上
+   用稍深的藍。 */
 :root[data-art-theme="gazette"] [data-node-type="character"] .badge-neutral-like {
   background: var(--category-pc);
-  color: #fff;
+  color: #1a1918;
 }
 :root[data-art-theme="gazette"] [data-node-type="location"] .badge-neutral-like {
-  background: var(--category-location);
+  background: #2b7ea1;
   color: #fff;
 }
 :root[data-art-theme="gazette"] [data-node-type="item"] .badge-neutral-like {
   background: var(--category-item);
-  color: #fff;
+  color: #1a1918;
 }
 :root[data-art-theme="gazette"] [data-node-type="faction"] .badge-neutral-like {
   background: var(--category-faction);
@@ -1548,7 +1557,7 @@ body {
 }
 :root[data-art-theme="gazette"] [data-node-type="concept"] .badge-neutral-like {
   background: var(--category-concept);
-  color: #fff;
+  color: #1a1918;
 }
 :root[data-art-theme="gazette"] [data-node-type="event"] .badge-neutral-like {
   background: var(--category-event);
