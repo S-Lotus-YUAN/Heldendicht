@@ -7,7 +7,7 @@
   --surface: #f8f7f2;
   --border: #d4d1c3;
   --muted: #e7e5db;
-  --muted-foreground: #8b8578;
+  --muted-foreground: #6b665d;
 
   --primary: #b23327;
   --primary-hover: #9c2a20;
@@ -30,7 +30,7 @@
   --badge-info-bg: #dde3ea;
   --badge-info-fg: #33506e;
   --badge-neutral-bg: #e2ded2;
-  --badge-neutral-fg: #6b6558;
+  --badge-neutral-fg: #666054;
 
   /* 關係圖譜/世界地圖標點的「屬性分類」圖例顏色——刻意不跟上面那組
      語意化色彩變數(--primary、--badge-info-fg 等)共用。那組是給按鈕、
@@ -310,7 +310,7 @@
   --badge-info-bg: #d7dfd6;
   --badge-info-fg: #3a5a4a;
   --badge-neutral-bg: #ddceac;
-  --badge-neutral-fg: #6a5936;
+  --badge-neutral-fg: #655533;
 }
 @media (prefers-color-scheme: dark) {
   :root[data-art-theme="wuxia"] {
@@ -325,7 +325,7 @@
     --primary-hover: #e37870;
     --primary-foreground: #220705;
 
-    --danger: #c0454a;
+    --danger: #c6585c;
     --danger-hover: #cc6a6e;
     --danger-foreground: #1f0708;
 
@@ -421,7 +421,7 @@
   --muted: #dcd6c1;
   --muted-foreground: #5c5646;
 
-  --primary: #9c4a3a;
+  --primary: #944637;
   --primary-hover: #843d2f;
   --primary-foreground: #f3e9d3;
 
