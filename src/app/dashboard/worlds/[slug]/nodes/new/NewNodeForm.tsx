@@ -26,12 +26,15 @@ export function NewNodeForm({
   categories,
   fieldsByCategory,
   isStaff,
+  canCreateItems,
 }: {
   worldId: string;
   worldSlug: string;
   categories: { id: string; name: string; accepts_submissions: boolean; parent_id: string | null }[];
   fieldsByCategory: Record<string, CategoryFieldOption[]>;
   isStaff: boolean;
+  /** 物產預設不開放一般成員新增,由主辦在世界觀設定開啟。 */
+  canCreateItems: boolean;
 }) {
   const [state, formAction, pending] = useActionState(createNode, undefined);
   const [categoryId, setCategoryId] = useState("");
@@ -70,7 +73,7 @@ export function NewNodeForm({
           className="w-40 rounded-lg border border-border bg-surface px-3 py-2"
         >
           <option value="location">地點</option>
-          <option value="item">物產</option>
+          {canCreateItems && <option value="item">物產</option>}
           <option value="faction">勢力</option>
           <option value="concept">概念</option>
           <option value="event">事件</option>

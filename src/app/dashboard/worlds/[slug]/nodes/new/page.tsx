@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/dal";
 import { createClient } from "@/lib/supabase/server";
+import { membersCanEditNonCharacterNodes } from "@/lib/worldType";
 import { NewNodeForm } from "./NewNodeForm";
 
 export async function generateMetadata({
@@ -28,7 +29,9 @@ export default async function NewNodePage({
 
   const { data: world } = await supabase
     .from("worlds")
-    .select("id, slug, name")
+    .select(
+      "id, slug, name, is_solo, pc_auto_approve, npc_auto_approve, member_items_open",
+    )
     .eq("slug", slug)
     .maybeSingle();
 
@@ -96,13 +99,26 @@ export default async function NewNodePage({
         ← 返回世界觀
       </Link>
       <h1 className="mt-2 text-2xl font-semibold">在「{world.name}」新增條目</h1>
-      <NewNodeForm
-        worldId={world.id}
-        worldSlug={world.slug}
-        categories={selectableCategories}
-        fieldsByCategory={fieldsByCategory}
-        isStaff={Boolean(isStaff)}
-      />
+      {isStaff || membersCanEditNonCharacterNodes(world) ? (
+        <NewNodeForm
+          worldId={world.id}
+          worldSlug={world.slug}
+          categories={selectableCategories}
+          fieldsByCategory={fieldsByCategory}
+          isStaff={Boolean(isStaff)}
+          canCreateItems={Boolean(isStaff) || world.member_items_open}
+        />
+      ) : (
+        <div className="mt-6 max-w-xl rounded-lg border border-border bg-surface p-4 text-sm text-muted-foreground">
+          <p>這個世界觀是 Paro,一般成員只能建立 PC/NPC 角色,其他條目由主辦/編輯新增。</p>
+          <Link
+            href={`/dashboard/worlds/${world.slug}/characters/new`}
+            className="mt-2 inline-block underline"
+          >
+            + 新增角色
+          </Link>
+        </div>
+      )}
     </div>
   );
 }

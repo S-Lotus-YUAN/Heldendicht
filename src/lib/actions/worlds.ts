@@ -97,6 +97,8 @@ const WorldInstagramSchema = z.union([
 const UpdateWorldSchema = CreateWorldSchema.omit({ slug: true }).extend({
   worldId: z.uuid(),
   worldSlug: z.string(),
+  // 只有「企劃」才會顯示這個開關;其他類型送出時是 undefined,維持原值不動。
+  memberItemsOpen: z.enum(["on", "off"]).optional(),
   socialDiscord: WorldSocialUrlSchema,
   socialInstagram: WorldInstagramSchema,
   socialFacebook: WorldSocialUrlSchema,
@@ -123,6 +125,11 @@ export async function updateWorldSettings(
     defaultPcQuota: formData.get("defaultPcQuota") || 0,
     isPublic: formData.get("isPublic") === "on",
     worldType: formData.get("worldType"),
+    memberItemsOpen: formData.has("memberItemsOpenShown")
+      ? formData.get("memberItemsOpen") === "on"
+        ? "on"
+        : "off"
+      : undefined,
     socialDiscord: formData.get("socialDiscord") ?? "",
     socialInstagram: formData.get("socialInstagram") ?? "",
     socialFacebook: formData.get("socialFacebook") ?? "",
@@ -149,6 +156,9 @@ export async function updateWorldSettings(
         default_pc_quota: parsed.data.defaultPcQuota,
         is_public: parsed.data.isPublic,
         social_links: socialLinks,
+        ...(parsed.data.memberItemsOpen && {
+          member_items_open: parsed.data.memberItemsOpen === "on",
+        }),
         ...worldTypeToFlags(parsed.data.worldType),
       },
       { count: "exact" },

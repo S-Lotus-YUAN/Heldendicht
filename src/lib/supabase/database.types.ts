@@ -323,6 +323,7 @@ export type Database = {
           pc_auto_approve: boolean;
           npc_auto_approve: boolean;
           is_solo: boolean;
+          member_items_open: boolean;
           story_timeline_year_start: number | null;
           story_timeline_year_end: number | null;
           social_links: Json;
@@ -413,6 +414,34 @@ export type Database = {
           },
         ];
       };
+      node_usage_grants: {
+        Row: {
+          node_id: string;
+          user_id: string;
+          created_at: string;
+        };
+        Insert: Partial<Database["public"]["Tables"]["node_usage_grants"]["Row"]> & {
+          node_id: string;
+          user_id: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["node_usage_grants"]["Row"]>;
+        Relationships: [
+          {
+            foreignKeyName: "node_usage_grants_node_id_fkey";
+            columns: ["node_id"];
+            isOneToOne: false;
+            referencedRelation: "nodes";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "node_usage_grants_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       nodes: {
         Row: {
           id: string;
@@ -424,6 +453,8 @@ export type Database = {
           status: NodeStatus;
           edit_mode: EditMode;
           is_placeholder: boolean;
+          is_official: boolean;
+          usage_permission: "closed" | "granted" | "open";
           creator_id: string;
           reviewed_by: string | null;
           reviewed_at: string | null;

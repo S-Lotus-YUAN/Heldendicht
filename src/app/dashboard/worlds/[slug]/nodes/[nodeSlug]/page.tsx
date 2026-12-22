@@ -7,7 +7,12 @@ import { findRedirectedNodeSlug } from "@/lib/nodeSlugRedirect";
 import { getAttachmentSignedUrls } from "@/lib/attachments";
 import { deleteNode } from "@/lib/actions/nodes";
 import { NodeReviewForm } from "./NodeReviewForm";
+import { ConvertToCharacterForm } from "./ConvertToCharacterForm";
 import { EditNodeForm } from "./EditNodeForm";
+import { NodeUsageForm } from "./NodeUsageForm";
+import { NodeUsageBadge } from "@/components/NodeUsageBadge";
+import { deriveNodeUsage } from "@/lib/nodeUsage";
+import { membersCanEditNonCharacterNodes } from "@/lib/worldType";
 import { WikiLinkContent } from "./WikiLinkContent";
 import { AttachmentsSection, type AttachmentItem } from "./AttachmentsSection";
 import { CharacterPersonaForm } from "./CharacterPersonaForm";
@@ -59,7 +64,9 @@ export default async function NodeDetailPage({
 
   const { data: world } = await supabase
     .from("worlds")
-    .select("id, slug, name")
+    .select(
+      "id, slug, name, is_solo, pc_auto_approve, npc_auto_approve, member_items_open",
+    )
     .eq("slug", slug)
     .maybeSingle();
   if (!world) notFound();
@@ -67,7 +74,7 @@ export default async function NodeDetailPage({
   const { data: node } = await supabase
     .from("nodes")
     .select(
-      "id, title, slug, node_type, content, status, edit_mode, is_placeholder, creator_id, category_id, image_path, review_note, characters(character_type, owner_id, persona_id, avatar_path, illustration_path, profiles(display_name, username))",
+      "id, title, slug, node_type, content, status, edit_mode, is_placeholder, creator_id, category_id, image_path, review_note, is_official, usage_permission, characters(character_type, owner_id, persona_id, avatar_path, illustration_path, profiles(display_name, username))",
     )
     .eq("world_id", world.id)
     .eq("slug", nodeSlug)
@@ -99,6 +106,7 @@ export default async function NodeDetailPage({
     { data: categories },
     { data: categoryFieldDefs },
     { data: categoryFieldValues },
+    { data: usageGrants },
   ] = await Promise.all([
     supabase.rpc("is_world_staff", { p_world_id: world.id }),
     supabase.rpc("is_world_member", { p_world_id: world.id }),
@@ -171,6 +179,12 @@ export default async function NodeDetailPage({
           .select("field_id, value")
           .eq("node_id", node.id)
       : Promise.resolve({ data: null }),
+    // RLS 只讓建立者/主辦/編輯看到完整名單,其他人只看得到自己那筆。
+    supabase
+      .from("node_usage_grants")
+      .select("user_id, profiles(display_name, username)")
+      .eq("node_id", node.id)
+      .order("created_at", { ascending: true }),
   ]);
 
   const timelineEvents =
@@ -240,10 +254,25 @@ export default async function NodeDetailPage({
   // staff「不管是誰建的都能改/刪」這個豁免,只適用在建立者自己也是
   // staff(admin/editor)的節點——一般 member 建立的節點,staff 只能審核
   // (核准/駁回/打回審核中),不能直接改內容或直接刪除。
+  // Paro 只開放一般成員編輯角色,其他條目鎖住(見 guard_node_world_type)。
+  const memberLocked =
+    !isStaff && node.node_type !== "character" && !membersCanEditNonCharacterNodes(world);
   const canEdit =
-    isCreator ||
-    (node.edit_mode === "collaborative" && Boolean(isMember)) ||
-    (Boolean(isStaff) && Boolean(creatorIsStaff));
+    !memberLocked &&
+    (isCreator ||
+      (node.edit_mode === "collaborative" && Boolean(isMember)) ||
+      (Boolean(isStaff) && Boolean(creatorIsStaff)));
+  // 待撰寫的佔位條目雖然鎖住,成員還是可以把它轉換成自己的角色。
+  const canConvertOnly =
+    memberLocked &&
+    node.is_placeholder &&
+    (isCreator || (node.edit_mode === "collaborative" && Boolean(isMember)));
+
+  const usage = deriveNodeUsage(node, world);
+  const grantees = (usageGrants ?? []).map((g) => {
+    const profile = unwrapRelation(g.profiles);
+    return { id: g.user_id, name: profile?.display_name || profile?.username || "未知玩家" };
+  });
   const canDelete =
     (Boolean(isStaff) && Boolean(creatorIsStaff)) ||
     (isCreator && node.status === "pending");
@@ -325,8 +354,9 @@ export default async function NodeDetailPage({
 
   const category = categories?.find((c) => c.id === node.category_id);
   const extraBadges =
-    node.status !== "approved" || node.is_placeholder ? (
+    !world.is_solo || node.status !== "approved" || node.is_placeholder ? (
       <>
+        {!world.is_solo && !node.is_placeholder && <NodeUsageBadge usage={usage} />}
         {node.status !== "approved" && (
           <span
             className={
@@ -489,6 +519,36 @@ export default async function NodeDetailPage({
             />
           )}
 
+          {!node.is_placeholder && (
+            <NodeUsageForm
+              nodeId={node.id}
+              worldSlug={world.slug}
+              nodeSlug={node.slug}
+              usage={usage}
+              canSetOfficial={
+                Boolean(isStaff) &&
+                !world.is_solo &&
+                (Boolean(creatorIsStaff) || usage.kind === "official")
+              }
+              canSetPermission={isCreator}
+              viewerIsGranted={grantees.some((g) => g.id === user.id)}
+              grantees={grantees}
+            />
+          )}
+
+          {canConvertOnly && (
+            <div className="mt-4 text-sm">
+              <p className="text-muted-foreground">
+                這是待撰寫的條目。Paro 世界觀的一般成員只能把它轉換成角色,其他類型由主辦/編輯補完。
+              </p>
+              <ConvertToCharacterForm
+                nodeId={node.id}
+                worldSlug={world.slug}
+                nodeSlug={node.slug}
+              />
+            </div>
+          )}
+
           {canEdit && (
             <div className="mt-6">
               <EditNodeForm
@@ -502,6 +562,7 @@ export default async function NodeDetailPage({
                 categories={selectableCategories}
                 currentCategoryId={node.category_id}
                 isStaff={Boolean(isStaff)}
+                canCreateItems={Boolean(isStaff) || world.member_items_open}
               />
             </div>
           )}

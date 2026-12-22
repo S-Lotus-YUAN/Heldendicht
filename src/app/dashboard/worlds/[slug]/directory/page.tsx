@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/dal";
+import { membersCanEditNonCharacterNodes } from "@/lib/worldType";
 import { createClient } from "@/lib/supabase/server";
 import { WorldMainTabs } from "@/components/WorldMainTabs";
 import { NodeSearchBox } from "@/components/NodeSearchBox";
@@ -34,7 +35,7 @@ export default async function WorldDirectoryPage({
 
   const { data: world } = await supabase
     .from("worlds")
-    .select("id, slug, default_pc_quota")
+    .select("id, slug, default_pc_quota, is_solo, pc_auto_approve, npc_auto_approve")
     .eq("slug", slug)
     .maybeSingle();
   if (!world) notFound();
@@ -112,6 +113,7 @@ export default async function WorldDirectoryPage({
           worldSlug={world.slug}
           currentUserId={user.id}
           fieldsByCategory={fieldsByCategory}
+          canCreateNodes={Boolean(isStaff) || membersCanEditNonCharacterNodes(world)}
         />
       </div>
     </div>
