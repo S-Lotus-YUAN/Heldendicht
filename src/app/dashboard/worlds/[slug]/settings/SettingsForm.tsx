@@ -190,7 +190,7 @@ export function SettingsForm({
         </label>
       )}
 
-      {worldType === "project" && unofficialAutoPublish !== null && (
+      {worldType !== "personal" && unofficialAutoPublish !== null && (
         <label className="flex items-start gap-2 text-sm">
           <input type="hidden" name="unofficialAutoPublishShown" value="1" />
           <input
@@ -202,8 +202,10 @@ export function SettingsForm({
           <span>
             非官方條目免審直接公開
             <span className="block text-xs text-muted-foreground">
-              預設關閉。開啟後,成員新增的非官方條目(角色除外)不用審核;主辦/編輯仍可駁回,
-              或要求修改、刪除。已經在待審的條目不受影響。
+              {worldType === "paro"
+                ? "預設關閉。開啟後,成員除了 PC/NPC,也能新增地點、物產等非官方條目並直接公開,且只能編輯自己建立的。"
+                : "預設關閉。開啟後,成員新增的非官方條目(角色除外)不用審核。"}
+              主辦/編輯仍可駁回,或要求修改、刪除。已經在待審的條目不受影響。
             </span>
           </span>
         </label>
