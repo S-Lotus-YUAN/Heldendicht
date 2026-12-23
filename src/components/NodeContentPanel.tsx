@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { WikiLinkContent } from "@/app/dashboard/worlds/[slug]/nodes/[nodeSlug]/WikiLinkContent";
-import { NodeSectionsEditor } from "@/app/dashboard/worlds/[slug]/nodes/[nodeSlug]/NodeSectionsEditor";
+import {
+  NodeSectionsEditor,
+  type NodeSectionItem,
+} from "@/app/dashboard/worlds/[slug]/nodes/[nodeSlug]/NodeSectionsEditor";
 import { CharacterTimelineDisplay } from "@/app/dashboard/worlds/[slug]/nodes/[nodeSlug]/CharacterTimelineDisplay";
 import {
   CategoryFieldsDisplay,
@@ -22,13 +25,6 @@ export type NodeRelationshipRow = Pick<
 > & {
   node_a: RelationshipNodeSummary | RelationshipNodeSummary[] | null;
   node_b: RelationshipNodeSummary | RelationshipNodeSummary[] | null;
-};
-
-export type NodeSectionItem = {
-  id: string;
-  title: string;
-  content: string;
-  is_spoiler: boolean;
 };
 
 export type NodeTimelineEventItem = {
@@ -62,6 +58,7 @@ export function NodeContentPanel({
   sharedChapterItems = [],
   relationships,
   categoryFields,
+  isSolo = false,
 }: {
   nodeId: string;
   nodeContent: string;
@@ -76,6 +73,7 @@ export function NodeContentPanel({
   sharedChapterItems?: SharedChapterItem[];
   relationships: NodeRelationshipRow[];
   categoryFields?: CategoryFieldWithValue[];
+  isSolo?: boolean;
 }) {
   const tabs: NodeTab[] = [
     {
@@ -145,6 +143,7 @@ export function NodeContentPanel({
           nodeSlug=""
           canEdit={false}
           sections={sections}
+          isSolo={isSolo}
           hideHeading
         />
       ),

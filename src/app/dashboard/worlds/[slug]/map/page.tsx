@@ -90,7 +90,11 @@ export default async function StoryMapPage({
     supabase.rpc("is_world_staff", { p_world_id: world.id }),
   ]);
 
-  const relEdges: RelEdge[] = (relationships ?? []).map((r) => ({
+  // 連線的另一端可能是這位讀者看不到的條目,留著會讓版面計算找不到節點而出錯。
+  const visibleRelationships = (relationships ?? []).filter(
+    (r) => statusMap.has(r.node_a_id) && statusMap.has(r.node_b_id),
+  );
+  const relEdges: RelEdge[] = visibleRelationships.map((r) => ({
     kind: "relationship",
     source: r.node_a_id,
     target: r.node_b_id,
@@ -104,6 +108,7 @@ export default async function StoryMapPage({
   const seenWikiPairs = new Set<string>();
   const wikiEdges: WikiEdge[] = [];
   for (const w of wikilinks ?? []) {
+    if (!statusMap.has(w.target_node_id)) continue;
     const key = [w.source_node_id, w.target_node_id].sort().join("|");
     if (seenWikiPairs.has(key)) continue;
     seenWikiPairs.add(key);

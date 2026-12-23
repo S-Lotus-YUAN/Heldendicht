@@ -3,6 +3,8 @@
 import { useActionState, useState } from "react";
 import { createNode } from "@/lib/actions/nodes";
 import { CategorySelectOptions } from "@/components/CategorySelectOptions";
+import { VisibilitySelect } from "@/components/VisibilitySelect";
+import type { ContentVisibility } from "@/lib/contentVisibility";
 import { DynamicFieldInput } from "@/components/DynamicFieldInput";
 import { NODE_TYPE_LABEL } from "@/lib/nodeTypeLabels";
 import type { NodeType } from "@/lib/supabase/database.types";
@@ -27,6 +29,8 @@ export function NewNodeForm({
   fieldsByCategory,
   isStaff,
   canCreateItems,
+  visibilityOptions,
+  isSolo,
 }: {
   worldId: string;
   worldSlug: string;
@@ -35,6 +39,9 @@ export function NewNodeForm({
   isStaff: boolean;
   /** 物產預設不開放一般成員新增,由主辦在世界觀設定開啟。 */
   canCreateItems: boolean;
+  /** 空陣列代表資料庫還沒支援可見範圍,不顯示這個欄位。 */
+  visibilityOptions: ContentVisibility[];
+  isSolo: boolean;
 }) {
   const [state, formAction, pending] = useActionState(createNode, undefined);
   const [categoryId, setCategoryId] = useState("");
@@ -187,6 +194,17 @@ export function NewNodeForm({
           <option value="collaborative">開放社群共筆</option>
         </select>
       </div>
+
+      {visibilityOptions.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <VisibilitySelect options={visibilityOptions} isSolo={isSolo} />
+          {!isSolo && (
+            <p className="text-xs text-muted-foreground">
+              主辦/編輯一律看得到。選「限指定玩家」的話,建立後再到條目頁加入名單。
+            </p>
+          )}
+        </div>
+      )}
 
       {state && "error" in state && (
         <p className="text-sm text-danger">{state.error}</p>

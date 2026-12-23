@@ -11,6 +11,10 @@ import { ConvertToCharacterForm } from "./ConvertToCharacterForm";
 import { EditNodeForm } from "./EditNodeForm";
 import { NodeUsageForm } from "./NodeUsageForm";
 import { NodeUsageBadge } from "@/components/NodeUsageBadge";
+import { VisibilityBadge } from "@/components/VisibilityBadge";
+import { VisibilityControl } from "@/components/VisibilityControl";
+import { visibilityOptions, type ContentVisibility } from "@/lib/contentVisibility";
+import { fetchNodeVisibility } from "@/lib/contentVisibilityQuery";
 import { deriveNodeUsage } from "@/lib/nodeUsage";
 import { deriveWorldType, membersCanEditNonCharacterNode } from "@/lib/worldType";
 import { WikiLinkContent } from "./WikiLinkContent";
@@ -92,6 +96,7 @@ export default async function NodeDetailPage({
     .eq("id", node.id)
     .maybeSingle();
   const changeRequest = requestRow?.change_request ?? null;
+  const nodeVisibility = await fetchNodeVisibility(supabase, node.id, true);
 
   const character = unwrapRelation(node.characters);
   const characterOwner = character?.owner_id
@@ -249,12 +254,12 @@ export default async function NodeDetailPage({
   }));
 
   const wikiLinkMap = new Map(
-    (outboundLinks ?? []).map((link) => {
+    (outboundLinks ?? []).flatMap((link) => {
       const target = unwrapRelation(link.target);
-      return [
-        link.raw_text,
-        { slug: target?.slug ?? "", isPlaceholder: target?.is_placeholder ?? false },
-      ] as const;
+      // 看不到的條目查不到 target,不放進 Map,畫面只顯示文字。
+      return target
+        ? [[link.raw_text, { slug: target.slug, isPlaceholder: target.is_placeholder }] as const]
+        : [];
     }),
   );
 
@@ -277,6 +282,30 @@ export default async function NodeDetailPage({
     memberLocked &&
     node.is_placeholder &&
     (isCreator || (node.edit_mode === "collaborative" && Boolean(isMember)));
+
+  const ownsNode = isCreator || character?.owner_id === user.id;
+  function partAccess(id: string) {
+    const part = nodeVisibility?.parts.get(id);
+    if (!part) return undefined;
+    return {
+      visibility: part.visibility,
+      viewers: part.viewers,
+      // 這個功能上線前的區塊沒有記錄作者,視為條目建立者寫的。
+      isAuthor: part.authorId ? part.authorId === user.id : ownsNode,
+    };
+  }
+  let createVisibilities: ContentVisibility[] = [];
+  if (nodeVisibility && canEdit) {
+    createVisibilities = visibilityOptions({
+      current: "public",
+      isAuthor: true,
+      isStaff: Boolean(isStaff),
+      isSolo: world.is_solo,
+    });
+  } else if (nodeVisibility && isStaff && !node.is_placeholder) {
+    // 主辦/編輯不能改別人的內容,但可以加上祕密區塊。
+    createVisibilities = ["staff", "selected"];
+  }
 
   const usage = deriveNodeUsage(node, world);
   const grantees = (usageGrants ?? []).map((g) => {
@@ -321,6 +350,7 @@ export default async function NodeDetailPage({
         uploader?.display_name || uploader?.username || "未知玩家",
       createdAt: a.created_at,
       isSpoiler: a.is_spoiler,
+      access: partAccess(a.id),
     };
   });
   const imageMap = new Map(
@@ -371,9 +401,15 @@ export default async function NodeDetailPage({
 
   const category = categories?.find((c) => c.id === node.category_id);
   const extraBadges =
-    !world.is_solo || node.status !== "approved" || node.is_placeholder ? (
+    !world.is_solo ||
+    node.status !== "approved" ||
+    node.is_placeholder ||
+    (nodeVisibility && nodeVisibility.node.visibility !== "public") ? (
       <>
         {!world.is_solo && !node.is_placeholder && <NodeUsageBadge usage={usage} />}
+        {nodeVisibility && (
+          <VisibilityBadge visibility={nodeVisibility.node.visibility} isSolo={world.is_solo} />
+        )}
         {node.status !== "approved" && (
           <span
             className={
@@ -575,6 +611,25 @@ export default async function NodeDetailPage({
             />
           )}
 
+          {nodeVisibility && (ownsNode || isStaff) && (
+            <section className="mt-4 rounded-lg border border-border bg-surface p-4">
+              <VisibilityControl
+                target={{
+                  kind: "node",
+                  id: node.id,
+                  nodeId: node.id,
+                  worldSlug: world.slug,
+                  nodeSlug: node.slug,
+                }}
+                visibility={nodeVisibility.node.visibility}
+                viewers={nodeVisibility.node.viewers}
+                isAuthor={ownsNode}
+                isStaff={Boolean(isStaff)}
+                isSolo={world.is_solo}
+              />
+            </section>
+          )}
+
           {canConvertOnly && (
             <div className="mt-4 text-sm">
               <p className="text-muted-foreground">
@@ -631,6 +686,9 @@ export default async function NodeDetailPage({
             nodeSlug={node.slug}
             canEdit={canEdit}
             attachments={attachmentItems}
+            isStaff={Boolean(isStaff)}
+            isSolo={world.is_solo}
+            createVisibilities={canEdit ? createVisibilities : []}
           />
 
           <NodeSectionsEditor
@@ -638,7 +696,10 @@ export default async function NodeDetailPage({
             worldSlug={world.slug}
             nodeSlug={node.slug}
             canEdit={canEdit}
-            sections={sections ?? []}
+            sections={(sections ?? []).map((s) => ({ ...s, access: partAccess(s.id) }))}
+            isStaff={Boolean(isStaff)}
+            isSolo={world.is_solo}
+            createVisibilities={createVisibilities}
           />
 
           {node.node_type === "character" && (
@@ -677,6 +738,8 @@ export default async function NodeDetailPage({
         redirectPath={`/dashboard/worlds/${world.slug}/nodes/${node.slug}`}
       />
 
+      {/* 舊版本只有能編輯的人讀得到,其他人不用看到一個空的區塊。 */}
+      {(canEdit || isStaff) && (
       <section className="mt-10">
         <h2 className="text-lg font-semibold">版本歷史</h2>
         <ul className="mt-3 divide-y divide-zinc-200 text-sm dark:divide-zinc-800">
@@ -690,6 +753,7 @@ export default async function NodeDetailPage({
           )}
         </ul>
       </section>
+      )}
     </div>
   );
 }

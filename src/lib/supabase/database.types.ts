@@ -25,6 +25,7 @@ export type NodeType =
   | "unspecified";
 export type NodeStatus = "pending" | "approved" | "rejected";
 export type EditMode = "owner_only" | "collaborative";
+export type ContentVisibility = "public" | "members" | "selected" | "staff";
 export type CharacterType = "pc" | "npc";
 export type RelationshipStatus = "active" | "revoked";
 export type RelationshipDirection = "uni" | "bi";
@@ -415,6 +416,30 @@ export type Database = {
           },
         ];
       };
+      content_view_grants: {
+        Row: {
+          id: string;
+          node_id: string;
+          section_id: string | null;
+          attachment_id: string | null;
+          user_id: string;
+          created_at: string;
+        };
+        Insert: Partial<Database["public"]["Tables"]["content_view_grants"]["Row"]> & {
+          node_id: string;
+          user_id: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["content_view_grants"]["Row"]>;
+        Relationships: [
+          {
+            foreignKeyName: "content_view_grants_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       node_usage_grants: {
         Row: {
           node_id: string;
@@ -461,6 +486,7 @@ export type Database = {
           reviewed_at: string | null;
           review_note: string | null;
           change_request: "modify" | "delete" | null;
+          visibility: ContentVisibility;
           map_layer_id: string | null;
           map_x: number | null;
           map_y: number | null;
@@ -637,6 +663,7 @@ export type Database = {
           kind: AttachmentKind;
           uploader_id: string;
           is_spoiler: boolean;
+          visibility: ContentVisibility;
           created_at: string;
         };
         Insert: Partial<Database["public"]["Tables"]["node_attachments"]["Row"]> & {
@@ -742,6 +769,8 @@ export type Database = {
           title: string;
           content: string;
           is_spoiler: boolean;
+          visibility: ContentVisibility;
+          created_by: string | null;
           order_index: number;
           created_at: string;
           updated_at: string;
