@@ -14,6 +14,7 @@ import {
 } from "@/lib/messageAttachments";
 import { isOwnedStoragePath } from "@/lib/storagePath";
 import { createSignedUploadTicket } from "@/lib/storageUpload";
+import { filterUuid } from "@/lib/postgrestFilter";
 
 type RawMessageRow = {
   id: string;
@@ -283,7 +284,10 @@ export async function loadOlderMessages(
   beforeCreatedAt: string,
 ): Promise<LoadOlderMessagesResult> {
   const user = await requireUser();
-  if (!z.uuid().safeParse(counterpartId).success) {
+  if (
+    !z.uuid().safeParse(counterpartId).success ||
+    !z.iso.datetime({ offset: true }).safeParse(beforeCreatedAt).success
+  ) {
     return { messages: [], hasMore: false };
   }
   const supabase = await createClient();
@@ -294,7 +298,7 @@ export async function loadOlderMessages(
       "id, sender_id, content, created_at, direct_message_attachments(id, storage_path, file_name, content_type, file_size, kind)",
     )
     .or(
-      `and(sender_id.eq.${user.id},recipient_id.eq.${counterpartId}),and(sender_id.eq.${counterpartId},recipient_id.eq.${user.id})`,
+      `and(sender_id.eq.${filterUuid(user.id)},recipient_id.eq.${filterUuid(counterpartId)}),and(sender_id.eq.${filterUuid(counterpartId)},recipient_id.eq.${filterUuid(user.id)})`,
     )
     .lt("created_at", beforeCreatedAt)
     .order("created_at", { ascending: false })

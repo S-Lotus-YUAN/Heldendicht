@@ -6,6 +6,7 @@ import * as z from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/dal";
 import { fromTaipeiDatetimeLocalValue } from "@/lib/taipeiTime";
+import { userFacingError } from "@/lib/userFacingError";
 
 export type EventFormState =
   | { error: string }
@@ -294,7 +295,7 @@ export async function signUpForEvent(
   });
 
   if (error) {
-    return { error: error.message || "報名失敗,請稍後再試" };
+    return { error: userFacingError(error, "報名失敗,請稍後再試") };
   }
 
   revalidatePath(`/dashboard/worlds/${parsed.data.worldSlug}/events/${parsed.data.eventId}`);
@@ -372,7 +373,7 @@ export async function submitEventEntryContent(
     .eq("id", parsed.data.entryId);
 
   if (error) {
-    return { error: error.message || "繳件失敗,請稍後再試" };
+    return { error: userFacingError(error, "繳件失敗,請稍後再試") };
   }
   if (count === 0) {
     return { error: "你沒有權限繳交這筆內容" };
