@@ -8,6 +8,7 @@ import { requireUser } from "@/lib/dal";
 import { setCharacterFieldValues } from "@/lib/actions/characterFields";
 import { setCategoryFieldValues } from "@/lib/actions/categoryFields";
 import { generateNodeSlug } from "@/lib/slug";
+import { userFacingError } from "@/lib/userFacingError";
 
 const CreateCharacterSchema = z.object({
   worldId: z.uuid(),
@@ -131,7 +132,7 @@ export async function createCharacter(
 
   if (error) {
     // 配額 / 權限被資料庫擋下時,error.message 就是 trigger 丟出的那句中文提示
-    return { error: error.code === "23505" ? "建立失敗,請稍後再試" : error.message };
+    return { error: userFacingError(error, "建立失敗,請稍後再試") };
   }
 
   if (characterFields.length > 0 && nodeId) {
@@ -208,7 +209,7 @@ export async function convertNodeToCharacter(
   });
 
   if (error) {
-    return { error: error.message || "轉換失敗,請稍後再試" };
+    return { error: userFacingError(error, "轉換失敗,請稍後再試") };
   }
 
   revalidatePath(`/dashboard/worlds/${worldSlug}/nodes/${nodeSlug}`);

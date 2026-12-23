@@ -9,6 +9,7 @@ import { resolveMessagesForDisplay } from "@/lib/actions/messages";
 import { Avatar } from "@/components/Avatar";
 import { MessageThread } from "./MessageThread";
 import { MarkThreadReadOnMount } from "./MarkThreadReadOnMount";
+import { filterUuid } from "@/lib/postgrestFilter";
 
 export async function generateMetadata({
   params,
@@ -54,7 +55,7 @@ export default async function MessageThreadPage({
       "id, sender_id, content, created_at, direct_message_attachments(id, storage_path, file_name, content_type, file_size, kind)",
     )
     .or(
-      `and(sender_id.eq.${user.id},recipient_id.eq.${counterpart.id}),and(sender_id.eq.${counterpart.id},recipient_id.eq.${user.id})`,
+      `and(sender_id.eq.${filterUuid(user.id)},recipient_id.eq.${filterUuid(counterpart.id)}),and(sender_id.eq.${filterUuid(counterpart.id)},recipient_id.eq.${filterUuid(user.id)})`,
     )
     .order("created_at", { ascending: false })
     .limit(MESSAGE_PAGE_SIZE + 1);

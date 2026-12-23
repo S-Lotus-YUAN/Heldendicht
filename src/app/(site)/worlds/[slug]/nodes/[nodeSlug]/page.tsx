@@ -18,6 +18,7 @@ import {
   fetchCharacterParticipantChapters,
   fetchCharacterApprovedSubmissions,
 } from "@/lib/storyTimeline";
+import { filterUuid } from "@/lib/postgrestFilter";
 
 /**
  * 公開版節點頁面——可見度完全交給 nodes_select_visible RLS
@@ -202,7 +203,7 @@ export default async function PublicNodeDetailPage({
         "id, label, label_reverse, status, node_a:nodes!relationships_node_a_id_fkey(id, title, slug), node_b:nodes!relationships_node_b_id_fkey(id, title, slug)",
       )
       .eq("world_id", world.id)
-      .or(`node_a_id.eq.${node.id},node_b_id.eq.${node.id}`)
+      .or(`node_a_id.eq.${filterUuid(node.id)},node_b_id.eq.${filterUuid(node.id)}`)
       .order("created_at", { ascending: false }),
     // 這三個權限 RPC 只給「切換到可編輯頁面」連結用,訪客不需要——未登入
     // 時完全不用打這幾支 RPC,公開頁面大多數流量都是訪客,省幾次查詢。

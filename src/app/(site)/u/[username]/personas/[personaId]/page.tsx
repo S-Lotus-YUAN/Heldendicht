@@ -14,6 +14,7 @@ import { PersonaTabBar } from "./PersonaTabBar";
 import { PersonaTabLayout } from "./PersonaTabLayout";
 import { PersonaCoreTab } from "./PersonaCoreTab";
 import { PersonaNodeSidebar } from "./PersonaNodeSidebar";
+import { filterUuid } from "@/lib/postgrestFilter";
 
 /**
  * 跨世界觀 PC persona 的獨立完整展示頁——比 /u/[username] 上那張摘要卡片
@@ -162,7 +163,7 @@ export default async function PersonaDetailPage({
             .select(
               "id, node_a_id, node_b_id, label, label_reverse, status, node_a:nodes!relationships_node_a_id_fkey(id, title, slug), node_b:nodes!relationships_node_b_id_fkey(id, title, slug)",
             )
-            .or(`node_a_id.in.(${nodeIds.join(",")}),node_b_id.in.(${nodeIds.join(",")})`)
+            .or(`node_a_id.in.(${nodeIds.map(filterUuid).join(",")}),node_b_id.in.(${nodeIds.map(filterUuid).join(",")})`)
             .order("created_at", { ascending: false })
         : supabase.from("relationships").select(
             "id, node_a_id, node_b_id, label, label_reverse, status, node_a:nodes!relationships_node_a_id_fkey(id, title, slug), node_b:nodes!relationships_node_b_id_fkey(id, title, slug)",

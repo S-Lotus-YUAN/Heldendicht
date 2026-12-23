@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/dal";
 import { generateNodeSlug } from "@/lib/slug";
 import { parseCharacterImportText } from "@/lib/textImport";
+import { userFacingError } from "@/lib/userFacingError";
 
 export type ImportCharacterState =
   | { error: string }
@@ -99,7 +100,7 @@ export async function importCharacterFromText(
   }
 
   if (error) {
-    return { error: error.code === "23505" ? "建立失敗,請稍後再試" : error.message };
+    return { error: userFacingError(error, "建立失敗,請稍後再試") };
   }
   if (!nodeId) {
     return { error: "建立失敗,請稍後再試" };

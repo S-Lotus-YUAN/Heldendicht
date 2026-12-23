@@ -5,6 +5,7 @@ import * as z from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/dal";
 import { moveOrderedItem } from "@/lib/orderedList";
+import { userFacingError } from "@/lib/userFacingError";
 
 export type ContentCategoryFormState =
   | { error: string }
@@ -97,7 +98,10 @@ export async function createContentCategory(
   });
   if (error) {
     return {
-      error: error.code === "23505" ? "已經有一個同名的分類了" : error.message,
+      error:
+        error.code === "23505"
+          ? "已經有一個同名的分類了"
+          : userFacingError(error, "儲存失敗,請稍後再試"),
     };
   }
 
@@ -156,7 +160,10 @@ export async function updateContentCategory(
     .eq("id", categoryId);
   if (error) {
     return {
-      error: error.code === "23505" ? "已經有一個同名的分類了" : error.message,
+      error:
+        error.code === "23505"
+          ? "已經有一個同名的分類了"
+          : userFacingError(error, "儲存失敗,請稍後再試"),
     };
   }
 

@@ -161,7 +161,7 @@ function featuredWorldsErrorMessage(error: { code?: string; message?: string }):
   if (error.code === "42501") {
     return "更新失敗:資料庫判定你沒有站務權限";
   }
-  return `更新失敗(${error.code ?? "unknown"}):${error.message ?? "資料庫錯誤"}`;
+  return `更新失敗(錯誤碼 ${error.code ?? "unknown"}),請稍後再試`;
 }
 
 /**
