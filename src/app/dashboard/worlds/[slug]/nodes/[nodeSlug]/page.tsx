@@ -12,7 +12,7 @@ import { EditNodeForm } from "./EditNodeForm";
 import { NodeUsageForm } from "./NodeUsageForm";
 import { NodeUsageBadge } from "@/components/NodeUsageBadge";
 import { deriveNodeUsage } from "@/lib/nodeUsage";
-import { membersCanEditNonCharacterNodes } from "@/lib/worldType";
+import { deriveWorldType, membersCanEditNonCharacterNode } from "@/lib/worldType";
 import { WikiLinkContent } from "./WikiLinkContent";
 import { AttachmentsSection, type AttachmentItem } from "./AttachmentsSection";
 import { CharacterPersonaForm } from "./CharacterPersonaForm";
@@ -65,7 +65,7 @@ export default async function NodeDetailPage({
   const { data: world } = await supabase
     .from("worlds")
     .select(
-      "id, slug, name, is_solo, pc_auto_approve, npc_auto_approve, member_items_open",
+      "id, slug, name, is_solo, pc_auto_approve, npc_auto_approve, member_items_open, unofficial_auto_publish",
     )
     .eq("slug", slug)
     .maybeSingle();
@@ -264,7 +264,9 @@ export default async function NodeDetailPage({
   // (核准/駁回/打回審核中),不能直接改內容或直接刪除。
   // Paro 只開放一般成員編輯角色,其他條目鎖住(見 guard_node_world_type)。
   const memberLocked =
-    !isStaff && node.node_type !== "character" && !membersCanEditNonCharacterNodes(world);
+    !isStaff &&
+    node.node_type !== "character" &&
+    !membersCanEditNonCharacterNode(world, node, user.id);
   const canEdit =
     !memberLocked &&
     (isCreator ||
@@ -599,7 +601,12 @@ export default async function NodeDetailPage({
                 categories={selectableCategories}
                 currentCategoryId={node.category_id}
                 isStaff={Boolean(isStaff)}
-                canCreateItems={Boolean(isStaff) || world.member_items_open}
+                canCreateItems={
+                  Boolean(isStaff) ||
+                  (deriveWorldType(world) === "paro"
+                    ? world.unofficial_auto_publish
+                    : world.member_items_open)
+                }
               />
             </div>
           )}

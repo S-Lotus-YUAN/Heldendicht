@@ -21,7 +21,7 @@ export const WORLD_TYPE_LABEL: Record<WorldType, string> = {
 export const WORLD_TYPE_DESCRIPTION: Record<WorldType, string> = {
   project:
     "可以邀請其他人加入共筆,但共筆者新增的角色跟條目都要先經過所屬創作者審核才會生效——適合共筆內容會直接影響世界觀正史的企劃。",
-  paro: "可以邀請其他人加入共筆,共筆者建立的 PC/NPC 角色直接生效、不用等審核;地點、物產等其他條目只有主辦/編輯能新增跟編輯——適合以角色互動為主、不希望成員動到世界觀本體的 Paro。",
+  paro: "可以邀請其他人加入共筆,共筆者建立的 PC/NPC 角色直接生效、不用等審核;地點、物產等其他條目只有主辦/編輯能新增跟編輯(主辦可以在設定開放成員新增非官方條目)——適合以角色互動為主、不希望成員動到世界觀本體的 Paro。",
   personal: "只有自己一個人寫,不開放別人加入,所有內容建立後直接生效,不用審核。",
 };
 
@@ -49,7 +49,7 @@ export function getWorldTypeChangeWarning(from: WorldType, to: WorldType): strin
     return `切換成「${WORLD_TYPE_LABEL[to]}」之後,世界觀會開放邀請其他人加入共筆。`;
   }
   if (to === "paro") {
-    return "切換成「Paro」之後,之後共筆者新建立的 PC/NPC 角色會直接生效,不需要你審核;角色以外的條目會鎖住,一般成員不能再新增或編輯,包含他們之前自己建立的條目。";
+    return "切換成「Paro」之後,之後共筆者新建立的 PC/NPC 角色會直接生效,不需要你審核;角色以外的條目會鎖住,一般成員不能再新增或編輯,包含他們之前自己建立的條目(開啟「非官方條目免審直接公開」的話,成員仍可新增,並編輯自己的非官方條目)。";
   }
   return "切換成「企劃」之後,之後共筆者新建立的 PC/NPC 角色要先經過你審核才會生效;已經生效的角色不會被收回重新審核。角色以外的條目也會重新開放共筆者投稿。";
 }
@@ -71,10 +71,26 @@ export function worldTypeToFlags(type: WorldType): {
 
 type WorldTypeFlags = Parameters<typeof deriveWorldType>[0];
 
+type NonCharacterFlags = WorldTypeFlags & { unofficial_auto_publish: boolean };
+
 /**
- * 一般成員在這個世界觀能不能新增/編輯「角色以外」的條目——Paro 一律鎖住。
- * 只決定 UI 要不要顯示,跟資料庫的 world_is_paro() 對應。
+ * 一般成員能不能在這個世界觀新增「角色以外」的條目——Paro 預設鎖住,主辦開啟
+ * 「非官方條目免審直接公開」後才能新增。
+ * 只決定 UI 要不要顯示,跟資料庫的 guard_node_world_type() 對應。
  */
-export function membersCanEditNonCharacterNodes(world: WorldTypeFlags): boolean {
-  return deriveWorldType(world) !== "paro";
+export function membersCanCreateNonCharacterNodes(world: NonCharacterFlags): boolean {
+  return deriveWorldType(world) !== "paro" || world.unofficial_auto_publish;
+}
+
+/**
+ * 一般成員能不能編輯某個「角色以外」的條目。開放後的 Paro 也只能改自己建立的
+ * 非官方條目。跟資料庫的 can_edit_node() 對應。
+ */
+export function membersCanEditNonCharacterNode(
+  world: NonCharacterFlags,
+  node: { creator_id: string; is_official: boolean },
+  userId: string | undefined,
+): boolean {
+  if (deriveWorldType(world) !== "paro") return true;
+  return world.unofficial_auto_publish && node.creator_id === userId && !node.is_official;
 }

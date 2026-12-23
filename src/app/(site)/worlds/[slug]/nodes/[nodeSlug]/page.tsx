@@ -1,6 +1,6 @@
 import { NodeUsageBadge } from "@/components/NodeUsageBadge";
 import { deriveNodeUsage, describeNodeUsage } from "@/lib/nodeUsage";
-import { membersCanEditNonCharacterNodes } from "@/lib/worldType";
+import { membersCanEditNonCharacterNode } from "@/lib/worldType";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
@@ -88,7 +88,7 @@ export default async function PublicNodeDetailPage({
 
   const { data: world } = await supabase
     .from("worlds")
-    .select("id, slug, name, is_solo, pc_auto_approve, npc_auto_approve")
+    .select("id, slug, name, is_solo, pc_auto_approve, npc_auto_approve, unofficial_auto_publish")
     .eq("slug", slug)
     .maybeSingle();
   if (!world) notFound();
@@ -235,7 +235,7 @@ export default async function PublicNodeDetailPage({
     Boolean(user) &&
     (Boolean(isStaff) ||
       node.node_type === "character" ||
-      membersCanEditNonCharacterNodes(world)) &&
+      membersCanEditNonCharacterNode(world, node, user?.id)) &&
     (node.creator_id === user?.id ||
       (node.edit_mode === "collaborative" && Boolean(isMember)) ||
       (Boolean(isStaff) && Boolean(creatorIsStaff)));
