@@ -5,6 +5,7 @@ import * as z from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/dal";
 import { moveOrderedItem } from "@/lib/orderedList";
+import { parseVisibility } from "@/lib/contentVisibility";
 
 export type SectionFormState =
   | { error: string }
@@ -61,12 +62,15 @@ export async function createNodeSection(
     .limit(1)
     .maybeSingle();
 
+  // 公開是預設值,不用帶;非公開要在新增的當下就寫入,不能先公開再收回。
+  const visibility = parseVisibility(formData.get("visibility"));
   const { error } = await supabase.from("node_sections").insert({
     node_id: nodeId,
     title: parsed.data.title,
     content: parsed.data.content,
     is_spoiler: parsed.data.isSpoiler,
     order_index: (last?.order_index ?? -1) + 1,
+    ...(visibility !== "public" && { visibility }),
   });
   if (error) {
     return { error: "新增失敗,請確認你有這個條目的編輯權限" };

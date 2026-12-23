@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/dal";
 import { createClient } from "@/lib/supabase/server";
 import { deriveWorldType, membersCanCreateNonCharacterNodes } from "@/lib/worldType";
+import { visibilityOptions } from "@/lib/contentVisibility";
 import { NewNodeForm } from "./NewNodeForm";
 
 export async function generateMetadata({
@@ -37,7 +38,7 @@ export default async function NewNodePage({
 
   if (!world) notFound();
 
-  const [{ data: isStaff }, { data: categories }, { data: categoryFields }] =
+  const [{ data: isStaff }, { data: categories }, { data: categoryFields }, { error: visibilityError }] =
     await Promise.all([
       supabase.rpc("is_world_staff", { p_world_id: world.id }),
       supabase
@@ -52,6 +53,8 @@ export default async function NewNodePage({
         )
         .eq("world_id", world.id)
         .order("order_index", { ascending: true }),
+      // 只是確認資料庫已經有這個欄位,沒有就不顯示可見範圍。
+      supabase.from("nodes").select("visibility").eq("world_id", world.id).limit(1),
     ]);
 
   // 只列出使用者實際能選的分類:staff 什麼都能選,一般成員只能看到
@@ -106,6 +109,17 @@ export default async function NewNodePage({
           categories={selectableCategories}
           fieldsByCategory={fieldsByCategory}
           isStaff={Boolean(isStaff)}
+          isSolo={world.is_solo}
+          visibilityOptions={
+            visibilityError
+              ? []
+              : visibilityOptions({
+                  current: "public",
+                  isAuthor: true,
+                  isStaff: Boolean(isStaff),
+                  isSolo: world.is_solo,
+                })
+          }
           canCreateItems={
             Boolean(isStaff) ||
             (deriveWorldType(world) === "paro"

@@ -11,6 +11,7 @@ import { setCategoryFieldValues } from "@/lib/actions/categoryFields";
 import { NODE_MEDIA_BUCKET } from "@/lib/nodeMedia";
 import { NODE_ATTACHMENTS_BUCKET } from "@/lib/attachments";
 import { unwrapRelation } from "@/lib/unwrapRelation";
+import { parseVisibility } from "@/lib/contentVisibility";
 
 export type NodeFormState =
   | { error: string }
@@ -103,6 +104,9 @@ export async function createNode(
     fieldValues[f.id] = value;
   }
 
+  // 公開是預設值,不用帶;非公開要在建立的當下就生效,否則追蹤者會先收到通知。
+  const visibility = parseVisibility(formData.get("visibility"));
+
   let data: { id: string; slug: string } | null = null;
   let error: { code?: string; message: string } | null = null;
   for (let attempt = 0; attempt < MAX_SLUG_ATTEMPTS; attempt++) {
@@ -117,6 +121,7 @@ export async function createNode(
         edit_mode: parsed.data.editMode,
         creator_id: user.id,
         category_id: parsed.data.categoryId || null,
+        ...(visibility !== "public" && { visibility }),
       })
       .select("id, slug")
       .single();

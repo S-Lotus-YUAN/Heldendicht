@@ -10,6 +10,10 @@ import {
 } from "@/lib/actions/attachments";
 import { insertTextAtCursor } from "@/lib/insertAtCursor";
 import { FilePickerField } from "@/components/FilePickerField";
+import { VisibilityBadge } from "@/components/VisibilityBadge";
+import { VisibilityControl } from "@/components/VisibilityControl";
+import { VisibilitySelect } from "@/components/VisibilitySelect";
+import { parseVisibility, type ContentVisibility } from "@/lib/contentVisibility";
 
 const NODE_ATTACHMENTS_BUCKET = "node-attachments";
 
@@ -22,6 +26,12 @@ export type AttachmentItem = {
   uploaderLabel: string;
   createdAt: string;
   isSpoiler: boolean;
+  /** 沒有值代表資料庫還沒支援可見範圍。 */
+  access?: {
+    visibility: ContentVisibility;
+    viewers: { id: string; name: string }[];
+    isAuthor: boolean;
+  };
 };
 
 function formatSize(bytes: number): string {
@@ -36,12 +46,18 @@ export function AttachmentsSection({
   nodeSlug,
   canEdit,
   attachments,
+  isStaff,
+  isSolo,
+  createVisibilities,
 }: {
   nodeId: string;
   worldSlug: string;
   nodeSlug: string;
   canEdit: boolean;
   attachments: AttachmentItem[];
+  isStaff: boolean;
+  isSolo: boolean;
+  createVisibilities: ContentVisibility[];
 }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -84,6 +100,7 @@ export function AttachmentsSection({
     const isSpoiler = (
       e.currentTarget.elements.namedItem("isSpoiler") as HTMLInputElement | null
     )?.checked ?? false;
+    const visibility = parseVisibility(new FormData(e.currentTarget).get("visibility"));
 
     setError(null);
     setPending(true);
@@ -113,6 +130,7 @@ export function AttachmentsSection({
         file.type,
         file.size,
         isSpoiler,
+        visibility,
       );
       if ("error" in result) {
         setError(result.error);
@@ -150,6 +168,9 @@ export function AttachmentsSection({
             <input type="checkbox" name="isSpoiler" />
             標記防雷
           </label>
+          {createVisibilities.length > 0 && (
+            <VisibilitySelect options={createVisibilities} isSolo={isSolo} />
+          )}
           <button
             type="submit"
             disabled={pending}
@@ -189,6 +210,11 @@ export function AttachmentsSection({
                   {a.isSpoiler && (
                     <span className="ml-1.5 rounded-full bg-badge-pending-bg px-2 py-0.5 text-xs text-badge-pending-fg">
                       防雷
+                    </span>
+                  )}
+                  {a.access && (
+                    <span className="ml-1.5">
+                      <VisibilityBadge visibility={a.access.visibility} isSolo={isSolo} />
                     </span>
                   )}
                 </span>
@@ -238,6 +264,18 @@ export function AttachmentsSection({
                   </form>
                 )}
               </div>
+              {a.access && (
+                <div className="basis-full empty:hidden">
+                  <VisibilityControl
+                    target={{ kind: "attachment", id: a.id, nodeId, worldSlug, nodeSlug }}
+                    visibility={a.access.visibility}
+                    viewers={a.access.viewers}
+                    isAuthor={a.access.isAuthor}
+                    isStaff={isStaff}
+                    isSolo={isSolo}
+                  />
+                </div>
+              )}
             </li>
           ))}
         </ul>

@@ -11,6 +11,7 @@ import {
 } from "@/lib/attachments";
 import { isOwnedStoragePath } from "@/lib/storagePath";
 import { createSignedUploadTicket } from "@/lib/storageUpload";
+import { parseVisibility, type ContentVisibility } from "@/lib/contentVisibility";
 
 export type AttachmentFormState = { error: string } | undefined;
 
@@ -83,6 +84,7 @@ export async function finalizeNodeAttachmentUpload(
   contentType: string,
   fileSize: number,
   isSpoiler: boolean,
+  requestedVisibility: ContentVisibility = "public",
 ): Promise<FinalizeAttachmentResult> {
   const user = await requireUser();
 
@@ -107,6 +109,8 @@ export async function finalizeNodeAttachmentUpload(
     return { error: "無效的檔案路徑,請重新上傳" };
   }
 
+  // 公開是預設值,不用帶;非公開要在寫入的當下就生效,不能先公開再收回。
+  const visibility = parseVisibility(requestedVisibility);
   const { data: attachment, error: insertError } = await supabase
     .from("node_attachments")
     .insert({
@@ -119,6 +123,7 @@ export async function finalizeNodeAttachmentUpload(
       kind: typeInfo.kind,
       uploader_id: user.id,
       is_spoiler: isSpoiler,
+      ...(visibility !== "public" && { visibility }),
     })
     .select("id")
     .single();

@@ -7,12 +7,22 @@ import {
   moveNodeSection,
   updateNodeSection,
 } from "@/lib/actions/nodeSections";
+import { VisibilityBadge } from "@/components/VisibilityBadge";
+import { VisibilityControl } from "@/components/VisibilityControl";
+import { VisibilitySelect } from "@/components/VisibilitySelect";
+import type { ContentVisibility } from "@/lib/contentVisibility";
 
 export type NodeSectionItem = {
   id: string;
   title: string;
   content: string;
   is_spoiler: boolean;
+  /** 沒有值代表資料庫還沒支援可見範圍。 */
+  access?: {
+    visibility: ContentVisibility;
+    viewers: { id: string; name: string }[];
+    isAuthor: boolean;
+  };
 };
 
 function SectionItem({
@@ -23,6 +33,8 @@ function SectionItem({
   worldSlug,
   nodeSlug,
   canEdit,
+  isStaff,
+  isSolo,
 }: {
   section: NodeSectionItem;
   index: number;
@@ -31,6 +43,8 @@ function SectionItem({
   worldSlug: string;
   nodeSlug: string;
   canEdit: boolean;
+  isStaff: boolean;
+  isSolo: boolean;
 }) {
   const [isEditing, setIsEditing] = useState(false);
   const [state, formAction, pending] = useActionState(
@@ -109,6 +123,11 @@ function SectionItem({
             ⚠️ 防雷,點擊展開
           </span>
         )}
+        {section.access && (
+          <span className="ml-1.5">
+            <VisibilityBadge visibility={section.access.visibility} isSolo={isSolo} />
+          </span>
+        )}
       </summary>
       <p className="mt-2 whitespace-pre-wrap text-sm">{section.content}</p>
       {canEdit && (
@@ -159,6 +178,18 @@ function SectionItem({
           </button>
         </div>
       )}
+      {section.access && (
+        <div className="mt-3 empty:hidden">
+          <VisibilityControl
+            target={{ kind: "section", id: section.id, nodeId, worldSlug, nodeSlug }}
+            visibility={section.access.visibility}
+            viewers={section.access.viewers}
+            isAuthor={section.access.isAuthor}
+            isStaff={isStaff}
+            isSolo={isSolo}
+          />
+        </div>
+      )}
     </details>
   );
 }
@@ -170,6 +201,9 @@ export function NodeSectionsEditor({
   canEdit,
   sections,
   hideHeading,
+  isStaff = false,
+  isSolo = false,
+  createVisibilities = [],
 }: {
   nodeId: string;
   worldSlug: string;
@@ -178,6 +212,13 @@ export function NodeSectionsEditor({
   sections: NodeSectionItem[];
   /** 在分頁裡顯示時,分頁標籤本身已經說明是「補充區塊」,不用重複一次標題/說明。 */
   hideHeading?: boolean;
+  isStaff?: boolean;
+  isSolo?: boolean;
+  /**
+   * 新增區塊時可以選的可見範圍。canEdit 是 false 但有值,代表主辦/編輯在
+   * 別人的條目上加祕密區塊:只能新增、修改自己寫的區塊。
+   */
+  createVisibilities?: ContentVisibility[];
 }) {
   const [createState, createAction, createPending] = useActionState(
     createNodeSection,
@@ -185,7 +226,9 @@ export function NodeSectionsEditor({
   );
   const createFormRef = useRef<HTMLFormElement>(null);
 
-  if (sections.length === 0 && !canEdit) return null;
+  const canCreate = canEdit || createVisibilities.length > 0;
+
+  if (sections.length === 0 && !canCreate) return null;
 
   return (
     <section className={hideHeading ? undefined : "mt-10"}>
@@ -208,7 +251,9 @@ export function NodeSectionsEditor({
             nodeId={nodeId}
             worldSlug={worldSlug}
             nodeSlug={nodeSlug}
-            canEdit={canEdit}
+            canEdit={canEdit || (canCreate && Boolean(section.access?.isAuthor))}
+            isStaff={isStaff}
+            isSolo={isSolo}
           />
         ))}
         {sections.length === 0 && (
@@ -216,7 +261,7 @@ export function NodeSectionsEditor({
         )}
       </div>
 
-      {canEdit && (
+      {canCreate && (
         <form
           ref={createFormRef}
           action={async (formData) => {
@@ -242,8 +287,16 @@ export function NodeSectionsEditor({
           />
           <label className="flex items-center gap-1.5 text-sm">
             <input type="checkbox" name="isSpoiler" />
-            標記防雷
+            標記防雷(看得到,但要點開)
           </label>
+          {createVisibilities.length > 0 && (
+            <VisibilitySelect options={createVisibilities} isSolo={isSolo} />
+          )}
+          {!canEdit && (
+            <p className="text-xs text-muted-foreground">
+              這是別人的條目,你可以加上主辦用的祕密區塊。選「限主辦」的話,條目建立者也看不到。
+            </p>
+          )}
           {createState && "error" in createState && (
             <p className="text-sm text-danger">{createState.error}</p>
           )}

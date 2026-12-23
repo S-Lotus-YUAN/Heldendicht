@@ -51,8 +51,8 @@ export function WikiLinkContent({
           </Link>,
         );
       } else {
-        // 理論上不該發生(trigger 一定會建立對應的 wikilinks 列),防禦性 fallback。
-        parts.push(<Fragment key={key++}>[[{name}]]</Fragment>);
+        // 目標是這位讀者看不到的條目(可見範圍、待審),只顯示文字,不給連結。
+        parts.push(<Fragment key={key++}>{name}</Fragment>);
       }
     } else {
       const imageId = match[2];

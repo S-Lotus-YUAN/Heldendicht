@@ -158,6 +158,15 @@ Heldendicht 是一個多世界觀(TRPG/世界觀共筆)協作平台:使用者可
 - `nodes.usage_permission`:非官方條目的授權,`closed` / `granted` / `open`,只有建立者能改;`granted` 的名單在 `node_usage_grants`
 - 授權是給人看的標示,不會擋 WikiLink 或關係線。顯示邏輯在 `src/lib/nodeUsage.ts`,個人創作的世界觀一律當成非官方
 
+### 可見範圍
+
+- `nodes`、`node_sections`、`node_attachments` 各有 `visibility`:`public` / `members` / `selected` / `staff`(由寬到窄)。`selected` 的名單在 `content_view_grants`,只能加世界觀的有效成員
+- 由限制型(restrictive)SELECT policy 把關,疊加在原有規則上;子資源靠回頭查 `nodes` 自動跟著隱藏。關係線要兩端條目都看得到才會回傳,`node_revisions` 只有能編輯條目的人讀得到
+- 作者與主辦/編輯一律看得到。`staff` 的區塊/附件連條目建立者也看不到(主辦在玩家角色上加祕密用)
+- 作者可任意調整;主辦/編輯對別人的內容只能收窄(`guard_*_visibility` trigger)
+- 跟「防雷」(`is_spoiler`)是兩件事:防雷看得到但先遮住。標籤與選單邏輯在 `src/lib/contentVisibility.ts`
+- 查詢 `nodes`、`wikilinks` 時,另一端可能是讀者看不到的條目,畫面要能處理缺少的節點
+
 ### RLS 慣例
 
 - 每張表都開 RLS,policy 命名 `<table>_<動詞>[_限定詞]`

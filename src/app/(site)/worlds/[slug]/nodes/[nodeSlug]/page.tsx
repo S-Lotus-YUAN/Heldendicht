@@ -1,4 +1,6 @@
 import { NodeUsageBadge } from "@/components/NodeUsageBadge";
+import { VisibilityBadge } from "@/components/VisibilityBadge";
+import { fetchNodeVisibility } from "@/lib/contentVisibilityQuery";
 import { deriveNodeUsage, describeNodeUsage } from "@/lib/nodeUsage";
 import { membersCanEditNonCharacterNode } from "@/lib/worldType";
 import type { Metadata } from "next";
@@ -107,6 +109,10 @@ export default async function PublicNodeDetailPage({
     if (newSlug) permanentRedirect(`/worlds/${world.slug}/nodes/${newSlug}`);
     notFound();
   }
+
+  // 訪客看得到的一定是公開內容,登入後才需要標示。
+  const nodeVisibility = user ? await fetchNodeVisibility(supabase, node.id, false) : null;
+  const isRestricted = nodeVisibility !== null && nodeVisibility.node.visibility !== "public";
 
   const character = unwrapRelation(node.characters);
   const characterOwner = character?.owner_id
@@ -361,9 +367,12 @@ export default async function PublicNodeDetailPage({
   const usage = deriveNodeUsage(node, world);
   const showUsageBadge = !world.is_solo && !node.is_placeholder;
   const extraBadges =
-    showUsageBadge || node.status === "pending" ? (
+    showUsageBadge || isRestricted || node.status === "pending" ? (
       <>
         {showUsageBadge && <NodeUsageBadge usage={usage} />}
+        {isRestricted && (
+          <VisibilityBadge visibility={nodeVisibility.node.visibility} isSolo={world.is_solo} />
+        )}
         {node.status === "pending" && (
           <span className="rounded-full bg-badge-pending-bg px-2 py-0.5 text-xs text-badge-pending-fg">
             {NODE_STATUS_LABEL[node.status]}
@@ -436,7 +445,13 @@ export default async function PublicNodeDetailPage({
             wikiLinkMap={wikiLinkMap}
             imageMap={imageMap}
             fileAttachments={fileAttachments}
-            sections={sections ?? []}
+            sections={(sections ?? []).map((s) => {
+              const part = nodeVisibility?.parts.get(s.id);
+              return part
+                ? { ...s, access: { visibility: part.visibility, viewers: [], isAuthor: false } }
+                : s;
+            })}
+            isSolo={world.is_solo}
             timelineEventItems={timelineEventItems}
             sharedChapterItems={sharedChapterItems}
             relationships={relationships ?? []}
