@@ -98,6 +98,7 @@ const UpdateWorldSchema = CreateWorldSchema.omit({ slug: true }).extend({
   worldId: z.uuid(),
   worldSlug: z.string(),
   // 只有「企劃」才會顯示這個開關;其他類型送出時是 undefined,維持原值不動。
+  unofficialAutoPublish: z.enum(["on", "off"]).optional(),
   memberItemsOpen: z.enum(["on", "off"]).optional(),
   socialDiscord: WorldSocialUrlSchema,
   socialInstagram: WorldInstagramSchema,
@@ -130,6 +131,11 @@ export async function updateWorldSettings(
         ? "on"
         : "off"
       : undefined,
+    unofficialAutoPublish: formData.has("unofficialAutoPublishShown")
+      ? formData.get("unofficialAutoPublish") === "on"
+        ? "on"
+        : "off"
+      : undefined,
     socialDiscord: formData.get("socialDiscord") ?? "",
     socialInstagram: formData.get("socialInstagram") ?? "",
     socialFacebook: formData.get("socialFacebook") ?? "",
@@ -158,6 +164,9 @@ export async function updateWorldSettings(
         social_links: socialLinks,
         ...(parsed.data.memberItemsOpen && {
           member_items_open: parsed.data.memberItemsOpen === "on",
+        }),
+        ...(parsed.data.unofficialAutoPublish && {
+          unofficial_auto_publish: parsed.data.unofficialAutoPublish === "on",
         }),
         ...worldTypeToFlags(parsed.data.worldType),
       },

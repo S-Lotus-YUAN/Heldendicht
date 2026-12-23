@@ -292,6 +292,66 @@ export async function reviewNode(
 }
 
 /**
+ * 主辦/編輯要求建立者修改或刪除條目。條目改成 rejected,其他人就讀不到;
+ * 審核狀態改變時資料庫會自動清掉 change_request,權限也由資料庫把關。
+ */
+export async function requestNodeChange(
+  nodeId: string,
+  worldSlug: string,
+  nodeSlug: string,
+  request: "modify" | "delete",
+  reviewNote: string,
+): Promise<void> {
+  const user = await requireUser();
+  const note = reviewNote.trim();
+  if (!note) throw new Error("請填寫原因");
+  const supabase = await createClient();
+
+  const { error, count } = await supabase
+    .from("nodes")
+    .update(
+      {
+        status: "rejected",
+        change_request: request,
+        reviewed_by: user.id,
+        reviewed_at: new Date().toISOString(),
+        review_note: note,
+      },
+      { count: "exact" },
+    )
+    .eq("id", nodeId);
+  if (error || count === 0) {
+    throw new Error(error?.message ?? "你沒有權限審核這個條目");
+  }
+
+  revalidatePath(`/dashboard/worlds/${worldSlug}/nodes/${nodeSlug}`);
+  revalidatePath(`/dashboard/worlds/${worldSlug}`);
+  revalidatePath(`/dashboard/worlds/${worldSlug}/reviews`);
+}
+
+/** 建立者改完「要求修改」的條目後重新送審,等主辦/編輯確認才公開。 */
+export async function resubmitNode(
+  nodeId: string,
+  worldSlug: string,
+  nodeSlug: string,
+): Promise<void> {
+  await requireUser();
+  const supabase = await createClient();
+
+  const { error, count } = await supabase
+    .from("nodes")
+    .update({ status: "pending", change_request: null }, { count: "exact" })
+    .eq("id", nodeId);
+  if (error || count === 0) {
+    throw new Error(error?.message ?? "你沒有權限重新送審這個條目");
+  }
+
+  revalidatePath(`/dashboard/worlds/${worldSlug}/nodes/${nodeSlug}`);
+  revalidatePath(`/dashboard/worlds/${worldSlug}`);
+  revalidatePath(`/dashboard/worlds/${worldSlug}/reviews`);
+}
+
+/**
  * 審核佇列頁(/dashboard/worlds/[slug]/reviews)批次核准/駁回用——跟
  * reviewNode 共用同一套權限/防呆邏輯,差別只在一次處理多個節點 id、
  * 不帶審核意見(批次操作沒有逐筆留言的介面)。待撰寫的佔位節點一樣不能

@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/dal";
 import { createClient } from "@/lib/supabase/server";
 import { findRedirectedNodeSlug } from "@/lib/nodeSlugRedirect";
 import { getAttachmentSignedUrls } from "@/lib/attachments";
-import { deleteNode } from "@/lib/actions/nodes";
+import { deleteNode, resubmitNode } from "@/lib/actions/nodes";
 import { NodeReviewForm } from "./NodeReviewForm";
 import { ConvertToCharacterForm } from "./ConvertToCharacterForm";
 import { EditNodeForm } from "./EditNodeForm";
@@ -84,6 +84,14 @@ export default async function NodeDetailPage({
     if (newSlug) permanentRedirect(`/dashboard/worlds/${world.slug}/nodes/${newSlug}`);
     notFound();
   }
+
+  // 分開查:資料庫還沒加上這個欄位時,只是沒有這個功能,頁面照常顯示。
+  const { data: requestRow, error: requestError } = await supabase
+    .from("nodes")
+    .select("change_request")
+    .eq("id", node.id)
+    .maybeSingle();
+  const changeRequest = requestRow?.change_request ?? null;
 
   const character = unwrapRelation(node.characters);
   const characterOwner = character?.owner_id
@@ -275,7 +283,14 @@ export default async function NodeDetailPage({
   });
   const canDelete =
     (Boolean(isStaff) && Boolean(creatorIsStaff)) ||
-    (isCreator && node.status === "pending");
+    (isCreator && (node.status === "pending" || changeRequest !== null));
+  const canRequestChange =
+    !requestError &&
+    Boolean(isStaff) &&
+    !isCreator &&
+    !world.is_solo &&
+    !node.is_placeholder &&
+    usage.kind === "unofficial";
 
   const [attachmentUrlMap, nodeMediaUrlMap] = await Promise.all([
     getAttachmentSignedUrls(
@@ -502,6 +517,27 @@ export default async function NodeDetailPage({
             />
           )}
 
+          {(isCreator || isStaff) && changeRequest && (
+            <div className="mt-4 rounded-lg border border-danger bg-surface p-3 text-sm">
+              <p className="font-medium text-danger">
+                {changeRequest === "modify"
+                  ? "主辦/編輯要求修改這個條目"
+                  : "主辦/編輯要求刪除這個條目"}
+              </p>
+              <p className="mt-1 text-muted-foreground">
+                目前只有建立者和主辦/編輯看得到。
+                {changeRequest === "modify" && "改完並儲存後,按「重新送審」,主辦確認後才會公開。"}
+              </p>
+              {isCreator && changeRequest === "modify" && (
+                <form action={resubmitNode.bind(null, node.id, world.slug, node.slug)}>
+                  <button className="mt-2 rounded-lg bg-primary px-3 py-1.5 text-primary-foreground hover:bg-primary-hover">
+                    重新送審
+                  </button>
+                </form>
+              )}
+            </div>
+          )}
+
           {(isCreator || isStaff) && node.review_note && (
             <p className="mt-4 rounded-lg border border-border bg-surface p-3 text-sm">
               <span className="font-medium">審核意見:</span> {node.review_note}
@@ -516,6 +552,7 @@ export default async function NodeDetailPage({
               status={node.status}
               existingNote={node.review_note}
               isPlaceholder={node.is_placeholder}
+              canRequestChange={canRequestChange}
             />
           )}
 

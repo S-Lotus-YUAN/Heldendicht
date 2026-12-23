@@ -56,6 +56,13 @@ export default async function WorldSettingsPage({
     );
   }
 
+  // 分開查:資料庫還沒加上這個欄位時,只是不顯示開關。
+  const { data: publishRow } = await supabase
+    .from("worlds")
+    .select("unofficial_auto_publish")
+    .eq("id", world.id)
+    .maybeSingle();
+
   const [bannerUrl, iconUrl, { data: pendingDeletionRequest }] = await Promise.all([
     getWorldMediaSignedUrl(world.banner_path),
     getWorldMediaSignedUrl(world.icon_path),
@@ -71,7 +78,11 @@ export default async function WorldSettingsPage({
     <div>
       <BackLink slug={slug} />
       <h1 className="mt-2 text-2xl font-semibold">世界觀設定</h1>
-      <SettingsForm world={world} socialLinks={parseWorldSocialLinks(world.social_links)} />
+      <SettingsForm
+        world={world}
+        unofficialAutoPublish={publishRow?.unofficial_auto_publish ?? null}
+        socialLinks={parseWorldSocialLinks(world.social_links)}
+      />
 
       <h2 className="mt-10 text-lg font-semibold">世界觀首頁橫幅 / Icon</h2>
       <div className="mt-4 flex flex-wrap gap-6">
