@@ -12,7 +12,7 @@ Heldendicht 是一個多世界觀(TRPG/世界觀共筆)協作平台:使用者可
 
 ## 1. 技術棧
 
-- **Next.js 16.5.1**(App Router)+ **React 19.2.8**——注意這個版本把 `middleware.ts` 改名成 `proxy.ts`,函式也從 `middleware()` 改成 `proxy()`,行為相同
+- **Next.js 16.5.3**(App Router)+ **React 19.2.8**——注意這個版本把 `middleware.ts` 改名成 `proxy.ts`,函式也從 `middleware()` 改成 `proxy()`,行為相同
 - **Supabase**:`@supabase/supabase-js` + `@supabase/ssr`(cookie-based SSR 認證)。沒有 ORM,直接用型別化的 PostgREST 查詢,型別來自產生出來的 `src/lib/supabase/database.types.ts`
 - **Zod v4**:所有 Server Action 的表單驗證(注意 v4 API 用 `{ error: "..." }` 而不是舊版的 `{ message: "..." }`)
 - **d3-force**:純伺服器端(無 DOM)計算「故事地圖」的 force-directed graph 排版,固定跑 300 tick 後停止,靜態輸出成 SVG,不是即時互動模擬
