@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { reviewNode } from "@/lib/actions/nodes";
+import { requestNodeChange, reviewNode } from "@/lib/actions/nodes";
 
 /**
  * staff 審核節點用的表單——核准/駁回/(已核准的話)打回審核中,搭配一個
@@ -15,6 +15,7 @@ export function NodeReviewForm({
   status,
   existingNote,
   isPlaceholder,
+  canRequestChange,
 }: {
   nodeId: string;
   worldSlug: string;
@@ -24,6 +25,8 @@ export function NodeReviewForm({
   /** WikiLink 自動建立、還沒補完類型/內文的待撰寫節點——核准按鈕先停用,
    * 避免 staff 誤核准一個還沒有內容的佔位節點。 */
   isPlaceholder: boolean;
+  /** 非官方條目可以要求建立者修改或刪除。 */
+  canRequestChange: boolean;
 }) {
   const [note, setNote] = useState(existingNote ?? "");
   const [pending, setPending] = useState(false);
@@ -37,10 +40,19 @@ export function NodeReviewForm({
     }
   }
 
+  async function request(kind: "modify" | "delete") {
+    setPending(true);
+    try {
+      await requestNodeChange(nodeId, worldSlug, nodeSlug, kind, note);
+    } finally {
+      setPending(false);
+    }
+  }
+
   return (
     <div className="mt-4 flex flex-col gap-2 rounded-lg border border-border bg-surface p-3">
       <label htmlFor="review-note" className="text-sm font-medium">
-        審核意見(選填,會顯示給建立者看)
+        {canRequestChange ? "審核意見(要求修改或刪除時必填,會顯示給建立者看)" : "審核意見(選填,會顯示給建立者看)"}
       </label>
       <textarea
         id="review-note"
@@ -76,6 +88,18 @@ export function NodeReviewForm({
             駁回
           </button>
         )}
+        {canRequestChange &&
+          (["modify", "delete"] as const).map((kind) => (
+            <button
+              key={kind}
+              type="button"
+              disabled={pending || !note.trim()}
+              onClick={() => void request(kind)}
+              className="rounded-lg border border-danger px-3 py-1.5 text-sm text-danger hover:bg-muted disabled:opacity-50"
+            >
+              {kind === "modify" ? "要求修改" : "要求刪除"}
+            </button>
+          ))}
         {status === "approved" && (
           <button
             type="button"

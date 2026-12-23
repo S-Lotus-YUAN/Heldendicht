@@ -28,6 +28,7 @@ const WORLD_SOCIAL_FIELD_NAME: Record<WorldSocialPlatformKey, string> = {
 export function SettingsForm({
   world,
   socialLinks,
+  unofficialAutoPublish,
 }: {
   world: {
     id: string;
@@ -43,6 +44,7 @@ export function SettingsForm({
     member_items_open: boolean;
   };
   socialLinks: WorldSocialLinks;
+  unofficialAutoPublish: boolean | null;
 }) {
   const [state, formAction, pending] = useActionState(
     updateWorldSettings,
@@ -182,7 +184,26 @@ export function SettingsForm({
           <span>
             開放一般成員新增物產
             <span className="block text-xs text-muted-foreground">
-              預設關閉,只有主辦/編輯能新增物產。開啟後,成員新增的物產一樣要先經過審核。
+              預設關閉,只有主辦/編輯能新增物產。開啟後,成員新增的物產要先經過審核(除非開了下面的免審)。
+            </span>
+          </span>
+        </label>
+      )}
+
+      {worldType === "project" && unofficialAutoPublish !== null && (
+        <label className="flex items-start gap-2 text-sm">
+          <input type="hidden" name="unofficialAutoPublishShown" value="1" />
+          <input
+            type="checkbox"
+            name="unofficialAutoPublish"
+            defaultChecked={unofficialAutoPublish}
+            className="mt-1"
+          />
+          <span>
+            非官方條目免審直接公開
+            <span className="block text-xs text-muted-foreground">
+              預設關閉。開啟後,成員新增的非官方條目(角色除外)不用審核;主辦/編輯仍可駁回,
+              或要求修改、刪除。已經在待審的條目不受影響。
             </span>
           </span>
         </label>

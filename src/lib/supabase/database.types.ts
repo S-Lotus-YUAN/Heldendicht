@@ -324,6 +324,7 @@ export type Database = {
           npc_auto_approve: boolean;
           is_solo: boolean;
           member_items_open: boolean;
+          unofficial_auto_publish: boolean;
           story_timeline_year_start: number | null;
           story_timeline_year_end: number | null;
           social_links: Json;
@@ -459,6 +460,7 @@ export type Database = {
           reviewed_by: string | null;
           reviewed_at: string | null;
           review_note: string | null;
+          change_request: "modify" | "delete" | null;
           map_layer_id: string | null;
           map_x: number | null;
           map_y: number | null;
