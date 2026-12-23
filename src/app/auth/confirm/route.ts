@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
+import { isInternalPath } from "@/lib/safePath";
 
 /**
  * 處理 Supabase Auth 寄出的信件連結(目前只用在忘記密碼流程)。
@@ -17,7 +18,7 @@ export async function GET(request: NextRequest) {
   // next 只接受同站的相對路徑,避免被拿來做 open redirect
   // (例如 next=https://phishing.example)。
   const rawNext = searchParams.get("next");
-  const next = rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/dashboard";
+  const next = rawNext && isInternalPath(rawNext) ? rawNext : "/dashboard";
 
   if (tokenHash && type) {
     const supabase = await createClient();

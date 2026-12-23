@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Fragment } from "react";
+import { isInternalPath } from "@/lib/safePath";
 
 /**
  * 時間軸段落的自訂文案(custom_text)——段落不再強制綁 node_id,改成
@@ -61,7 +62,7 @@ export function StepContent({
     } else {
       const text = match[2];
       const url = match[3];
-      if (url.startsWith("/") && !url.startsWith("//")) {
+      if (isInternalPath(url)) {
         parts.push(
           <Link
             key={key++}
