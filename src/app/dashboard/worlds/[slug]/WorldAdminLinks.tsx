@@ -40,6 +40,11 @@ export function WorldAdminLinks({
       label: "審核佇列",
       description: "預覽未正式過審的條目,個別或批次核准/駁回",
     },
+    {
+      href: `/dashboard/worlds/${worldSlug}/stages`,
+      label: "劇情階段",
+      description: "把內容分批藏起來,劇情走到時一次開放",
+    },
     ...(!isSolo
       ? [
           {

@@ -46,7 +46,10 @@ export type NotificationType =
   | "followed_node"
   | "followed_world_join"
   | "post_like"
-  | "post_comment";
+  | "post_comment"
+  | "stage_request"
+  | "stage_unlocked";
+export type StageItemStatus = "pending" | "approved" | "rejected";
 export type PostVisibility = "public" | "followers";
 export type FieldInputType = "text" | "select" | "range";
 export type StoryChapterSubmissionStatus =
@@ -412,6 +415,92 @@ export type Database = {
             columns: ["user_id"];
             isOneToOne: false;
             referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      story_stages: {
+        Row: {
+          id: string;
+          world_id: string;
+          name: string;
+          description: string;
+          order_index: number;
+          unlocked_at: string | null;
+          unlocked_by: string | null;
+          created_by: string | null;
+          created_at: string;
+        };
+        Insert: Partial<Database["public"]["Tables"]["story_stages"]["Row"]> & {
+          world_id: string;
+          name: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["story_stages"]["Row"]>;
+        Relationships: [
+          {
+            foreignKeyName: "story_stages_world_id_fkey";
+            columns: ["world_id"];
+            isOneToOne: false;
+            referencedRelation: "worlds";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "story_stages_unlocked_by_fkey";
+            columns: ["unlocked_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      story_stage_items: {
+        Row: {
+          id: string;
+          stage_id: string;
+          node_id: string;
+          section_id: string | null;
+          attachment_id: string | null;
+          target: ContentVisibility;
+          status: StageItemStatus;
+          requested_by: string | null;
+          note: string;
+          released_at: string | null;
+          created_at: string;
+        };
+        Insert: Partial<Database["public"]["Tables"]["story_stage_items"]["Row"]> & {
+          stage_id: string;
+          node_id: string;
+          target: ContentVisibility;
+          status: StageItemStatus;
+        };
+        Update: Partial<Database["public"]["Tables"]["story_stage_items"]["Row"]>;
+        Relationships: [
+          {
+            foreignKeyName: "story_stage_items_stage_id_fkey";
+            columns: ["stage_id"];
+            isOneToOne: false;
+            referencedRelation: "story_stages";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "story_stage_items_node_id_fkey";
+            columns: ["node_id"];
+            isOneToOne: false;
+            referencedRelation: "nodes";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "story_stage_items_section_id_fkey";
+            columns: ["section_id"];
+            isOneToOne: false;
+            referencedRelation: "node_sections";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "story_stage_items_attachment_id_fkey";
+            columns: ["attachment_id"];
+            isOneToOne: false;
+            referencedRelation: "node_attachments";
             referencedColumns: ["id"];
           },
         ];
@@ -1876,6 +1965,20 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
+      stage_add_item: {
+        Args: {
+          p_stage_id: string;
+          p_node_id: string;
+          p_section_id: string | null;
+          p_attachment_id: string | null;
+          p_target: ContentVisibility;
+          p_note?: string;
+        };
+        Returns: StageItemStatus;
+      };
+      stage_respond_item: { Args: { p_item_id: string; p_approve: boolean }; Returns: undefined };
+      stage_remove_item: { Args: { p_item_id: string }; Returns: undefined };
+      stage_unlock: { Args: { p_stage_id: string; p_notify?: boolean }; Returns: number };
       is_site_admin: { Args: Record<string, never>; Returns: boolean };
       is_message_group_member: { Args: { p_group_id: string }; Returns: boolean };
       world_role: { Args: { p_world_id: string }; Returns: WorldRole | null };
