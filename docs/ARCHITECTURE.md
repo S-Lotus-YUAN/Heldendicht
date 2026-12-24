@@ -244,3 +244,7 @@ Heldendicht 是一個多世界觀(TRPG/世界觀共筆)協作平台:使用者可
 - `src/proxy.ts`(Next.js 16 把 `middleware.ts` 改名)只做「未登入導去 `/login`」的樂觀檢查,明確不是安全邊界;另外會把 JWT `app_metadata.force_password_change` 為真的使用者攔到 `/dashboard/force-password-change`(站務重設密碼時可勾選),改完密碼才清掉旗標
 - 註冊是自訂的 4 步流程(不能只靠 Supabase 內建的公開註冊 API,那樣邀請碼擋不住):驗證邀請碼(不消耗)→ `service_role` 建立帳號 → 用 anon client 登入拿 session → 呼叫 `redeem_invite_code()` RPC 真正消耗邀請碼(row lock 避免超賣);最後一步失敗會刪掉剛建立的帳號,避免留下沒消耗有效邀請碼的帳號
 - 改密碼會先用 `signInWithPassword()` 重新驗證目前密碼,才呼叫 `updateUser()`——避免共用電腦上的 session 被拿來直接改密碼
+
+## 劇情階段(分批開放)
+
+`story_stages` + `story_stage_items`(SQL 與 schema 一樣不在本 repo)。主辦/編輯把自己的內容直接排進階段;別人寫的內容只能送請求,作者同意後才算數。排入的內容改成「限主辦」,開放時 `stage_unlock` 在同一筆交易改成指定的可見範圍。清單只能透過 `stage_add_item` / `stage_respond_item` / `stage_remove_item` / `stage_unlock` 寫入,玩家讀不到階段名稱。三支可見範圍防護多認一個例外:`story_stage_releasing()`。資料庫還沒執行 SQL 時,畫面上相關功能自動隱藏。

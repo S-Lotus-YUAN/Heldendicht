@@ -7,10 +7,11 @@ import {
   markNotificationRead,
 } from "@/lib/actions/notifications";
 import { ART_THEME_ATTR, type ArtTheme } from "@/lib/artTheme";
+import type { NotificationType } from "@/lib/supabase/database.types";
 
 export type NotificationItem = {
   id: string;
-  type: "new_follower" | "followed_node" | "followed_world_join" | "post_like" | "post_comment";
+  type: NotificationType;
   isRead: boolean;
   createdAt: string;
   actorLabel: string;
@@ -46,6 +47,20 @@ function describe(n: NotificationItem): { text: string; href: string | null } {
       return { text: `${n.actorLabel} 幫你的動態按讚`, href: "/dashboard/profile/posts" };
     case "post_comment":
       return { text: `${n.actorLabel} 在你的動態留言`, href: "/dashboard/profile/posts" };
+    case "stage_request":
+      return {
+        text: `${n.actorLabel} 想把你在「${n.nodeTitle ?? "條目"}」寫的內容排進劇情階段,等你決定`,
+        href: !n.worldSlug
+          ? null
+          : n.nodeSlug
+            ? `/dashboard/worlds/${n.worldSlug}/nodes/${n.nodeSlug}`
+            : `/dashboard/worlds/${n.worldSlug}/stages`,
+      };
+    case "stage_unlocked":
+      return {
+        text: `世界觀「${n.worldName ?? "?"}」開放了新的劇情內容`,
+        href: n.worldSlug ? `/dashboard/worlds/${n.worldSlug}` : null,
+      };
   }
 }
 

@@ -19,6 +19,7 @@ import { deriveNodeUsage } from "@/lib/nodeUsage";
 import { deriveWorldType, membersCanEditNonCharacterNode } from "@/lib/worldType";
 import { WikiLinkContent } from "./WikiLinkContent";
 import { AttachmentsSection, type AttachmentItem } from "./AttachmentsSection";
+import { NodeStagePanel } from "./NodeStagePanel";
 import { CharacterPersonaForm } from "./CharacterPersonaForm";
 import { CharacterFieldsForm, CharacterFieldsDisplay } from "./CharacterFieldsForm";
 import { CategoryFieldsForm, CategoryFieldsDisplay } from "./CategoryFieldsForm";
@@ -628,6 +629,29 @@ export default async function NodeDetailPage({
                 isSolo={world.is_solo}
               />
             </section>
+          )}
+
+          {nodeVisibility && (
+            <NodeStagePanel
+              world={{ id: world.id, slug: world.slug, isSolo: world.is_solo }}
+              node={{ id: node.id, slug: node.slug }}
+              isStaff={Boolean(isStaff)}
+              contents={[
+                { kind: "node", id: node.id, label: "整個條目", isAuthor: ownsNode },
+                ...(sections ?? []).map((s) => ({
+                  kind: "section" as const,
+                  id: s.id,
+                  label: `區塊:${s.title || "未命名"}`,
+                  isAuthor: partAccess(s.id)?.isAuthor ?? false,
+                })),
+                ...(attachments ?? []).map((a) => ({
+                  kind: "attachment" as const,
+                  id: a.id,
+                  label: `附件:${a.file_name}`,
+                  isAuthor: partAccess(a.id)?.isAuthor ?? false,
+                })),
+              ]}
+            />
           )}
 
           {canConvertOnly && (
