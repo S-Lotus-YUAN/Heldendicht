@@ -465,7 +465,7 @@ export default async function NodeDetailPage({
       node.edit_mode === "collaborative"
         ? "開放共筆"
         : isAssignee && !isCreator
-          ? "指派給你填寫"
+          ? "你已獲得編輯權限"
           : "僅自己可改"
     }`,
     categoryName: category?.name ?? null,
