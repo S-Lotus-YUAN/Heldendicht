@@ -78,7 +78,7 @@ Heldendicht 是一個多世界觀(TRPG/世界觀共筆)協作平台:使用者可
 | `/dashboard/worlds/[slug]/reviews` | 節點審核佇列 |
 | `/dashboard/worlds/[slug]/reports` | 檢舉列表 |
 | `/dashboard/worlds/[slug]/rules` | 世界觀規則 |
-| `/dashboard/worlds/[slug]/export` | 匯出世界觀:預覽會收錄與不收錄的內容,並下載文字內容的 zip |
+| `/dashboard/worlds/[slug]/export` | 匯出世界觀:預覽會收錄與不收錄的內容,並下載 zip |
 | `/dashboard/worlds/[slug]/admin`、`/directory`、`/map` | 手機版的管理入口/目錄/地圖路由(電腦版是同頁 client 分頁) |
 
 公告編輯(`WorldAnnouncementsEditor`)直接嵌在世界觀管理首頁,沒有獨立路由。
@@ -252,7 +252,7 @@ Heldendicht 是一個多世界觀(TRPG/世界觀共筆)協作平台:使用者可
 - `src/lib/export/query.ts` 逐頁讀到空的一頁為止,任何查詢失敗就整個中止,不給不完整的結果
 - `/export/data` 分頁給資料(`src/lib/export/data.ts`),每一頁都重查成員身分和授權,單頁超過約 3 MB 就提早換頁
 - 瀏覽器用 `src/lib/export/markdown.ts` 組成 Markdown 和 JSON,再用 `client-zip` 打包;打包前會再清掉指向未收錄條目的參照
-- 圖片和附件還沒做
+- 圖片和附件:瀏覽器只送「種類:資料列 id」(一次最多 20 個),`src/lib/export/files.ts` 用使用者身分重查並重跑收錄規則,再用 `isOwnedStoragePath()` 核對路徑,通過才簽 10 分鐘網址;`src/lib/export/download.ts` 同時下載 4 個,失敗重新簽名再試一次,還是失敗就列進 `README.md` 和 `manifest.json`
 
 ## 劇情階段(分批開放)
 

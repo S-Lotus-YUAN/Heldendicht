@@ -11,6 +11,7 @@ import type {
   RelationshipDirection,
 } from "../supabase/database.types.ts";
 import { unwrapRelation } from "../unwrapRelation.ts";
+import { describeFile, type ExportFile } from "./fileRef.ts";
 import {
   decideNode,
   nodeOwnerId,
@@ -70,6 +71,8 @@ export type WorldPart = {
     story_timeline_year_end: number | null;
     social_links: Json;
     created_at: string;
+    banner: ExportFile | null;
+    icon: ExportFile | null;
   };
   rules: { label: string; content: string; order_index: number }[];
   categories: {
@@ -83,7 +86,7 @@ export type WorldPart = {
   category_fields: (FieldDefinition & { category_id: string; is_required: boolean })[];
   character_fields: (FieldDefinition & { character_type: CharacterType | null })[];
   section_templates: { label: string; example_content: string; order_index: number }[];
-  map_layers: { id: string; name: string; order_index: number }[];
+  map_layers: { id: string; name: string; order_index: number; image: ExportFile | null }[];
   relationships: {
     node_a_id: string;
     node_b_id: string;
@@ -92,7 +95,13 @@ export type WorldPart = {
     description: string | null;
     direction: RelationshipDirection;
   }[];
-  announcements: { title: string; content: string; author: Author; created_at: string }[];
+  announcements: {
+    title: string;
+    content: string;
+    author: Author;
+    created_at: string;
+    images: ExportFile[];
+  }[];
   events: {
     title: string;
     description: string;
@@ -122,6 +131,15 @@ export type ExportedNode = {
   created_at: string;
   updated_at: string;
   content: string;
+  image: ExportFile | null;
+  avatar: ExportFile | null;
+  illustration: ExportFile | null;
+  attachments: (ExportFile & {
+    is_image: boolean;
+    is_spoiler: boolean;
+    visibility: ContentVisibility;
+    author: Author;
+  })[];
   map: { layer_id: string | null; x: number; y: number } | null;
   fields: { field_id: string; value: string }[];
   sections: {
@@ -141,6 +159,7 @@ export type ExportedNode = {
     world_year: number | null;
     world_year_month: number | null;
     world_year_day: number | null;
+    image: ExportFile | null;
   }[];
   links: { text: string; target_id: string }[];
 };
@@ -250,12 +269,13 @@ export async function loadWorldPart(
     layers,
     relationships,
     announcements,
+    announcementImages,
     events,
   ] = await Promise.all([
     supabase
       .from("worlds")
       .select(
-        "slug, name, tagline, description, owner_id, is_public, is_solo, pc_auto_approve, npc_auto_approve, member_items_open, unofficial_auto_publish, default_pc_quota, story_timeline_year_start, story_timeline_year_end, social_links, created_at",
+        "slug, name, tagline, description, owner_id, is_public, is_solo, pc_auto_approve, npc_auto_approve, member_items_open, unofficial_auto_publish, default_pc_quota, story_timeline_year_start, story_timeline_year_end, social_links, created_at, banner_path, icon_path",
       )
       .eq("id", world.id)
       .single(),
@@ -307,7 +327,7 @@ export async function loadWorldPart(
     fetchAllRows("world_map_layers", "id", (after) =>
       supabase
         .from("world_map_layers")
-        .select("id, name, order_index")
+        .select("id, name, order_index, image_path")
         .eq("world_id", world.id)
         .gt("id", after ?? FIRST)
         .order("id")
@@ -331,6 +351,15 @@ export async function loadWorldPart(
         .order("id")
         .limit(EXPORT_PAGE_SIZE),
     ),
+    fetchAllRows("announcement_attachments", "id", (after) =>
+      supabase
+        .from("announcement_attachments")
+        .select("id, announcement_id, storage_path, file_name, file_size")
+        .eq("world_id", world.id)
+        .gt("id", after ?? FIRST)
+        .order("id")
+        .limit(EXPORT_PAGE_SIZE),
+    ),
     fetchAllRows("world_events", "id", (after) =>
       supabase
         .from("world_events")
@@ -345,7 +374,7 @@ export async function loadWorldPart(
   ]);
   if (settings.error) throw new ExportQueryError("worlds", settings.error);
 
-  const { owner_id, ...worldRow } = settings.data;
+  const { owner_id, banner_path, icon_path, ...worldRow } = settings.data;
   const authorOf = await loadAuthors(supabase, [
     owner_id,
     ...announcements.map((a) => a.author_id),
@@ -353,11 +382,17 @@ export async function loadWorldPart(
   const includedIds = new Set(
     index.nodes.filter((n) => decideNode(n, ctx).included).map((n) => n.id),
   );
+  const imagesOf = groupBy(announcementImages, (a) => a.announcement_id);
   const byTime = (a: { created_at: string }, b: { created_at: string }) =>
     a.created_at < b.created_at ? -1 : 1;
 
   return {
-    world: { ...worldRow, owner: authorOf(owner_id) },
+    world: {
+      ...worldRow,
+      owner: authorOf(owner_id),
+      banner: describeFile({ kind: "world_banner", id: world.id }, banner_path),
+      icon: describeFile({ kind: "world_icon", id: world.id }, icon_path),
+    },
     rules: rules
       .sort(byOrder)
       .map(({ label, content, order_index }) => ({ label, content, order_index })),
@@ -367,7 +402,10 @@ export async function loadWorldPart(
     section_templates: templates
       .sort(byOrder)
       .map(({ label, example_content, order_index }) => ({ label, example_content, order_index })),
-    map_layers: layers.sort(byOrder),
+    map_layers: layers.sort(byOrder).map(({ image_path, ...layer }) => ({
+      ...layer,
+      image: describeFile({ kind: "map_layer", id: layer.id }, image_path),
+    })),
     relationships: relationships
       .filter((r) => shouldIncludeRelationship(r, includedIds))
       .map(({ node_a_id, node_b_id, label, label_reverse, description, direction }) => ({
@@ -380,11 +418,20 @@ export async function loadWorldPart(
       })),
     announcements: announcements
       .sort(byTime)
-      .map(({ title, content, author_id, created_at }) => ({
+      .map(({ id, title, content, author_id, created_at }) => ({
         title,
         content,
         author: authorOf(author_id),
         created_at,
+        images: imagesOf(id).flatMap(
+          (a) =>
+            describeFile(
+              { kind: "announcement_image", id: a.id },
+              a.storage_path,
+              a.file_name,
+              a.file_size,
+            ) ?? [],
+        ),
       })),
     events: events
       .sort((a, b) => (a.signup_opens_at < b.signup_opens_at ? -1 : 1))
@@ -420,7 +467,7 @@ export async function loadNodePage(
   const { data: rows, error } = await supabase
     .from("nodes")
     .select(
-      "id, slug, title, node_type, category_id, is_official, usage_permission, visibility, status, is_placeholder, creator_id, created_at, updated_at, content, map_layer_id, map_x, map_y, characters(character_type, owner_id), category_field_values(field_id, value), character_field_values(field_id, value)",
+      "id, slug, title, node_type, category_id, is_official, usage_permission, visibility, status, is_placeholder, creator_id, created_at, updated_at, content, map_layer_id, map_x, map_y, image_path, characters(character_type, owner_id, avatar_path, illustration_path), category_field_values(field_id, value), character_field_values(field_id, value)",
     )
     .eq("world_id", world.id)
     .gt("id", after ?? FIRST)
@@ -439,7 +486,7 @@ export async function loadNodePage(
   if (included.length === 0) return { nodes: [], next: lastId };
   const ids = included.map((n) => n.id);
 
-  const [sections, timeline, links] = await Promise.all([
+  const [sections, timeline, links, attachments] = await Promise.all([
     fetchAllRows("node_sections", "id", (cursor) =>
       supabase
         .from("node_sections")
@@ -453,7 +500,7 @@ export async function loadNodePage(
       supabase
         .from("character_timeline_events")
         .select(
-          "id, node_id, label, description, content, is_spoiler, order_index, world_year, world_year_month, world_year_day",
+          "id, node_id, label, description, content, is_spoiler, order_index, world_year, world_year_month, world_year_day, image_path",
         )
         .in("node_id", ids)
         .gt("id", cursor ?? FIRST)
@@ -469,13 +516,26 @@ export async function loadNodePage(
         .order("id")
         .limit(EXPORT_PAGE_SIZE),
     ),
+    fetchAllRows("node_attachments", "id", (cursor) =>
+      supabase
+        .from("node_attachments")
+        .select(
+          "id, node_id, visibility, uploader_id, storage_path, file_name, file_size, kind, is_spoiler, created_at",
+        )
+        .in("node_id", ids)
+        .gt("id", cursor ?? FIRST)
+        .order("id")
+        .limit(EXPORT_PAGE_SIZE),
+    ),
   ]);
   const authorOf = await loadAuthors(supabase, [
     ...included.map(nodeOwnerId),
     ...sections.map((s) => s.created_by),
+    ...attachments.map((a) => a.uploader_id),
   ]);
   const sectionsOf = groupBy(sections, (s) => s.node_id);
   const timelineOf = groupBy(timeline, (t) => t.node_id);
+  const attachmentsOf = groupBy(attachments, (a) => a.node_id);
   const linksOf = groupBy(links, (l) => l.source_node_id);
 
   const nodes = included.map(
@@ -494,6 +554,33 @@ export async function loadNodePage(
       created_at: n.created_at,
       updated_at: n.updated_at,
       content: n.content,
+      image: describeFile({ kind: "node_image", id: n.id }, n.image_path),
+      avatar: describeFile({ kind: "node_avatar", id: n.id }, n.character?.avatar_path ?? null),
+      illustration: describeFile(
+        { kind: "node_illustration", id: n.id },
+        n.character?.illustration_path ?? null,
+      ),
+      attachments: attachmentsOf(n.id)
+        .filter((a) =>
+          shouldIncludePart({ ...a, kind: "attachment", author_id: a.uploader_id }, n, ctx),
+        )
+        .sort((a, b) => (a.created_at < b.created_at ? -1 : 1))
+        .flatMap((a) => {
+          const file = describeFile(
+            { kind: "node_attachment", id: a.id },
+            a.storage_path,
+            a.file_name,
+            a.file_size,
+          );
+          if (!file) return [];
+          return {
+            ...file,
+            is_image: a.kind === "image",
+            is_spoiler: a.is_spoiler,
+            visibility: a.visibility,
+            author: authorOf(a.uploader_id),
+          };
+        }),
       map:
         n.map_x !== null && n.map_y !== null
           ? { layer_id: n.map_layer_id, x: n.map_x, y: n.map_y }
@@ -523,6 +610,7 @@ export async function loadNodePage(
           world_year: t.world_year,
           world_year_month: t.world_year_month,
           world_year_day: t.world_year_day,
+          image: describeFile({ kind: "timeline_image", id: t.id }, t.image_path),
         })),
       links: linksOf(n.id).map((l) => ({ text: l.raw_text, target_id: l.target_node_id })),
     }),
