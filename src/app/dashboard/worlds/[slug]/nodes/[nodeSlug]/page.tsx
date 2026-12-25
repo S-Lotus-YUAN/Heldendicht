@@ -88,7 +88,7 @@ export default async function NodeDetailPage({
   const { data: node } = await supabase
     .from("nodes")
     .select(
-      "id, title, slug, node_type, content, status, edit_mode, is_placeholder, creator_id, category_id, image_path, review_note, reviewed_at, submitted_at, is_official, usage_permission, characters(character_type, owner_id, persona_id, avatar_path, illustration_path, profiles(display_name, username))",
+      "id, title, slug, node_type, content, status, edit_mode, is_placeholder, creator_id, category_id, image_path, review_note, reviewed_at, submitted_at, completed_by, is_official, usage_permission, characters(character_type, owner_id, persona_id, avatar_path, illustration_path, profiles(display_name, username))",
     )
     .eq("world_id", world.id)
     .eq("slug", nodeSlug)
@@ -331,9 +331,11 @@ export default async function NodeDetailPage({
   const canDelete =
     (Boolean(isStaff) && Boolean(creatorIsStaff)) ||
     (isCreator && (node.status === "pending" || changeRequest !== null));
-  // 對應資料庫的 guard_node_review_fields()。
+  // 補完者(佔位條目是他補完的)跟編輯者一樣,可以看到駁回提示並重新送審。
+  // 對應資料庫的 guard_node_review_fields() 與 is_node_assignee() 的補完規則。
+  const isCompleter = node.completed_by === user.id;
   const canResubmit =
-    (isCreator || isAssignee) &&
+    (isCreator || isAssignee || (isCompleter && !memberLocked)) &&
     node.status === "rejected" &&
     changeRequest !== "delete" &&
     !node.is_placeholder;
@@ -588,7 +590,7 @@ export default async function NodeDetailPage({
             />
           )}
 
-          {(isCreator || isStaff || isAssignee) && node.status === "rejected" && (
+          {(isCreator || isStaff || isAssignee || isCompleter) && node.status === "rejected" && (
             <div className="mt-4 rounded-lg border border-danger bg-surface p-3 text-sm">
               <p className="font-medium text-danger">
                 {changeRequest === "modify"
@@ -598,7 +600,7 @@ export default async function NodeDetailPage({
                     : "主辦/編輯駁回了這個條目"}
               </p>
               <p className="mt-1 text-muted-foreground">
-                目前只有建立者、主辦/編輯和負責填寫的人看得到。
+                目前只有建立者、補完的人、主辦/編輯和負責填寫的人看得到。
                 {changeRequest !== "delete" && "改完並儲存後,按「重新送審」,主辦確認後才會公開。"}
               </p>
               {canResubmit && (
@@ -611,7 +613,7 @@ export default async function NodeDetailPage({
             </div>
           )}
 
-          {(isCreator || isStaff || isAssignee) && node.review_note && (
+          {(isCreator || isStaff || isAssignee || isCompleter) && node.review_note && (
             <p className="mt-4 rounded-lg border border-border bg-surface p-3 text-sm">
               <span className="font-medium">審核意見:</span> {node.review_note}
             </p>
