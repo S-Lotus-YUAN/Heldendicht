@@ -227,7 +227,7 @@ export default async function WorldPage({
       {/* 電腦版把這幾個數字挪回側邊欄用文字列呈現,這裡的卡片只在手機版顯示。 */}
       <div className="mt-6 lg:hidden">
         <WorldStatCards
-          ownerLabel={owner?.display_name || owner?.username || null}
+          owner={owner}
           collaborativePercent={collaborativePercent}
           totalNodeCount={totalNodeCount}
           pcCount={pcCount}
@@ -261,7 +261,7 @@ export default async function WorldPage({
       <div className="mt-8 hidden lg:grid lg:grid-cols-12 lg:gap-8">
         <div className="lg:order-2 lg:col-span-3">
           <WorldSidebar
-            ownerLabel={owner?.display_name || owner?.username || null}
+            owner={owner}
             defaultPcQuota={world.default_pc_quota}
             navMenu={
               <>

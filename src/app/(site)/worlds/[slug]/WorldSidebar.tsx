@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ProfileNameLink, type ProfileName } from "@/components/ProfileNameLink";
 
 /**
  * 側邊欄——只在電腦版兩欄排版裡使用(手機版走 WorldMainTabs,不會渲染
@@ -16,12 +17,12 @@ import type { ReactNode } from "react";
  * 到該節點/關係線自己的頁面。後台版是主辦自己在看,不需要這段說明。
  */
 export function WorldSidebar({
-  ownerLabel,
+  owner,
   defaultPcQuota,
   navMenu,
   footerNote,
 }: {
-  ownerLabel: string | null;
+  owner: ProfileName | null | undefined;
   defaultPcQuota: number;
   navMenu: ReactNode;
   footerNote?: ReactNode;
@@ -31,7 +32,9 @@ export function WorldSidebar({
       <dl className="flex flex-col gap-1.5 text-sm">
         <div className="flex items-center justify-between gap-2">
           <dt className="text-muted-foreground">所屬創作者</dt>
-          <dd>{ownerLabel ?? "未知"}</dd>
+          <dd>
+            <ProfileNameLink profile={owner} />
+          </dd>
         </div>
         <div className="flex items-center justify-between gap-2">
           <dt className="text-muted-foreground">每人 PC 配額</dt>
