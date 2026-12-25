@@ -40,7 +40,7 @@ export async function fetchAllRows<K extends string, T extends Record<K, string>
 }
 
 /** uuid 的最小值,第一頁用它當起點,每一頁就能用同一句查詢。 */
-const FIRST = "00000000-0000-0000-0000-000000000000";
+export const FIRST = "00000000-0000-0000-0000-000000000000";
 
 export type ExportIndexNode = ExportNode & { title: string; slug: string };
 
@@ -63,15 +63,14 @@ export type ExportIndex = {
   }[];
 };
 
-/**
- * 用登入者自己的 client 讀取,看不到的內容不會回傳。
- * 不是有效成員時回傳 null。
- */
-export async function loadExportIndex(
+type World = { id: string; is_solo: boolean };
+
+/** 匯出者的身分與授權名單。不是有效成員時回傳 null。 */
+export async function loadExportContext(
   supabase: SupabaseClient<Database>,
-  world: { id: string; is_solo: boolean },
+  world: World,
   userId: string,
-): Promise<{ ctx: ExportContext; index: ExportIndex } | null> {
+): Promise<ExportContext | null> {
   const memberships = await fetchAllRows("world_memberships", "id", (after) =>
     supabase
       .from("world_memberships")
@@ -86,26 +85,44 @@ export async function loadExportIndex(
     return null;
   }
 
-  const [usageGrants, viewGrants, nodes, sections, attachments, relationships, chapters, submissions] =
+  const [usageGrants, viewGrants] = await Promise.all([
+    fetchAllRows("node_usage_grants", "node_id", (after) =>
+      supabase
+        .from("node_usage_grants")
+        .select("node_id, user_id")
+        .eq("user_id", userId)
+        .gt("node_id", after ?? FIRST)
+        .order("node_id")
+        .limit(EXPORT_PAGE_SIZE),
+    ),
+    fetchAllRows("content_view_grants", "id", (after) =>
+      supabase
+        .from("content_view_grants")
+        .select("id, node_id, section_id, attachment_id, user_id")
+        .eq("user_id", userId)
+        .gt("id", after ?? FIRST)
+        .order("id")
+        .limit(EXPORT_PAGE_SIZE),
+    ),
+  ]);
+
+  return createExportContext({ userId, world, memberships, usageGrants, viewGrants });
+}
+
+/**
+ * 用登入者自己的 client 讀取,看不到的內容不會回傳。
+ * 不是有效成員時回傳 null。
+ */
+export async function loadExportIndex(
+  supabase: SupabaseClient<Database>,
+  world: World,
+  userId: string,
+): Promise<{ ctx: ExportContext; index: ExportIndex } | null> {
+  const ctx = await loadExportContext(supabase, world, userId);
+  if (!ctx) return null;
+
+  const [nodes, sections, attachments, relationships, chapters, submissions] =
     await Promise.all([
-      fetchAllRows("node_usage_grants", "node_id", (after) =>
-        supabase
-          .from("node_usage_grants")
-          .select("node_id, user_id")
-          .eq("user_id", userId)
-          .gt("node_id", after ?? FIRST)
-          .order("node_id")
-          .limit(EXPORT_PAGE_SIZE),
-      ),
-      fetchAllRows("content_view_grants", "id", (after) =>
-        supabase
-          .from("content_view_grants")
-          .select("id, node_id, section_id, attachment_id, user_id")
-          .eq("user_id", userId)
-          .gt("id", after ?? FIRST)
-          .order("id")
-          .limit(EXPORT_PAGE_SIZE),
-      ),
       fetchAllRows("nodes", "id", (after) =>
         supabase
           .from("nodes")
@@ -163,9 +180,6 @@ export async function loadExportIndex(
           .limit(EXPORT_PAGE_SIZE),
       ),
     ]);
-
-  const ctx = createExportContext({ userId, world, memberships, usageGrants, viewGrants });
-  if (!ctx) return null;
 
   return {
     ctx,

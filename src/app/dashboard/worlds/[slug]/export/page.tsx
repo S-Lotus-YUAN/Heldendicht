@@ -11,8 +11,9 @@ import {
 } from "@/lib/export/preview";
 import { ExportQueryError, loadExportIndex } from "@/lib/export/query";
 import { createClient } from "@/lib/supabase/server";
+import { ExportDownload } from "./ExportDownload";
 
-export const metadata: Metadata = { title: "匯出預覽" };
+export const metadata: Metadata = { title: "匯出世界觀" };
 
 /** 每一組最多列出的標題數,條目很多的世界觀才不會把頁面撐得很大。 */
 const MAX_TITLES = 200;
@@ -49,7 +50,7 @@ export default async function WorldExportPage({
       >
         ← 返回世界觀
       </Link>
-      <h1 className="mt-2 text-2xl font-semibold">匯出預覽</h1>
+      <h1 className="mt-2 text-2xl font-semibold">匯出世界觀</h1>
       {failed ? (
         <p role="alert" className="mt-2 text-sm text-danger">
           讀取資料時出錯,為了避免顯示不完整的結果,這次沒有列出內容。請重新整理再試一次。
@@ -58,6 +59,7 @@ export default async function WorldExportPage({
         <Preview
           preview={summarizeExport(result.index, result.ctx)}
           worldName={world.name}
+          worldSlug={world.slug}
           nodeBase={`/dashboard/worlds/${world.slug}/nodes`}
         />
       ) : (
@@ -70,10 +72,12 @@ export default async function WorldExportPage({
 function Preview({
   preview,
   worldName,
+  worldSlug,
   nodeBase,
 }: {
   preview: ExportPreview;
   worldName: string;
+  worldSlug: string;
   nodeBase: string;
 }) {
   const { sections, attachments, relationships, chapters, submissions } = preview;
@@ -93,8 +97,10 @@ function Preview({
   return (
     <>
       <p className="mt-2 text-sm text-muted-foreground">
-        這裡列出你匯出「{worldName}」時會帶走的內容。下載功能還在製作中,目前只能預覽。
+        這裡列出你匯出「{worldName}」時會帶走的內容。目前只能下載文字,圖片和附件之後才會加入。
       </p>
+
+      <ExportDownload worldSlug={worldSlug} total={preview.includedCount} />
 
       <table className="mt-6 w-full text-sm">
         <thead>

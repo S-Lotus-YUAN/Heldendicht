@@ -1,0 +1,52 @@
+import type { NextRequest } from "next/server";
+import { requireUser } from "@/lib/dal";
+import { loadChapterPage, loadNodePage, loadWorldPart } from "@/lib/export/data";
+import { ExportQueryError } from "@/lib/export/query";
+import { createClient } from "@/lib/supabase/server";
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+
+/**
+ * 匯出用的分頁資料。瀏覽器照 next 一頁一頁讀,再自己打包。
+ * 全部用登入者自己的 client 讀,每一頁都重查成員身分和授權。
+ */
+export async function GET(
+  request: NextRequest,
+  { params }: RouteContext<"/dashboard/worlds/[slug]/export/data">,
+) {
+  const reply = (body: unknown, status = 200) =>
+    Response.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
+
+  const { slug } = await params;
+  const user = await requireUser();
+  const part = request.nextUrl.searchParams.get("part");
+  const after = request.nextUrl.searchParams.get("after");
+  if (after !== null && !UUID.test(after)) return reply({ error: "參數錯誤" }, 400);
+
+  const supabase = await createClient();
+  const { data: world, error } = await supabase
+    .from("worlds")
+    .select("id, is_solo")
+    .eq("slug", slug)
+    .maybeSingle();
+  if (error) return reply({ error: "讀取失敗" }, 500);
+  if (!world) return reply({ error: "找不到這個世界觀" }, 404);
+
+  try {
+    const result =
+      part === "world"
+        ? await loadWorldPart(supabase, world, user.id)
+        : part === "nodes"
+          ? await loadNodePage(supabase, world, user.id, after)
+          : part === "chapters"
+            ? await loadChapterPage(supabase, world, user.id, after)
+            : undefined;
+    if (result === undefined) return reply({ error: "參數錯誤" }, 400);
+    if (result === null) return reply({ error: "只有成員可以匯出" }, 403);
+    return reply(result);
+  } catch (cause) {
+    if (!(cause instanceof ExportQueryError)) throw cause;
+    console.error(cause);
+    return reply({ error: "讀取失敗" }, 500);
+  }
+}
