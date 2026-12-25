@@ -19,11 +19,17 @@ export function toTaipeiDatetimeLocalValue(iso: string): string {
   return shifted.toISOString().slice(0, 16);
 }
 
-/** UTC ISO 字串 → 台灣當地時間的顯示字串,給畫面直接顯示用。 */
+/**
+ * UTC ISO 字串 → 台灣當地時間的顯示字串,給畫面直接顯示用。
+ * Node 跟瀏覽器的 ICU 版本不同,日期和時間中間的空白可能是不同的字元,
+ * 統一成一般空白,client component 才不會 hydration mismatch。
+ */
 export function formatTaipeiDateTime(iso: string): string {
-  return new Date(iso).toLocaleString("zh-TW", {
-    timeZone: "Asia/Taipei",
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
+  return new Date(iso)
+    .toLocaleString("zh-TW", {
+      timeZone: "Asia/Taipei",
+      dateStyle: "medium",
+      timeStyle: "short",
+    })
+    .replace(/[\u2009\u202f]/g, " ");
 }

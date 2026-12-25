@@ -6,6 +6,9 @@ import { createClient } from "@/lib/supabase/server";
 import { findRedirectedNodeSlug } from "@/lib/nodeSlugRedirect";
 import { getAttachmentSignedUrls } from "@/lib/attachments";
 import { deleteNode, resubmitNode } from "@/lib/actions/nodes";
+import { fetchReviewChanges } from "@/lib/reviewChanges";
+import { formatTaipeiDateTime } from "@/lib/taipeiTime";
+import { ReviewChangesView } from "@/components/ReviewChangesView";
 import { NodeReviewForm } from "./NodeReviewForm";
 import { ConvertToCharacterForm } from "./ConvertToCharacterForm";
 import { EditNodeForm } from "./EditNodeForm";
@@ -85,7 +88,7 @@ export default async function NodeDetailPage({
   const { data: node } = await supabase
     .from("nodes")
     .select(
-      "id, title, slug, node_type, content, status, edit_mode, is_placeholder, creator_id, category_id, image_path, review_note, is_official, usage_permission, characters(character_type, owner_id, persona_id, avatar_path, illustration_path, profiles(display_name, username))",
+      "id, title, slug, node_type, content, status, edit_mode, is_placeholder, creator_id, category_id, image_path, review_note, reviewed_at, is_official, usage_permission, characters(character_type, owner_id, persona_id, avatar_path, illustration_path, profiles(display_name, username))",
     )
     .eq("world_id", world.id)
     .eq("slug", nodeSlug)
@@ -328,6 +331,17 @@ export default async function NodeDetailPage({
   const canDelete =
     (Boolean(isStaff) && Boolean(creatorIsStaff)) ||
     (isCreator && (node.status === "pending" || changeRequest !== null));
+  // 對應資料庫的 guard_node_review_fields()。
+  const canResubmit =
+    (isCreator || isAssignee) &&
+    node.status === "rejected" &&
+    changeRequest !== "delete" &&
+    !node.is_placeholder;
+  // 讀不到時要講明,不能讓審核的人以為沒有更動。
+  const reviewChanges =
+    isStaff && !node.is_placeholder
+      ? await fetchReviewChanges(supabase, node).catch(() => "error" as const)
+      : null;
   const canRequestChange =
     !requestError &&
     Boolean(isStaff) &&
@@ -568,18 +582,20 @@ export default async function NodeDetailPage({
             />
           )}
 
-          {(isCreator || isStaff || isAssignee) && changeRequest && (
+          {(isCreator || isStaff || isAssignee) && node.status === "rejected" && (
             <div className="mt-4 rounded-lg border border-danger bg-surface p-3 text-sm">
               <p className="font-medium text-danger">
                 {changeRequest === "modify"
                   ? "主辦/編輯要求修改這個條目"
-                  : "主辦/編輯要求刪除這個條目"}
+                  : changeRequest === "delete"
+                    ? "主辦/編輯要求刪除這個條目"
+                    : "主辦/編輯駁回了這個條目"}
               </p>
               <p className="mt-1 text-muted-foreground">
-                目前只有建立者、主辦/編輯和被指派填寫的人看得到。
-                {changeRequest === "modify" && "改完並儲存後,按「重新送審」,主辦確認後才會公開。"}
+                目前只有建立者、主辦/編輯和負責填寫的人看得到。
+                {changeRequest !== "delete" && "改完並儲存後,按「重新送審」,主辦確認後才會公開。"}
               </p>
-              {(isCreator || isAssignee) && changeRequest === "modify" && (
+              {canResubmit && (
                 <form action={resubmitNode.bind(null, node.id, world.slug, node.slug)}>
                   <button className="mt-2 rounded-lg bg-primary px-3 py-1.5 text-primary-foreground hover:bg-primary-hover">
                     重新送審
@@ -593,6 +609,17 @@ export default async function NodeDetailPage({
             <p className="mt-4 rounded-lg border border-border bg-surface p-3 text-sm">
               <span className="font-medium">審核意見:</span> {node.review_note}
             </p>
+          )}
+
+          {reviewChanges === "error" ? (
+            <p className="mt-4 text-sm text-danger">讀不到上次審核後的更動,請重新整理。</p>
+          ) : (
+            reviewChanges &&
+            (node.status === "pending" || reviewChanges.title || reviewChanges.content) && (
+              <div className="mt-4">
+                <ReviewChangesView changes={reviewChanges} />
+              </div>
+            )
           )}
 
           {isStaff && (
@@ -801,7 +828,7 @@ export default async function NodeDetailPage({
         <ul className="mt-3 divide-y divide-zinc-200 text-sm dark:divide-zinc-800">
           {revisions?.map((rev) => (
             <li key={rev.id} className="py-2 text-muted-foreground">
-              {new Date(rev.created_at).toLocaleString("zh-TW")} · {rev.title}
+              {formatTaipeiDateTime(rev.created_at)} · {rev.title}
             </li>
           ))}
           {revisions?.length === 0 && (

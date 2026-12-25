@@ -2,7 +2,10 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { reviewNode, batchReviewNodes } from "@/lib/actions/nodes";
+import { reviewNode, batchReviewNodes, getReviewChanges } from "@/lib/actions/nodes";
+import { formatTaipeiDateTime } from "@/lib/taipeiTime";
+import type { ReviewChanges } from "@/lib/reviewChanges";
+import { ReviewChangesView } from "@/components/ReviewChangesView";
 
 export type ReviewQueueNode = {
   id: string;
@@ -13,6 +16,8 @@ export type ReviewQueueNode = {
   content: string;
   creatorLabel: string;
   createdAt: string;
+  /** 審核過、又回到待審的條目,可以跟上次審核時比對。 */
+  reviewedBefore: boolean;
 };
 
 export type StubQueueNode = {
@@ -22,6 +27,47 @@ export type StubQueueNode = {
   creatorLabel: string;
   createdAt: string;
 };
+
+/** 展開時才讀取,收合再展開會重讀一次,拿到最新的內容。 */
+function ChangesToggle({ nodeId }: { nodeId: string }) {
+  const [changes, setChanges] = useState<ReviewChanges | { error: string } | null>(null);
+  const [loading, startLoading] = useTransition();
+
+  return (
+    <div className="mt-2">
+      <button
+        type="button"
+        disabled={loading}
+        aria-expanded={changes !== null}
+        onClick={() => {
+          if (changes) {
+            setChanges(null);
+            return;
+          }
+          startLoading(async () => {
+            try {
+              setChanges(await getReviewChanges(nodeId));
+            } catch {
+              setChanges({ error: "讀不到修改紀錄,請稍後再試" });
+            }
+          });
+        }}
+        className="text-xs text-primary hover:underline disabled:opacity-50"
+      >
+        {loading ? "讀取中…" : changes ? "收合比對" : "跟上次審核比對"}
+      </button>
+      {changes && (
+        <div className="mt-2">
+          {"error" in changes ? (
+            <p className="text-sm text-danger">{changes.error}</p>
+          ) : (
+            <ReviewChangesView changes={changes} />
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 /**
  * 審核佇列的清單+批次操作——勾選多個節點後按「批次核准/駁回」,逐一呼叫
@@ -161,11 +207,10 @@ export function ReviewQueueList({
                       {expanded.has(n.id) ? "收合" : "展開全文"}
                     </button>
                   )}
+                  {n.reviewedBefore && <ChangesToggle nodeId={n.id} />}
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {/* client component,SSR/hydrate 都會跑格式化——不指定 timeZone
-                        會因為伺服器/瀏覽器時區不同觸發 hydration mismatch。 */}
                     {n.creatorLabel} 於{" "}
-                    {new Date(n.createdAt).toLocaleString("zh-TW", { timeZone: "Asia/Taipei" })} 建立
+                    {formatTaipeiDateTime(n.createdAt)} 建立
                   </p>
                   <div className="mt-2 flex gap-2">
                     <button
@@ -210,7 +255,7 @@ export function ReviewQueueList({
                 {n.title}
                 <span className="ml-2 text-xs text-muted-foreground">
                   {n.creatorLabel} 於{" "}
-                  {new Date(n.createdAt).toLocaleString("zh-TW", { timeZone: "Asia/Taipei" })} 建立
+                  {formatTaipeiDateTime(n.createdAt)} 建立
                 </span>
               </span>
               <Link
