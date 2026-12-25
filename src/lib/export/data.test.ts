@@ -1,7 +1,5 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createClient } from "@supabase/supabase-js";
-import type { Database } from "../supabase/database.types.ts";
 import {
   loadChapterPage,
   loadNodePage,
@@ -10,40 +8,11 @@ import {
   takeWithinBytes,
   type ExportedNode,
 } from "./data.ts";
+import { fakeClient, type Row } from "./fakeSupabase.ts";
 import { ExportQueryError } from "./query.ts";
 
 const WORLD = { id: "w", is_solo: false };
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-
-type Row = Record<string, unknown>;
-
-/** 假的 PostgREST:支援匯出用到的 eq、gt、in、order、limit。 */
-function fakeClient(tables: Record<string, Row[]>, failOn = "") {
-  return createClient<Database>("http://localhost", "anon", {
-    auth: { persistSession: false },
-    global: {
-      fetch: async (input, init) => {
-        const url = new URL(String(input));
-        const table = url.pathname.split("/").pop() ?? "";
-        if (table === failOn) return Response.json({ message: "timeout" }, { status: 500 });
-        let rows = tables[table] ?? [];
-        for (const [key, filter] of url.searchParams) {
-          if (["select", "order", "limit"].includes(key) || key.includes(".")) continue;
-          const [, op, value] = /^(\w+)\.(.*)$/.exec(filter)!;
-          const values = value.replace(/^\(|\)$/g, "").split(",");
-          rows = rows.filter((r) =>
-            op === "gt" ? String(r[key]) > value : r[key] === undefined || values.includes(String(r[key])),
-          );
-        }
-        const key = url.searchParams.get("order")?.split(".")[0] ?? "id";
-        rows = [...rows].sort((a, b) => (String(a[key]) < String(b[key]) ? -1 : 1));
-        const single = new Headers(init?.headers).get("accept")?.includes("object");
-        if (single) return Response.json(rows[0]);
-        return Response.json(rows.slice(0, Number(url.searchParams.get("limit"))));
-      },
-    },
-  });
-}
 
 const member = { id: uuid(1), world_id: "w", user_id: "me", role: "member", status: "active" };
 const profiles = [

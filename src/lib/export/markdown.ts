@@ -4,6 +4,7 @@ import { USAGE_PERMISSION_LABEL } from "../nodeUsage.ts";
 import { toTaipeiDatetimeLocalValue } from "../taipeiTime.ts";
 import { formatWorldDate, formatWorldDateRange } from "../worldDate.ts";
 import type { Author, ExportedChapter, ExportedNode, WorldPart } from "./data.ts";
+import { fileKey, type ExportFile, type FileRef } from "./fileRef.ts";
 import { createPathAllocator, relativePath, safeName } from "./filename.ts";
 
 /** 以後要做匯入時,靠這個認得檔案格式。結構不相容時才加號碼。 */
@@ -16,6 +17,11 @@ export type ArchiveInput = {
   exportedAt: Date;
 };
 
+/** 要放進 zip 的檔案。 */
+export type PlannedFile = FileRef & { path: string };
+/** ok 是 false 代表抓不到,zip 裡沒有這個檔案。 */
+export type DownloadedFile = PlannedFile & { ok: boolean };
+
 export type ArchiveFile = { path: string; content: string };
 
 const IMAGE_PLACEHOLDER = "（圖片未收錄）";
@@ -26,6 +32,7 @@ const authorName = (author: Author) => author?.name ?? "未知玩家";
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
 /** 標題放進 Markdown 的標題列或清單時不能換行。 */
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
+const escapeLabel = (text: string) => oneLine(text).replace(/([\\[\]])/g, "\\$1");
 const joinBlocks = (blocks: (string | null | undefined | false)[]) =>
   `${blocks.filter(Boolean).join("\n\n")}\n`;
 
@@ -66,7 +73,42 @@ export function removeDanglingReferences(input: ArchiveInput): ArchiveInput {
   };
 }
 
-export function buildArchive(raw: ArchiveInput): ArchiveFile[] {
+/** 檔名是使用者取的,副檔名一律換成檔案真正的格式。 */
+const fileBaseName = (name: string) => safeName(name.replace(/\.[^.]*$/, ""), "檔案");
+
+/** 決定每個圖片和附件在 zip 裡的位置。 */
+export function planFiles({ world: part, nodes }: ArchiveInput): PlannedFile[] {
+  const allocate = createPathAllocator();
+  const planned: PlannedFile[] = [];
+  const add = (folder: string, name: string, file: ExportFile | null) => {
+    if (!file) return;
+    const path = allocate(`附件/${folder}`, name, `.${file.ext}`);
+    planned.push({ kind: file.kind, id: file.id, path });
+  };
+
+  add("世界觀", "橫幅", part.world.banner);
+  add("世界觀", "圖示", part.world.icon);
+  for (const layer of part.map_layers) add("地圖", safeName(layer.name), layer.image);
+  for (const a of part.announcements) {
+    const folder = `公告/${taipeiDate(a.created_at)}-${safeName(a.title)}`;
+    for (const image of a.images) add(folder, fileBaseName(image.name ?? ""), image);
+  }
+  for (const n of nodes) {
+    const folder = safeName(n.slug);
+    add(folder, "代表圖", n.image);
+    add(folder, "頭貼", n.avatar);
+    add(folder, "立繪", n.illustration);
+    for (const t of n.timeline) add(folder, `時間軸-${safeName(t.label)}`, t.image);
+    for (const a of n.attachments) add(folder, fileBaseName(a.name ?? ""), a);
+  }
+  return planned;
+}
+
+/** downloads 是 null 代表使用者選擇只要文字。 */
+export function buildArchive(
+  raw: ArchiveInput,
+  downloads: DownloadedFile[] | null = null,
+): ArchiveFile[] {
   const input = removeDanglingReferences(raw);
   const { world: part, exportedAt } = input;
   const { world } = part;
@@ -94,17 +136,46 @@ export function buildArchive(raw: ArchiveInput): ArchiveFile[] {
 
   const linkTo = (from: string, id: string, text?: string) => {
     const path = pathOf.get(id);
-    const label = oneLine(text ?? nodeById.get(id)?.title ?? "").replace(/([\\[\]])/g, "\\$1");
+    const label = escapeLabel(text ?? nodeById.get(id)?.title ?? "");
     // 檔名已經去掉 < 和 >,用尖括號包起來就不必處理空白和括號。
     return path ? `[${label}](<${relativePath(from, path)}>)` : label;
   };
 
-  /** [[名稱]] 有收錄就變成連結,沒有就只留文字;圖片在附件階段才會收。 */
-  const convert = (text: string, from: string, links: Map<string, string>) =>
+  const filePath = new Map(
+    (downloads ?? []).filter((f) => f.ok).map((f) => [fileKey(f), f.path]),
+  );
+  /** 檔案在 zip 裡的位置,沒有收進來就是 null。 */
+  const pathOfFile = (file: ExportFile | null) =>
+    (file && filePath.get(fileKey(file))) ?? null;
+  const fileLink = (from: string, file: ExportFile | null, label: string) => {
+    const path = pathOfFile(file);
+    return path && `[${escapeLabel(label)}](<${relativePath(from, path)}>)`;
+  };
+  const imageLink = (from: string, file: ExportFile | null, label: string) => {
+    const link = fileLink(from, file, label);
+    return link && `!${link}`;
+  };
+
+  /** [[名稱]] 有收錄就變成連結,沒有就只留文字;{{image:id}} 只認這一篇自己的圖片。 */
+  const convert = (
+    text: string,
+    from: string,
+    links: Map<string, string>,
+    images: (ExportFile & { is_spoiler?: boolean })[] = [],
+  ) =>
     text.replace(
-      /\[\[([^[\]]+)\]\]|\{\{image:[0-9a-fA-F-]+\}\}/g,
-      (_match, name: string | undefined) => {
-        if (name === undefined) return IMAGE_PLACEHOLDER;
+      /\[\[([^[\]]+)\]\]|\{\{image:([0-9a-fA-F-]+)\}\}/g,
+      (_match, name: string | undefined, imageId: string | undefined) => {
+        if (name === undefined) {
+          const image = images.find((i) => i.id === imageId) ?? null;
+          const label = image?.name ?? "圖片";
+          // 防雷圖片只給連結,不直接顯示出來。
+          return (
+            (image?.is_spoiler
+              ? fileLink(from, image, `防雷圖片：${label}`)
+              : imageLink(from, image, label)) ?? IMAGE_PLACEHOLDER
+          );
+        }
         const target = links.get(name.trim());
         return target ? linkTo(from, target, name.trim()) : name.trim();
       },
@@ -140,7 +211,18 @@ export function buildArchive(raw: ArchiveInput): ArchiveFile[] {
   for (const n of nodes) {
     const path = pathOf.get(n.id)!;
     const links = new Map(n.links.map((l) => [l.text, l.target_id]));
-    const text = (value: string) => convert(value, path, links);
+    const images = n.attachments.filter((a) => a.is_image);
+    const text = (value: string) => convert(value, path, links, images);
+    const attachments = n.attachments.flatMap((a) => {
+      const link = fileLink(path, a, a.name ?? "檔案");
+      if (!link) return [];
+      const notes = [
+        a.visibility !== "public" && visibilityLabel(a.visibility, world.is_solo),
+        a.is_spoiler && "防雷",
+        !isSameAuthor(a.author, n.author) && `作者：${authorName(a.author)}`,
+      ].filter(Boolean);
+      return `- ${link}${notes.length > 0 ? `（${notes.join("・")}）` : ""}`;
+    });
     const meta = {
       標題: n.title,
       類型: NODE_TYPE_LABEL[n.node_type] ?? n.node_type,
@@ -168,6 +250,9 @@ export function buildArchive(raw: ArchiveInput): ArchiveFile[] {
           "\n",
         ),
         `# ${oneLine(n.title)}`,
+        imageLink(path, n.image, "代表圖"),
+        imageLink(path, n.avatar, "頭貼"),
+        imageLink(path, n.illustration, "立繪"),
         text(n.content).trim(),
         fields.length > 0 && "## 欄位",
         ...fields.map((f) => `**${oneLine(f.label)}：** ${text(f.value).trim()}`),
@@ -176,8 +261,7 @@ export function buildArchive(raw: ArchiveInput): ArchiveFile[] {
           partNote([
             s.visibility !== "public" && visibilityLabel(s.visibility, world.is_solo),
             s.is_spoiler && "防雷",
-            (s.author?.username !== n.author?.username || s.author?.name !== n.author?.name) &&
-               `作者：${authorName(s.author)}`,
+            !isSameAuthor(s.author, n.author) &&  `作者：${authorName(s.author)}`,
           ]),
           text(s.content).trim(),
         ]),
@@ -193,7 +277,9 @@ export function buildArchive(raw: ArchiveInput): ArchiveFile[] {
           partNote([t.is_spoiler && "防雷"]),
           text(t.description).trim(),
           text(t.content).trim(),
+          imageLink(path, t.image, t.label),
         ]),
+        attachments.length > 0 && `## 附件\n\n${attachments.join("\n")}`,
         relationshipsOf.has(n.id) && `## 關係\n\n${relationshipsOf.get(n.id)!.join("\n")}`,
       ]),
     });
@@ -252,7 +338,7 @@ export function buildArchive(raw: ArchiveInput): ArchiveFile[] {
       content: joinBlocks([
         `# ${oneLine(a.title)}`,
         partNote([`作者：${authorName(a.author)}`, taipei(a.created_at)]),
-        convert(a.content, path, noLinks).trim(),
+        convert(a.content, path, noLinks, a.images).trim(),
       ]),
     });
   }
@@ -262,6 +348,8 @@ export function buildArchive(raw: ArchiveInput): ArchiveFile[] {
     path: worldPath,
     content: joinBlocks([
       `# ${oneLine(world.name)}`,
+      imageLink(worldPath, world.banner, "橫幅"),
+      imageLink(worldPath, world.icon, "圖示"),
       plain(world.tagline),
       `**主辦：** ${authorName(world.owner)}`,
       plain(world.description),
@@ -272,7 +360,7 @@ export function buildArchive(raw: ArchiveInput): ArchiveFile[] {
         .map((c) => `- ${oneLine(c.name)}${c.description ? `：${oneLine(c.description)}` : ""}`)
         .join("\n"),
       part.map_layers.length > 0 &&
-        `## 地圖圖層\n\n${part.map_layers.map((l) => `- ${oneLine(l.name)}`).join("\n")}`,
+        `## 地圖圖層\n\n${part.map_layers.map((l) => `- ${fileLink(worldPath, l.image, l.name) ?? oneLine(l.name)}`).join("\n")}`,
       part.events.length > 0 && "## 活動",
       ...part.events.flatMap((e) => [
         `### ${oneLine(e.title)}`,
@@ -286,7 +374,7 @@ export function buildArchive(raw: ArchiveInput): ArchiveFile[] {
     [
       "world",
       {
-        world,
+        world: { ...world, banner: pathOfFile(world.banner), icon: pathOfFile(world.icon) },
         rules: part.rules,
         categories: part.categories,
         category_fields: part.category_fields,
@@ -294,17 +382,41 @@ export function buildArchive(raw: ArchiveInput): ArchiveFile[] {
         section_templates: part.section_templates,
       },
     ],
-    ["nodes", nodes.map((n) => ({ ...n, map: undefined, file: pathOf.get(n.id) }))],
+    ["nodes", nodes.map((n) => ({
+        ...n,
+        map: undefined,
+        file: pathOf.get(n.id),
+        image: pathOfFile(n.image),
+        avatar: pathOfFile(n.avatar),
+        illustration: pathOfFile(n.illustration),
+        timeline: n.timeline.map((t) => ({ ...t, image: pathOfFile(t.image) })),
+        attachments: n.attachments.map((a) => ({
+          name: a.name,
+          is_image: a.is_image,
+          is_spoiler: a.is_spoiler,
+          visibility: a.visibility,
+          author: a.author,
+          size: a.size,
+          file: pathOfFile(a),
+        })),
+      })),
+    ],
     ["relationships", part.relationships],
     ["story", chapters],
     [
       "map",
       {
-        layers: part.map_layers,
+        layers: part.map_layers.map((l) => ({ ...l, image: pathOfFile(l.image) })),
         markers: nodes.flatMap((n) => (n.map ? [{ node_id: n.id, ...n.map }] : [])),
       },
     ],
-    ["announcements", part.announcements],
+    [
+      "announcements",
+      part.announcements.map((a) => ({
+        ...a,
+        images: a.images.map((i) => ({ name: i.name, file: pathOfFile(i) })),
+      })),
+    ],
     ["events", part.events],
   ];
   for (const [name, value] of data) files.push({ path: `data/${name}.json`, content: json(value) });
@@ -316,6 +428,8 @@ export function buildArchive(raw: ArchiveInput): ArchiveFile[] {
     announcements: part.announcements.length,
     events: part.events.length,
   };
+  const downloaded = (downloads ?? []).filter((f) => f.ok).map((f) => f.path);
+  const missing = (downloads ?? []).filter((f) => !f.ok).map((f) => f.path);
   const exportedIso = exportedAt.toISOString();
 
   return [
@@ -330,8 +444,14 @@ export function buildArchive(raw: ArchiveInput): ArchiveFile[] {
           `- 時間軸章節：${counts.chapters}`,
           `- 公告：${counts.announcements}`,
           `- 活動：${counts.events}`,
-        ].join("\n"),
-        "這一版只有文字，不含圖片和附件。",
+          downloads && `- 圖片和附件：${downloaded.length}`,
+        ]
+          .filter(Boolean)
+          .join("\n"),
+        !downloads && "這次只匯出文字，不含圖片和附件。",
+        missing.length > 0 && "## 沒有抓到的檔案",
+        missing.length > 0 &&
+          `下面的檔案下載失敗，這個 zip 裡沒有。可以再匯出一次。\n\n${missing.map((p) => `- ${p}`).join("\n")}`,
         "## 怎麼看",
         "- `世界觀.md`、`條目`、`時間軸`、`公告` 是給人看的 Markdown。\n- `data` 是給程式讀的 JSON，內容相同。",
         part.excluded.length > 0 && "## 沒有收錄的條目",
@@ -350,13 +470,16 @@ export function buildArchive(raw: ArchiveInput): ArchiveFile[] {
         exported_at: exportedIso,
         world: { slug: world.slug, name: world.name },
         counts,
-        attachments_included: false,
-        files: files.map((f) => f.path),
+        attachments_included: downloads !== null,
+        files: [...files.map((f) => f.path), ...downloaded],
+        missing_files: missing,
       }),
     },
     ...files,
   ];
 }
+
+const isSameAuthor = (a: Author, b: Author) => a?.username === b?.username && a?.name === b?.name;
 
 function partNote(notes: (string | false | null)[]): string | null {
   const shown = notes.filter(Boolean);

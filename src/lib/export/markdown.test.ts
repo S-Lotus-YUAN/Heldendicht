@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ExportedChapter, ExportedNode, WorldPart } from "./data.ts";
-import { archiveName, buildArchive, type ArchiveInput } from "./markdown.ts";
+import type { ExportFile, ExportFileKind } from "./fileRef.ts";
+import { archiveName, buildArchive, planFiles, type ArchiveInput } from "./markdown.ts";
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 /** 沒收錄的條目,任何檔案都不能出現它的 id。 */
@@ -25,6 +26,10 @@ function node(n: number, overrides: Partial<ExportedNode> = {}): ExportedNode {
     created_at: "2026-12-01T00:00:00Z",
     updated_at: "2026-12-02T00:00:00Z",
     content: "",
+    image: null,
+    avatar: null,
+    illustration: null,
+    attachments: [],
     map: null,
     fields: [],
     sections: [],
@@ -74,6 +79,8 @@ function worldPart(overrides: Partial<WorldPart> = {}): WorldPart {
       story_timeline_year_end: null,
       social_links: {},
       created_at: "2026-01-01T00:00:00Z",
+      banner: null,
+      icon: null,
     },
     rules: [],
     categories: [],
@@ -205,7 +212,7 @@ test("條目檔標明作者、授權、可見範圍和防雷", () => {
           { title: "真相", content: "祕密", visibility: "staff", is_spoiler: true, author: { name: "主辦", username: "host" }, order_index: 0 },
         ],
         timeline: [
-          { label: "出生", description: "雨夜", content: "", is_spoiler: false, order_index: 0, world_year: 1914, world_year_month: 3, world_year_day: null },
+          { label: "出生", description: "雨夜", content: "", is_spoiler: false, order_index: 0, world_year: 1914, world_year_month: 3, world_year_day: null, image: null },
         ],
       }),
     ],
@@ -248,4 +255,108 @@ test("說明檔、清單和 JSON", () => {
 
 test("zip 檔名用台灣日期,去掉不能用的符號", () => {
   assert.equal(archiveName("測試:世界", exportedAt), "測試_世界-20261225.zip");
+});
+
+const file = (
+  kind: ExportFileKind,
+  n: number,
+  ext = "png",
+  name: string | null = null,
+): ExportFile => ({ kind, id: uuid(n), name, ext, size: null });
+
+function withFiles(): ArchiveInput {
+  const attachment = { is_image: true, is_spoiler: false, visibility: "public", author: jia } as const;
+  const base = worldPart();
+  return {
+    exportedAt,
+    chapters: [],
+    world: {
+      ...base,
+      world: { ...base.world, banner: file("world_banner", 1) },
+      map_layers: [{ id: "l", name: "大陸", order_index: 0, image: file("map_layer", 2, "webp") }],
+      announcements: [
+        {
+          title: "開服",
+          content: `圖 {{image:${uuid(3)}}}`,
+          author: jia,
+          created_at: "2026-12-24T00:00:00Z",
+          images: [file("announcement_image", 3, "png", "海報.png")],
+        },
+      ],
+    },
+    nodes: [
+      node(1, {
+        avatar: file("node_avatar", 1, "jpg"),
+        content: `{{image:${uuid(11)}}} {{image:${uuid(12)}}} {{image:${uuid(14)}}} {{image:${uuid(21)}}}`,
+        attachments: [
+          { ...file("node_attachment", 11, "png", "地圖[1].png"), ...attachment },
+          { ...file("node_attachment", 12, "png", "地圖[1].PNG"), ...attachment, is_spoiler: true },
+          { ...file("node_attachment", 13, "pdf", "../設定集.exe"), ...attachment, is_image: false, visibility: "staff" },
+          { ...file("node_attachment", 14, "png", "抓不到.png"), ...attachment },
+        ],
+      }),
+      node(2, {
+        attachments: [{ ...file("node_attachment", 21, "png", "別篇的圖.png"), ...attachment }],
+      }),
+    ],
+  };
+}
+
+test("圖片和附件放進固定的資料夾,副檔名用真正的格式", () => {
+  assert.deepEqual(
+    planFiles(withFiles()).map((f) => f.path),
+    [
+      "附件/世界觀/橫幅.png",
+      "附件/地圖/大陸.webp",
+      "附件/公告/2026-12-24-開服/海報.png",
+      "附件/slug-abc1/頭貼.jpg",
+      "附件/slug-abc1/地圖[1].png",
+      "附件/slug-abc1/地圖[1]-2.png",
+      "附件/slug-abc1/設定集.pdf".replace("設定集", "_設定集"),
+      "附件/slug-abc1/抓不到.png",
+      "附件/slug-abc2/別篇的圖.png",
+    ],
+  );
+});
+
+test("有抓到的圖片變成連結,抓不到的列在說明檔和清單", () => {
+  const input = withFiles();
+  const downloads = planFiles(input).map((f) => ({ ...f, ok: f.id !== uuid(14) }));
+  const files = new Map(buildArchive(input, downloads).map((f) => [f.path, f.content]));
+  const page = files.get("條目/地點/條目1-g-abc1.md")!;
+  assert.ok(page.includes("![頭貼](<../../附件/slug-abc1/頭貼.jpg>)"));
+  assert.ok(page.includes("![地圖\\[1\\].png](<../../附件/slug-abc1/地圖[1].png>)"));
+  // 防雷圖片只給連結。抓不到的、別篇的圖片都不連結。
+  assert.ok(page.includes(" [防雷圖片：地圖\\[1\\].PNG](<../../附件/slug-abc1/地圖[1]-2.png>)"));
+  assert.ok(page.includes("（圖片未收錄） （圖片未收錄）"));
+  assert.ok(page.includes("- [../設定集.exe](<../../附件/slug-abc1/_設定集.pdf>)（限主辦）"));
+  assert.ok(files.get("世界觀.md")!.includes("- [大陸](<附件/地圖/大陸.webp>)"));
+  assert.ok(files.get("公告/2026-12-24-開服.md")!.includes("圖 ![海報.png](<../附件/公告/"));
+
+  const missing = "附件/slug-abc1/抓不到.png";
+  assert.ok(files.get("README.md")!.includes(`- ${missing}`));
+  const manifest = JSON.parse(files.get("manifest.json")!);
+  assert.deepEqual(manifest.missing_files, [missing]);
+  assert.ok(!manifest.files.includes(missing));
+
+  // 連結和 JSON 裡的位置都要是真的有放進 zip 的檔案。
+  const paths = new Set(manifest.files);
+  for (const [path, content] of files) {
+    for (const [, target] of content.matchAll(/\]\(<([^>]+)>\)/g)) {
+      const resolved = decodeURIComponent(new URL(target, `file:///${path}`).pathname.slice(1));
+      assert.ok(paths.has(resolved), `${path} → ${target}`);
+    }
+  }
+  const [first] = JSON.parse(files.get("data/nodes.json")!);
+  assert.equal(first.avatar, "附件/slug-abc1/頭貼.jpg");
+  assert.deepEqual(
+    first.attachments.map((a: { file: string | null }) => a.file && paths.has(a.file)),
+    [true, true, true, null],
+  );
+});
+
+test("選擇只要文字時,沒有任何檔案連結", () => {
+  const files = buildArchive(withFiles());
+  assert.ok(files.every((f) => !f.content.includes("](<../../附件/")));
+  assert.ok(files.find((f) => f.path === "README.md")!.content.includes("這次只匯出文字"));
 });

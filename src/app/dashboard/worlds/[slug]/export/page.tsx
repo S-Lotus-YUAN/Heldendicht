@@ -97,10 +97,14 @@ function Preview({
   return (
     <>
       <p className="mt-2 text-sm text-muted-foreground">
-        這裡列出你匯出「{worldName}」時會帶走的內容。目前只能下載文字,圖片和附件之後才會加入。
+        這裡列出你匯出「{worldName}」時會帶走的內容。
       </p>
 
-      <ExportDownload worldSlug={worldSlug} total={preview.includedCount} />
+      <ExportDownload
+        worldSlug={worldSlug}
+        total={preview.includedCount}
+        attachmentBytes={attachments.bytes}
+      />
 
       <table className="mt-6 w-full text-sm">
         <thead>
@@ -124,7 +128,7 @@ function Preview({
         </tbody>
       </table>
       <p className="mt-2 text-xs text-muted-foreground">
-        只計算你看得到的內容。世界觀設定、規則、分類、地圖、公告和活動也會一併收錄。
+        只計算你看得到的內容。世界觀設定、規則、分類、地圖、公告和活動,以及頭貼、立繪這類圖片也會一併收錄。
       </p>
 
       <NodeGroups title="會收錄的條目" groups={preview.included} nodeBase={nodeBase} />
