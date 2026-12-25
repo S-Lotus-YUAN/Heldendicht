@@ -18,11 +18,13 @@ import { ProfileNameLink, type ProfileName } from "@/components/ProfileNameLink"
  */
 export function WorldSidebar({
   owner,
+  team,
   defaultPcQuota,
   navMenu,
   footerNote,
 }: {
   owner: ProfileName | null | undefined;
+  team?: ReactNode;
   defaultPcQuota: number;
   navMenu: ReactNode;
   footerNote?: ReactNode;
@@ -41,6 +43,8 @@ export function WorldSidebar({
           <dd>{defaultPcQuota}</dd>
         </div>
       </dl>
+
+      {team}
 
       <nav className="flex flex-col gap-2 text-sm">{navMenu}</nav>
 
