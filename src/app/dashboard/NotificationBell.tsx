@@ -56,6 +56,23 @@ function describe(n: NotificationItem): { text: string; href: string | null } {
             ? `/dashboard/worlds/${n.worldSlug}/nodes/${n.nodeSlug}`
             : `/dashboard/worlds/${n.worldSlug}/stages`,
       };
+    case "node_assign_request":
+    case "node_assigned":
+    case "node_assign_declined": {
+      const title = n.nodeTitle ?? "條目";
+      return {
+        text:
+          n.type === "node_assign_request"
+            ? `${n.actorLabel} 申請填寫「${title}」,等你決定`
+            : n.type === "node_assigned"
+              ? `${n.actorLabel} 讓你填寫「${title}」`
+              : `你對「${title}」的填寫申請沒有通過`,
+        href:
+          n.worldSlug && n.nodeSlug
+            ? `/dashboard/worlds/${n.worldSlug}/nodes/${n.nodeSlug}`
+            : null,
+      };
+    }
     case "stage_unlocked":
       return {
         text: `世界觀「${n.worldName ?? "?"}」開放了新的劇情內容`,

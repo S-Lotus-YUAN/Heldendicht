@@ -94,3 +94,20 @@ export function membersCanEditNonCharacterNode(
   if (deriveWorldType(world) !== "paro") return true;
   return world.unofficial_auto_publish && node.creator_id === userId && !node.is_official;
 }
+
+/**
+ * 被指派的人能不能編輯內容。主辦/編輯指派的一律可以;一般成員指派的,權限不會
+ * 超過建立者自己有的(Paro 的一般條目仍然鎖住,只能轉換成角色)。
+ * 跟資料庫的 can_edit_node()、guard_node_world_type() 對應。
+ */
+export function assigneeCanEditContent(
+  world: NonCharacterFlags,
+  node: { creator_id: string; is_official: boolean; node_type: string },
+  assignedByStaff: boolean,
+): boolean {
+  return (
+    assignedByStaff ||
+    node.node_type === "character" ||
+    membersCanEditNonCharacterNode(world, node, node.creator_id)
+  );
+}

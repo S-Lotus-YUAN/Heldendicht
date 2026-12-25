@@ -33,7 +33,7 @@ export function EditNodeForm({
   title: string;
   content: string;
   isPlaceholder: boolean;
-  /** 能不能把待撰寫條目轉換成角色,只有建立者與主辦/編輯可以。 */
+  /** 能不能把待撰寫條目轉換成角色,只有建立者、主辦/編輯與被指派的人可以。 */
   canConvert: boolean;
   nodeType: string;
   categories: { id: string; name: string; accepts_submissions: boolean; parent_id: string | null }[];

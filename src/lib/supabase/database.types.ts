@@ -48,7 +48,11 @@ export type NotificationType =
   | "post_like"
   | "post_comment"
   | "stage_request"
-  | "stage_unlocked";
+  | "stage_unlocked"
+  | "node_assign_request"
+  | "node_assigned"
+  | "node_assign_declined";
+export type NodeAssignmentStatus = "requested" | "active";
 export type StageItemStatus = "pending" | "approved" | "rejected";
 export type PostVisibility = "public" | "followers";
 export type FieldInputType = "text" | "select" | "range";
@@ -447,6 +451,55 @@ export type Database = {
           {
             foreignKeyName: "story_stages_unlocked_by_fkey";
             columns: ["unlocked_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      node_assignments: {
+        Row: {
+          id: string;
+          node_id: string;
+          world_id: string;
+          user_id: string;
+          status: NodeAssignmentStatus;
+          assigned_by: string | null;
+          note: string;
+          created_at: string;
+        };
+        Insert: Partial<Database["public"]["Tables"]["node_assignments"]["Row"]> & {
+          node_id: string;
+          world_id: string;
+          user_id: string;
+          status: NodeAssignmentStatus;
+        };
+        Update: Partial<Database["public"]["Tables"]["node_assignments"]["Row"]>;
+        Relationships: [
+          {
+            foreignKeyName: "node_assignments_node_id_fkey";
+            columns: ["node_id"];
+            isOneToOne: false;
+            referencedRelation: "nodes";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "node_assignments_world_id_fkey";
+            columns: ["world_id"];
+            isOneToOne: false;
+            referencedRelation: "worlds";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "node_assignments_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "node_assignments_assigned_by_fkey";
+            columns: ["assigned_by"];
             isOneToOne: false;
             referencedRelation: "profiles";
             referencedColumns: ["id"];
@@ -1978,6 +2031,15 @@ export type Database = {
       };
       stage_respond_item: { Args: { p_item_id: string; p_approve: boolean }; Returns: undefined };
       stage_remove_item: { Args: { p_item_id: string }; Returns: undefined };
+      is_node_assignee: { Args: { p_node_id: string; p_by_staff?: boolean }; Returns: boolean };
+      can_manage_node_assignments: { Args: { p_node_id: string }; Returns: boolean };
+      assign_node: { Args: { p_node_id: string; p_user_id: string }; Returns: undefined };
+      request_node_assignment: { Args: { p_node_id: string; p_note?: string }; Returns: undefined };
+      respond_node_assignment: {
+        Args: { p_assignment_id: string; p_approve: boolean };
+        Returns: undefined;
+      };
+      remove_node_assignment: { Args: { p_assignment_id: string }; Returns: undefined };
       stage_unlock: { Args: { p_stage_id: string; p_notify?: boolean }; Returns: number };
       is_site_admin: { Args: Record<string, never>; Returns: boolean };
       is_message_group_member: { Args: { p_group_id: string }; Returns: boolean };
