@@ -78,6 +78,7 @@ Heldendicht 是一個多世界觀(TRPG/世界觀共筆)協作平台:使用者可
 | `/dashboard/worlds/[slug]/reviews` | 節點審核佇列 |
 | `/dashboard/worlds/[slug]/reports` | 檢舉列表 |
 | `/dashboard/worlds/[slug]/rules` | 世界觀規則 |
+| `/dashboard/worlds/[slug]/export` | 匯出預覽:列出成員匯出時會收錄與不收錄的內容(還不能下載) |
 | `/dashboard/worlds/[slug]/admin`、`/directory`、`/map` | 手機版的管理入口/目錄/地圖路由(電腦版是同頁 client 分頁) |
 
 公告編輯(`WorldAnnouncementsEditor`)直接嵌在世界觀管理首頁,沒有獨立路由。
@@ -244,6 +245,12 @@ Heldendicht 是一個多世界觀(TRPG/世界觀共筆)協作平台:使用者可
 - `src/proxy.ts`(Next.js 16 把 `middleware.ts` 改名)只做「未登入導去 `/login`」的樂觀檢查,明確不是安全邊界;另外會把 JWT `app_metadata.force_password_change` 為真的使用者攔到 `/dashboard/force-password-change`(站務重設密碼時可勾選),改完密碼才清掉旗標
 - 註冊是自訂的 4 步流程(不能只靠 Supabase 內建的公開註冊 API,那樣邀請碼擋不住):驗證邀請碼(不消耗)→ `service_role` 建立帳號 → 用 anon client 登入拿 session → 呼叫 `redeem_invite_code()` RPC 真正消耗邀請碼(row lock 避免超賣);最後一步失敗會刪掉剛建立的帳號,避免留下沒消耗有效邀請碼的帳號
 - 改密碼會先用 `signInWithPassword()` 重新驗證目前密碼,才呼叫 `updateUser()`——避免共用電腦上的 session 被拿來直接改密碼
+
+## 世界觀匯出(進行中)
+
+- 資料用登入者自己的 client 讀,RLS 只決定看不看得到;能不能帶走由 `src/lib/export/policy.ts` 判斷,遇到不認得的值一律不收
+- `src/lib/export/query.ts` 逐頁讀到空的一頁為止,任何查詢失敗就整個中止,不給不完整的結果
+- 目前只有預覽頁,下載還沒做
 
 ## 劇情階段(分批開放)
 

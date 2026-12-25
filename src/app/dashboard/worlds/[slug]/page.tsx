@@ -241,6 +241,9 @@ export default async function WorldDashboardPage({
       <Link href={`/dashboard/worlds/${world.slug}/worldmap`} className="hover:underline">
         世界地圖
       </Link>
+      <Link href={`/dashboard/worlds/${world.slug}/export`} className="hover:underline">
+        匯出預覽
+      </Link>
     </>
   );
 
@@ -312,6 +315,13 @@ export default async function WorldDashboardPage({
             nodes={recentNodes}
             basePath={`/dashboard/worlds/${world.slug}/nodes`}
           />
+
+          <Link
+            href={`/dashboard/worlds/${world.slug}/export`}
+            className="flex min-h-11 items-center text-sm text-muted-foreground hover:underline"
+          >
+            匯出預覽
+          </Link>
         </div>
       </div>
 
