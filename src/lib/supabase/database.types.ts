@@ -627,6 +627,7 @@ export type Database = {
           reviewed_by: string | null;
           reviewed_at: string | null;
           submitted_at: string | null;
+          completed_by: string | null;
           review_note: string | null;
           change_request: "modify" | "delete" | null;
           visibility: ContentVisibility;
