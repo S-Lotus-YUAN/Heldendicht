@@ -161,7 +161,10 @@ export function EditNodeForm({
           <label htmlFor="categoryId" className="text-sm font-medium">
             內容分類{categoryRequired ? "" : "(選填)"}
           </label>
+          {/* 第一次存完分類後,React 會把表單還原成存檔前的預設值(還沒選分類),
+              換 key 讓它用新的分類重建,不然接著再存會被必填擋下。 */}
           <select
+            key={currentCategoryId ?? ""}
             id="categoryId"
             name="categoryId"
             required={categoryRequired}
