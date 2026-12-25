@@ -149,7 +149,7 @@ Heldendicht 是一個多世界觀(TRPG/世界觀共筆)協作平台:使用者可
 類型是 `is_solo` + `pc_auto_approve` + `npc_auto_approve` 的組合(見 `src/lib/worldType.ts`),限制由 `nodes` 上的 `guard_node_world_type` trigger 把關:
 
 - **企劃**:成員可新增角色與條目,都要審核。物產(`node_type = item`)預設不開放成員新增,由主辦在世界觀設定開啟(`worlds.member_items_open`)
-- **Paro**:成員只能建立/編輯 PC/NPC,直接生效;其他條目鎖住,只有 staff 能動。例外是 WikiLink 自動建立的空白佔位條目,成員可以把它轉換成角色。附件、章節等子資源靠 `can_edit_node()` 套用同一條限制
+- **Paro**:成員只能建立/編輯 PC/NPC,直接生效;其他條目鎖住,只有 staff 能動。例外是 WikiLink 自動建立的空白佔位條目,建立者可以把它轉換成角色。附件、章節等子資源靠 `can_edit_node()` 套用同一條限制
 - **個人創作**:只有作者自己,全部直接生效
 
 ### 官方/非官方條目

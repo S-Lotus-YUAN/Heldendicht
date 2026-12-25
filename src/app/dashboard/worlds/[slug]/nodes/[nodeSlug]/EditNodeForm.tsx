@@ -20,6 +20,7 @@ export function EditNodeForm({
   title,
   content,
   isPlaceholder,
+  canConvert,
   nodeType,
   categories,
   currentCategoryId,
@@ -32,6 +33,8 @@ export function EditNodeForm({
   title: string;
   content: string;
   isPlaceholder: boolean;
+  /** 能不能把待撰寫條目轉換成角色,只有建立者與主辦/編輯可以。 */
+  canConvert: boolean;
   nodeType: string;
   categories: { id: string; name: string; accepts_submissions: boolean; parent_id: string | null }[];
   currentCategoryId: string | null;
@@ -145,7 +148,9 @@ export function EditNodeForm({
               <option value="article">文章</option>
             </select>
           </div>
-          <ConvertToCharacterForm nodeId={nodeId} worldSlug={worldSlug} nodeSlug={nodeSlug} />
+          {canConvert && (
+            <ConvertToCharacterForm nodeId={nodeId} worldSlug={worldSlug} nodeSlug={nodeSlug} />
+          )}
         </div>
       )}
 

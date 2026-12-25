@@ -278,11 +278,10 @@ export default async function NodeDetailPage({
     (isCreator ||
       (node.edit_mode === "collaborative" && Boolean(isMember)) ||
       (Boolean(isStaff) && Boolean(creatorIsStaff)));
-  // 待撰寫的佔位條目雖然鎖住,成員還是可以把它轉換成自己的角色。
-  const canConvertOnly =
-    memberLocked &&
-    node.is_placeholder &&
-    (isCreator || (node.edit_mode === "collaborative" && Boolean(isMember)));
+  // 佔位條目只有建立者與主辦/編輯能轉換成角色,資料庫也有同樣的防護
+  // (guard_character_node)。Paro 的建立者雖然不能補完其他類型,還是可以轉換。
+  const canConvert = node.is_placeholder && (isCreator || Boolean(isStaff));
+  const canConvertOnly = memberLocked && canConvert;
 
   const ownsNode = isCreator || character?.owner_id === user.id;
   function partAccess(id: string) {
@@ -676,6 +675,7 @@ export default async function NodeDetailPage({
                 title={node.title}
                 content={node.content}
                 isPlaceholder={node.is_placeholder}
+                canConvert={canConvert}
                 nodeType={node.node_type}
                 categories={selectableCategories}
                 currentCategoryId={node.category_id}
