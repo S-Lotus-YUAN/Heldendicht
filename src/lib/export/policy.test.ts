@@ -3,11 +3,14 @@ import assert from "node:assert/strict";
 import {
   createExportContext,
   decideNode,
+  isOwnSubmission,
+  isOwnSupplement,
   shouldIncludeChapter,
   shouldIncludePart,
   shouldIncludeRelationship,
   shouldIncludeSubmission,
   type ExportContext,
+  type ExportMode,
   type ExportNode,
   type ExportPart,
 } from "./policy.ts";
@@ -31,17 +34,20 @@ const VIEW_GRANTS = [
   { node_id: "open", section_id: null, attachment_id: "file", user_id: "yi" },
 ];
 
-function contextOf(userId: string, world = WORLD): ExportContext {
+function contextOf(userId: string, world = WORLD, mode: ExportMode = "world"): ExportContext {
   const ctx = createExportContext({
     userId,
     world,
     memberships: MEMBERSHIPS,
     usageGrants: USAGE_GRANTS,
     viewGrants: VIEW_GRANTS,
+    mode,
   });
   assert.ok(ctx, `${userId} 應該可以匯出`);
   return ctx;
 }
+
+const CTX = contextOf("yi");
 
 function node(overrides: Partial<ExportNode> = {}): ExportNode {
   return {
@@ -198,7 +204,7 @@ test("不認得的值一律不收", () => {
     partIncludedFor(part({ visibility: "friends" as never }), node({ id: "open", ...open })),
     [],
   );
-  assert.equal(shouldIncludeChapter({ scope: "side", character_id: null }, new Set()), false);
+  assert.equal(shouldIncludeChapter({ scope: "side", character_id: null, creator_id: "x" }, new Set(), CTX), false);
 });
 
 test("區塊:公開和限成員的跟著條目", () => {
@@ -256,11 +262,11 @@ test("關係線:兩端都收錄而且生效中才收", () => {
 });
 
 test("章節:主線都收,角色專屬章節跟著角色", () => {
-  assert.equal(shouldIncludeChapter({ scope: "official", character_id: null }, new Set()), true);
-  const own = { scope: "character", character_id: "c" };
-  assert.equal(shouldIncludeChapter(own, new Set(["c"])), true);
-  assert.equal(shouldIncludeChapter(own, new Set()), false);
-  assert.equal(shouldIncludeChapter({ ...own, character_id: null }, new Set(["c"])), false);
+  assert.equal(shouldIncludeChapter({ scope: "official", character_id: null, creator_id: "x" }, new Set(), CTX), true);
+  const own = { scope: "character", character_id: "c", creator_id: "jia" };
+  assert.equal(shouldIncludeChapter(own, new Set(["c"]), CTX), true);
+  assert.equal(shouldIncludeChapter(own, new Set(), CTX), false);
+  assert.equal(shouldIncludeChapter({ ...own, character_id: null }, new Set(["c"]), CTX), false);
 });
 
 test("個人投稿:角色有收錄,或投稿者是匯出者", () => {
@@ -282,4 +288,66 @@ test("共同投稿:所有參與角色都收錄才收", () => {
   assert.equal(shouldIncludeSubmission(group, ["a", "b"], new Set(["a", "b"]), ctx), true);
   assert.equal(shouldIncludeSubmission(group, ["a", "b"], new Set(["a"]), ctx), false);
   assert.equal(shouldIncludeSubmission(group, [], new Set(["a"]), ctx), false);
+});
+
+test("只匯出我的創作:只收自己的條目,不論審核狀態,主辦也一樣", () => {
+  const mine = contextOf("jia", WORLD, "mine");
+  for (const status of ["pending", "approved", "rejected"]) {
+    assert.deepEqual(decideNode(node({ status }), mine), { included: true, reason: "own" });
+  }
+  assert.equal(decideNode(node({ visibility: "staff" }), mine).included, true);
+  assert.equal(decideNode(node({ is_placeholder: true }), mine).included, false);
+  // 自己建立、但已經是別人角色的條目不算自己的;反過來就算。
+  assert.equal(decideNode(node({ owner_id: "yi" }), mine).included, false);
+  assert.equal(decideNode(node({ creator_id: "host", owner_id: "jia" }), mine).included, true);
+
+  const others = [
+    node({ usage_permission: "open" }),
+    node({ is_official: true }),
+    node({ id: "granted", usage_permission: "granted" }),
+    node({ node_type: "character", creator_id: "editor" }),
+  ];
+  for (const person of ["host", "yi"]) {
+    for (const n of others) {
+      assert.deepEqual(decideNode(n, contextOf(person, WORLD, "mine")), {
+        included: false,
+        reason: "not_mine",
+      });
+    }
+  }
+});
+
+test("只匯出我的創作:別人加在我條目上的不收,我寫在別人條目上的另外收", () => {
+  const mine = contextOf("jia", WORLD, "mine");
+  const open = node({ id: "open" });
+  assert.equal(shouldIncludePart(part({ visibility: "staff" }), open, mine), true);
+  assert.equal(shouldIncludePart(part({ author_id: null }), open, mine), true);
+  assert.equal(shouldIncludePart(part({ author_id: "host" }), open, mine), false);
+
+  const theirs = node({ id: "open", creator_id: "yi", usage_permission: "open" });
+  assert.equal(shouldIncludePart(part(), theirs, mine), false);
+  assert.equal(isOwnSupplement(part(), theirs, mine), true);
+  assert.equal(isOwnSupplement(part({ author_id: "yi" }), theirs, mine), false);
+  assert.equal(isOwnSupplement(part({ author_id: null }), theirs, mine), false);
+  assert.equal(isOwnSupplement(part(), open, mine), false);
+  assert.equal(isOwnSupplement(part({ node_id: "other" }), theirs, mine), false);
+  // 整包匯出沒有「補充」這回事,不能用它繞過授權。
+  assert.equal(isOwnSupplement(part(), theirs, contextOf("jia")), false);
+});
+
+test("只匯出我的創作:投稿看投稿者,草稿看最後編輯的人", () => {
+  const mine = contextOf("jia", WORLD, "mine");
+  assert.equal(isOwnSubmission({ submitted_by: "jia", updated_by: "host" }, mine), true);
+  assert.equal(isOwnSubmission({ submitted_by: null, updated_by: "jia" }, mine), true);
+  assert.equal(isOwnSubmission({ submitted_by: "yi", updated_by: "jia" }, mine), false);
+  assert.equal(isOwnSubmission({ submitted_by: null, updated_by: null }, mine), false);
+});
+
+test("只匯出我的創作:章節只收自己替自己角色寫的", () => {
+  const mine = contextOf("jia", WORLD, "mine");
+  const chapter = { scope: "character", character_id: "c", creator_id: "jia" };
+  assert.equal(shouldIncludeChapter(chapter, new Set(["c"]), mine), true);
+  assert.equal(shouldIncludeChapter(chapter, new Set(), mine), false);
+  assert.equal(shouldIncludeChapter({ ...chapter, creator_id: "host" }, new Set(["c"]), mine), false);
+  assert.equal(shouldIncludeChapter({ ...chapter, scope: "official" }, new Set(["c"]), mine), false);
 });

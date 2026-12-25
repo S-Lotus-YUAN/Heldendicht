@@ -15,7 +15,7 @@ export function fakeClient(tables: Record<string, Row[]>, failOn = "") {
         if (table === failOn) return Response.json({ message: "timeout" }, { status: 500 });
         let rows = tables[table] ?? [];
         for (const [key, filter] of url.searchParams) {
-          if (["select", "order", "limit"].includes(key) || key.includes(".")) continue;
+          if (["select", "order", "limit", "or"].includes(key) || key.includes(".")) continue;
           const [, op, value] = /^(\w+)\.(.*)$/.exec(filter)!;
           const values = value.replace(/^\(|\)$/g, "").split(",");
           rows = rows.filter((r) =>

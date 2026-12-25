@@ -9,16 +9,20 @@ import type {
   NodeStatus,
   NodeType,
   RelationshipDirection,
+  StoryChapterSubmissionStatus,
 } from "../supabase/database.types.ts";
 import { unwrapRelation } from "../unwrapRelation.ts";
 import { describeFile, type ExportFile } from "./fileRef.ts";
 import {
   decideNode,
+  isOwnSubmission,
+  isOwnSupplement,
   nodeOwnerId,
   shouldIncludeChapter,
   shouldIncludePart,
   shouldIncludeRelationship,
   shouldIncludeSubmission,
+  type ExportMode,
 } from "./policy.ts";
 import { summarizeExport } from "./preview.ts";
 import {
@@ -116,6 +120,13 @@ export type WorldPart = {
   excluded: { label: string; count: number }[];
 };
 
+export type ExportedAttachment = ExportFile & {
+  is_image: boolean;
+  is_spoiler: boolean;
+  visibility: ContentVisibility;
+  author: Author;
+};
+
 export type ExportedNode = {
   id: string;
   slug: string;
@@ -134,12 +145,7 @@ export type ExportedNode = {
   image: ExportFile | null;
   avatar: ExportFile | null;
   illustration: ExportFile | null;
-  attachments: (ExportFile & {
-    is_image: boolean;
-    is_spoiler: boolean;
-    visibility: ContentVisibility;
-    author: Author;
-  })[];
+  attachments: ExportedAttachment[];
   map: { layer_id: string | null; x: number; y: number } | null;
   fields: { field_id: string; value: string }[];
   sections: {
@@ -194,9 +200,33 @@ export type ExportedChapter = {
   }[];
 };
 
+/** 自己寫在別人條目上的內容。條目只留標題,不留 id 和代稱。 */
+export type ExportedSupplement = {
+  node_title: string;
+  sections: {
+    title: string;
+    content: string;
+    visibility: ContentVisibility;
+    is_spoiler: boolean;
+    order_index: number;
+  }[];
+  attachments: ExportedAttachment[];
+};
+
+export type ExportedSubmission = {
+  chapter_title: string;
+  kind: "character" | "group";
+  character_id: string | null;
+  status: StoryChapterSubmissionStatus;
+  content: string;
+  updated_at: string;
+};
+
 /** next 是下一頁的起點,null 代表讀完了。 */
 export type NodePage = { nodes: ExportedNode[]; next: string | null };
 export type ChapterPage = { chapters: ExportedChapter[]; next: string | null };
+export type SupplementPage = { supplements: ExportedSupplement[]; next: string | null };
+export type SubmissionPage = { submissions: ExportedSubmission[]; next: string | null };
 
 async function loadAuthors(
   supabase: Client,
@@ -252,8 +282,9 @@ export async function loadWorldPart(
   supabase: Client,
   world: { id: string; is_solo: boolean },
   userId: string,
+  mode: ExportMode = "world",
 ): Promise<WorldPart | null> {
-  const loaded = await loadExportIndex(supabase, world, userId);
+  const loaded = await loadExportIndex(supabase, world, userId, mode);
   if (!loaded) return null;
   const { ctx, index } = loaded;
 
@@ -386,7 +417,7 @@ export async function loadWorldPart(
   const byTime = (a: { created_at: string }, b: { created_at: string }) =>
     a.created_at < b.created_at ? -1 : 1;
 
-  return {
+  const part: WorldPart = {
     world: {
       ...worldRow,
       owner: authorOf(owner_id),
@@ -450,6 +481,55 @@ export async function loadWorldPart(
       count: g.nodes.length,
     })),
   };
+  return mode === "world" ? part : withoutWorldContent(part);
+}
+
+/** 匯出自己的創作時,只留下看懂自己條目需要的分類、欄位和圖層名稱。 */
+function withoutWorldContent(part: WorldPart): WorldPart {
+  return {
+    ...part,
+    world: { ...part.world, tagline: null, description: null, banner: null, icon: null },
+    rules: [],
+    categories: part.categories.map((c) => ({ ...c, description: null })),
+    category_fields: part.category_fields.map((f) => ({ ...f, example_value: "" })),
+    character_fields: part.character_fields.map((f) => ({ ...f, example_value: "" })),
+    section_templates: [],
+    map_layers: part.map_layers.map((l) => ({ ...l, image: null })),
+    announcements: [],
+    events: [],
+  };
+}
+
+function toAttachment(
+  a: Pick<
+    Database["public"]["Tables"]["node_attachments"]["Row"],
+    | "id"
+    | "uploader_id"
+    | "storage_path"
+    | "file_name"
+    | "file_size"
+    | "kind"
+    | "is_spoiler"
+    | "visibility"
+  >,
+  authorOf: (id: string | null) => Author,
+): ExportedAttachment[] {
+  const file = describeFile(
+    { kind: "node_attachment", id: a.id },
+    a.storage_path,
+    a.file_name,
+    a.file_size,
+  );
+  if (!file) return [];
+  return [
+    {
+      ...file,
+      is_image: a.kind === "image",
+      is_spoiler: a.is_spoiler,
+      visibility: a.visibility,
+      author: authorOf(a.uploader_id),
+    },
+  ];
 }
 
 /** 一頁條目,連同底下的區塊、欄位值、個人時間軸和 WikiLink。不是成員時回傳 null。 */
@@ -458,10 +538,11 @@ export async function loadNodePage(
   world: { id: string; is_solo: boolean },
   userId: string,
   after: string | null,
+  mode: ExportMode = "world",
   maxBytes = MAX_PAGE_BYTES,
 ): Promise<NodePage | null> {
   // 每一頁都重查身分和授權,匯出途中被收回的就不會再給。
-  const ctx = await loadExportContext(supabase, world, userId);
+  const ctx = await loadExportContext(supabase, world, userId, mode);
   if (!ctx) return null;
 
   const { data: rows, error } = await supabase
@@ -565,22 +646,7 @@ export async function loadNodePage(
           shouldIncludePart({ ...a, kind: "attachment", author_id: a.uploader_id }, n, ctx),
         )
         .sort((a, b) => (a.created_at < b.created_at ? -1 : 1))
-        .flatMap((a) => {
-          const file = describeFile(
-            { kind: "node_attachment", id: a.id },
-            a.storage_path,
-            a.file_name,
-            a.file_size,
-          );
-          if (!file) return [];
-          return {
-            ...file,
-            is_image: a.kind === "image",
-            is_spoiler: a.is_spoiler,
-            visibility: a.visibility,
-            author: authorOf(a.uploader_id),
-          };
-        }),
+        .flatMap((a) => toAttachment(a, authorOf)),
       map:
         n.map_x !== null && n.map_y !== null
           ? { layer_id: n.map_layer_id, x: n.map_x, y: n.map_y }
@@ -626,15 +692,16 @@ export async function loadChapterPage(
   world: { id: string; is_solo: boolean },
   userId: string,
   after: string | null,
+  mode: ExportMode = "world",
   maxBytes = MAX_PAGE_BYTES,
 ): Promise<ChapterPage | null> {
-  const loaded = await loadExportIndex(supabase, world, userId);
+  const loaded = await loadExportIndex(supabase, world, userId, mode);
   if (!loaded) return null;
   const { ctx, index } = loaded;
   const includedIds = new Set(
     index.nodes.filter((n) => decideNode(n, ctx).included).map((n) => n.id),
   );
-  const participantsOf = new Map(index.chapters.map((c) => [c.id, c.participantIds]));
+  const indexed = new Map(index.chapters.map((c) => [c.id, c]));
   const ifIncluded = (id: string | null) => (id !== null && includedIds.has(id) ? id : null);
 
   const { data: rows, error } = await supabase
@@ -651,9 +718,10 @@ export async function loadChapterPage(
   const lastId = rows[rows.length - 1].id;
 
   // 剛好在讀完索引之後才新增的章節沒有參與名單可以核對,這次不收。
-  const included = rows.filter(
-    (c) => participantsOf.has(c.id) && shouldIncludeChapter(c, includedIds),
-  );
+  const included = rows.filter((c) => {
+    const chapter = indexed.get(c.id);
+    return chapter !== undefined && shouldIncludeChapter(chapter, includedIds, ctx);
+  });
   if (included.length === 0) return { chapters: [], next: lastId };
   const ids = included.map((c) => c.id);
 
@@ -686,7 +754,7 @@ export async function loadChapterPage(
   const submissionsOf = groupBy(submissions, (s) => s.chapter_id);
 
   const chapters = included.map((c): ExportedChapter => {
-    const participantIds = participantsOf.get(c.id) ?? [];
+    const participantIds = indexed.get(c.id)?.participantIds ?? [];
     return {
       ...c,
       steps: stepsOf(c.id)
@@ -699,7 +767,10 @@ export async function loadChapterPage(
         })),
       participants: participantIds.filter((id) => includedIds.has(id)),
       submissions: submissionsOf(c.id)
-        .filter((s) => shouldIncludeSubmission(s, participantIds, includedIds, ctx))
+        .filter((s) => 
+            // 自己的投稿另外讀,見 loadSubmissionPage。
+            mode === "world" && shouldIncludeSubmission(s, participantIds, includedIds, ctx),
+        )
         .map((s) => ({
           // 要看欄位是不是空的,不能看角色有沒有收錄,否則個人投稿會變成共同投稿。
           kind: s.character_node_id === null ? "group" : "character",
@@ -713,4 +784,115 @@ export async function loadChapterPage(
 
   const page = takeWithinBytes(chapters, maxBytes);
   return { chapters: page, next: page.length < chapters.length ? page[page.length - 1].id : lastId };
+}
+
+/** 一頁自己寫在別人條目上的區塊和附件,一個條目一筆。不是成員時回傳 null。 */
+export async function loadSupplementPage(
+  supabase: Client,
+  world: { id: string; is_solo: boolean },
+  userId: string,
+  after: string | null,
+  maxBytes = MAX_PAGE_BYTES,
+): Promise<SupplementPage | null> {
+  const loaded = await loadExportIndex(supabase, world, userId, "mine");
+  if (!loaded) return null;
+  const { ctx, index } = loaded;
+
+  const nodeById = new Map(index.nodes.map((n) => [n.id, n]));
+  const mine = index.parts.filter((p) => {
+    const node = nodeById.get(p.node_id);
+    return node !== undefined && isOwnSupplement(p, node, ctx);
+  });
+  const ids = [...new Set(mine.map((p) => p.node_id))]
+    .sort()
+    .filter((id) => id > (after ?? FIRST))
+    .slice(0, NODES_PER_PAGE);
+  if (ids.length === 0) return { supplements: [], next: null };
+
+  const [sections, attachments] = await Promise.all([
+    fetchAllRows("node_sections", "id", (cursor) =>
+      supabase
+        .from("node_sections")
+        .select("id, node_id, title, content, visibility, is_spoiler, order_index")
+        .in("node_id", ids)
+        .eq("created_by", userId)
+        .gt("id", cursor ?? FIRST)
+        .order("id")
+        .limit(EXPORT_PAGE_SIZE),
+    ),
+    fetchAllRows("node_attachments", "id", (cursor) =>
+      supabase
+        .from("node_attachments")
+        .select(
+          "id, node_id, visibility, uploader_id, storage_path, file_name, file_size, kind, is_spoiler",
+        )
+        .in("node_id", ids)
+        .eq("uploader_id", userId)
+        .gt("id", cursor ?? FIRST)
+        .order("id")
+        .limit(EXPORT_PAGE_SIZE),
+    ),
+  ]);
+  const authorOf = await loadAuthors(supabase, [userId]);
+  const sectionsOf = groupBy(sections, (s) => s.node_id);
+  const attachmentsOf = groupBy(attachments, (a) => a.node_id);
+
+  const supplements = ids.map(
+    (id): ExportedSupplement => ({
+      node_title: nodeById.get(id)?.title ?? "",
+      sections: sectionsOf(id)
+        .sort(byOrder)
+        .map(({ title, content, visibility, is_spoiler, order_index }) => ({
+          title,
+          content,
+          visibility,
+          is_spoiler,
+          order_index,
+        })),
+      attachments: attachmentsOf(id).flatMap((a) => toAttachment(a, authorOf)),
+    }),
+  );
+  const page = takeWithinBytes(supplements, maxBytes);
+  // 一次最多 NODES_PER_PAGE 個條目,最後一頁之後會再讀到一次空的頁。
+  return { supplements: page, next: ids[page.length - 1] };
+}
+
+/** 一頁自己的副本投稿,不論審核狀態。不是成員時回傳 null。 */
+export async function loadSubmissionPage(
+  supabase: Client,
+  world: { id: string; is_solo: boolean },
+  userId: string,
+  after: string | null,
+  maxBytes = MAX_PAGE_BYTES,
+): Promise<SubmissionPage | null> {
+  const ctx = await loadExportContext(supabase, world, userId, "mine");
+  if (!ctx) return null;
+
+  const { data: rows, error } = await supabase
+    .from("story_chapter_submissions")
+    .select(
+      "id, status, content, character_node_id, submitted_by, updated_by, updated_at, chapter:story_chapters!inner(world_id, title)",
+    )
+    .eq("chapter.world_id", world.id)
+    .or(`submitted_by.eq.${userId},updated_by.eq.${userId}`)
+    .gt("id", after ?? FIRST)
+    .order("id")
+    .limit(NODES_PER_PAGE);
+  if (error) throw new ExportQueryError("story_chapter_submissions", error);
+  if (rows.length === 0) return { submissions: [], next: null };
+
+  const page = takeWithinBytes(rows, maxBytes);
+  return {
+    submissions: page
+      .filter((s) => isOwnSubmission(s, ctx))
+      .map((s) => ({
+        chapter_title: unwrapRelation(s.chapter)?.title ?? "",
+        kind: s.character_node_id === null ? "group" : "character",
+        character_id: s.character_node_id,
+        status: s.status,
+        content: s.content,
+        updated_at: s.updated_at,
+      })),
+    next: page[page.length - 1].id,
+  };
 }

@@ -9,7 +9,11 @@ import type { ContentVisibility } from "../contentVisibility.ts";
  * 不收,寧可少給也不多給。
  */
 
+/** world 是整包匯出,mine 是只匯出自己寫的內容。 */
+export type ExportMode = "world" | "mine";
+
 export type ExportContext = {
+  mode: ExportMode;
   userId: string;
   /** 匯出者是這個世界觀的主辦/編輯。站務不因職務多拿內容,不算在內。 */
   isStaff: boolean;
@@ -36,6 +40,7 @@ export function createExportContext({
   memberships,
   usageGrants,
   viewGrants,
+  mode = "world",
 }: {
   userId: string;
   world: { id: string; is_solo: boolean };
@@ -47,6 +52,7 @@ export function createExportContext({
     attachment_id: string | null;
     user_id: string;
   }[];
+  mode?: ExportMode;
 }): ExportContext | null {
   const active = memberships.filter((m) => m.world_id === world.id && m.status === "active");
   if (!active.some((m) => m.user_id === userId)) return null;
@@ -67,6 +73,7 @@ export function createExportContext({
   }
 
   return {
+    mode,
     userId,
     isStaff: staffIds.has(userId),
     isSolo: world.is_solo,
@@ -96,7 +103,8 @@ export type NodeExclusion =
   | "placeholder"
   | "not_visible"
   | "not_granted"
-  | "closed";
+  | "closed"
+  | "not_mine";
 
 export type NodeDecision =
   | { included: true; reason: "own" | "official" | "staff_character" | "open" | "granted" }
@@ -121,6 +129,14 @@ function isNodeVisible(node: ExportNode, ctx: ExportContext): boolean {
 }
 
 export function decideNode(node: ExportNode, ctx: ExportContext): NodeDecision {
+  // 自己的條目不論審核狀態都收,別人的一律不收。
+  if (ctx.mode !== "world") {
+    if (nodeOwnerId(node) !== ctx.userId) return { included: false, reason: "not_mine" };
+    return node.is_placeholder
+      ? { included: false, reason: "placeholder" }
+      : { included: true, reason: "own" };
+  }
+
   // 佔位條目多半也是待審,先判斷佔位,原因才說得清楚。
   if (node.is_placeholder) return { included: false, reason: "placeholder" };
   // 主辦/編輯讀得到待審和駁回的條目,所以要自己擋。
@@ -176,6 +192,8 @@ export function shouldIncludePart(
   // 沒有記錄作者的舊區塊視為條目擁有者寫的,跟條目頁一致。
   const authorId = part.author_id ?? nodeOwnerId(node);
   const isAuthor = authorId === ctx.userId;
+  // 匯出自己的創作時,別人加在自己條目上的不收。
+  if (ctx.mode !== "world") return isAuthor;
   const bothStaff = ctx.isStaff && ctx.staffIds.has(authorId);
 
   switch (part.visibility) {
@@ -194,6 +212,31 @@ export function shouldIncludePart(
   }
 }
 
+/**
+ * 自己寫在別人條目上的區塊和附件,只在匯出自己的創作時收。條目本身不收。
+ * 沒有記錄作者的舊區塊視為條目擁有者寫的,所以不會是自己的。
+ */
+export function isOwnSupplement(
+  part: { node_id: string; author_id: string | null },
+  node: Pick<ExportNode, "id" | "creator_id" | "owner_id">,
+  ctx: ExportContext,
+): boolean {
+  return (
+    ctx.mode === "mine" &&
+    part.node_id === node.id &&
+    part.author_id === ctx.userId &&
+    nodeOwnerId(node) !== ctx.userId
+  );
+}
+
+/** 自己的副本投稿。草稿還沒有投稿者,看最後編輯的人。 */
+export function isOwnSubmission(
+  submission: { submitted_by: string | null; updated_by: string | null },
+  ctx: ExportContext,
+): boolean {
+  return (submission.submitted_by ?? submission.updated_by) === ctx.userId;
+}
+
 /** 關係線:生效中,而且兩端都收錄。 */
 export function shouldIncludeRelationship(
   relationship: { node_a_id: string; node_b_id: string; status: string },
@@ -206,11 +249,18 @@ export function shouldIncludeRelationship(
   );
 }
 
-/** 章節:主線都收;舊的角色專屬章節跟著角色走。 */
+/**
+ * 章節:主線都收;舊的角色專屬章節跟著角色走。匯出自己的創作時,只收自己替
+ * 自己角色寫的章節。
+ */
 export function shouldIncludeChapter(
-  chapter: { scope: string; character_id: string | null },
+  chapter: { scope: string; character_id: string | null; creator_id: string },
   includedNodeIds: ReadonlySet<string>,
+  ctx: ExportContext,
 ): boolean {
+  if (ctx.mode !== "world" && (chapter.scope !== "character" || chapter.creator_id !== ctx.userId)) {
+    return false;
+  }
   if (chapter.scope === "official") return true;
   return (
     chapter.scope === "character" &&

@@ -1,6 +1,12 @@
 import type { NextRequest } from "next/server";
 import { requireUser } from "@/lib/dal";
-import { loadChapterPage, loadNodePage, loadWorldPart } from "@/lib/export/data";
+import {
+  loadChapterPage,
+  loadNodePage,
+  loadSubmissionPage,
+  loadSupplementPage,
+  loadWorldPart,
+} from "@/lib/export/data";
 import { FILES_PER_REQUEST, parseFileKey } from "@/lib/export/fileRef";
 import { resolveExportFiles } from "@/lib/export/files";
 import { ExportQueryError } from "@/lib/export/query";
@@ -26,8 +32,11 @@ export async function GET(
   const { slug } = await params;
   const user = await requireUser();
   const part = request.nextUrl.searchParams.get("part");
+  const mode = request.nextUrl.searchParams.get("mode") ?? "world";
   const after = request.nextUrl.searchParams.get("after");
   if (after !== null && !UUID.test(after)) return reply({ error: "參數錯誤" }, 400);
+
+  if (mode !== "world" && mode !== "mine") return reply({ error: "參數錯誤" }, 400);
 
   const supabase = await createClient();
   const { data: world, error } = await supabase
@@ -45,7 +54,7 @@ export async function GET(
       if (valid.length !== refs.length || refs.length > FILES_PER_REQUEST) {
         return reply({ error: "參數錯誤" }, 400);
       }
-      const files = await resolveExportFiles(supabase, world, user.id, valid);
+      const files = await resolveExportFiles(supabase, world, user.id, valid, mode);
       if (files === null) return reply({ error: "只有成員可以匯出" }, 403);
       const urls: Record<string, string> = {};
       await Promise.all(
@@ -65,14 +74,16 @@ export async function GET(
       return reply({ urls });
     }
 
-    const result =
-      part === "world"
-        ? await loadWorldPart(supabase, world, user.id)
-        : part === "nodes"
-          ? await loadNodePage(supabase, world, user.id, after)
-          : part === "chapters"
-            ? await loadChapterPage(supabase, world, user.id, after)
-            : undefined;
+    let result: object | null | undefined;
+    if (part === "world") result = await loadWorldPart(supabase, world, user.id, mode);
+    else if (part === "nodes") result = await loadNodePage(supabase, world, user.id, after, mode);
+    else if (part === "chapters") {
+      result = await loadChapterPage(supabase, world, user.id, after, mode);
+    } else if (part === "supplements" && mode === "mine") {
+      result = await loadSupplementPage(supabase, world, user.id, after);
+    } else if (part === "submissions" && mode === "mine") {
+      result = await loadSubmissionPage(supabase, world, user.id, after);
+    }
     if (result === undefined) return reply({ error: "參數錯誤" }, 400);
     if (result === null) return reply({ error: "只有成員可以匯出" }, 403);
     return reply(result);

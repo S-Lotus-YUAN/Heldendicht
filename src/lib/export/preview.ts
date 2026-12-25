@@ -1,5 +1,7 @@
 import {
   decideNode,
+  isOwnSubmission,
+  isOwnSupplement,
   shouldIncludeChapter,
   shouldIncludePart,
   shouldIncludeRelationship,
@@ -21,7 +23,7 @@ export const INCLUDED_LABEL: Record<Reason<true>, string> = {
   granted: "作者已授權給你",
 };
 
-export const EXCLUDED_LABEL: Record<Reason<false>, string> = {
+export const EXCLUDED_LABEL: Record<Exclude<Reason<false>, "not_mine">, string> = {
   closed: "作者沒有開放使用",
   not_granted: "只授權給其他人",
   not_approved: "還沒過審或已駁回",
@@ -41,6 +43,8 @@ export type ExportPreview = {
   relationships: Tally;
   chapters: Tally;
   submissions: Tally;
+  /** 自己寫在別人條目上的內容,只有匯出自己的創作時才會有。 */
+  supplements: { sections: number; attachments: number };
 };
 
 function tally<T>(items: T[], isIncluded: (item: T) => boolean): Tally {
@@ -76,6 +80,11 @@ export function summarizeExport(index: ExportIndex, ctx: ExportContext): ExportP
   const partsOfIncluded = index.parts.filter((p) => includedIds.has(p.node_id));
   const attachments = partsOfIncluded.filter((p) => p.kind === "attachment");
 
+  const supplements = index.parts.filter((p) => {
+    const node = nodeById.get(p.node_id);
+    return node !== undefined && isOwnSupplement(p, node, ctx);
+  });
+  const supplementFiles = supplements.filter((p) => p.kind === "attachment");
   const chapterById = new Map(index.chapters.map((c) => [c.id, c]));
 
   return {
@@ -89,24 +98,33 @@ export function summarizeExport(index: ExportIndex, ctx: ExportContext): ExportP
     ),
     attachments: {
       ...tally(attachments, isPartIncluded),
-      bytes: attachments.filter(isPartIncluded).reduce((sum, a) => sum + a.file_size, 0),
+      bytes: [...attachments.filter(isPartIncluded), ...supplementFiles].reduce(
+        (sum, a) => sum + a.file_size,
+        0,
+      ),
     },
     relationships: tally(
       index.relationships.filter((r) => r.status === "active"),
       (r) => shouldIncludeRelationship(r, includedIds),
     ),
-    chapters: tally(index.chapters, (c) => shouldIncludeChapter(c, includedIds)),
+    chapters: tally(index.chapters, (c) => shouldIncludeChapter(c, includedIds, ctx)),
     submissions: tally(
-      index.submissions.filter((s) => s.status === "approved"),
+      // 自己的投稿不論審核狀態都收。
+      index.submissions.filter((s) => ctx.mode === "mine" || s.status === "approved"),
       (s) => {
+        if (ctx.mode === "mine") return isOwnSubmission(s, ctx);
         const chapter = chapterById.get(s.chapter_id);
         return (
           chapter !== undefined &&
-          shouldIncludeChapter(chapter, includedIds) &&
+          shouldIncludeChapter(chapter, includedIds, ctx) &&
           shouldIncludeSubmission(s, chapter.participantIds, includedIds, ctx)
         );
       },
     ),
+    supplements: {
+      sections: supplements.length - supplementFiles.length,
+      attachments: supplementFiles.length,
+    },
   };
 }
 
