@@ -16,8 +16,6 @@ export type ReviewQueueNode = {
   content: string;
   creatorLabel: string;
   createdAt: string;
-  /** 審核過、又回到待審的條目,可以跟上次審核時比對。 */
-  reviewedBefore: boolean;
 };
 
 export type StubQueueNode = {
@@ -54,7 +52,7 @@ function ChangesToggle({ nodeId }: { nodeId: string }) {
         }}
         className="text-xs text-primary hover:underline disabled:opacity-50"
       >
-        {loading ? "讀取中…" : changes ? "收合比對" : "跟上次審核比對"}
+        {loading ? "讀取中…" : changes ? "收合比對" : "看送審的更動"}
       </button>
       {changes && (
         <div className="mt-2">
@@ -207,7 +205,7 @@ export function ReviewQueueList({
                       {expanded.has(n.id) ? "收合" : "展開全文"}
                     </button>
                   )}
-                  {n.reviewedBefore && <ChangesToggle nodeId={n.id} />}
+                  <ChangesToggle nodeId={n.id} />
                   <p className="mt-1 text-xs text-muted-foreground">
                     {n.creatorLabel} 於{" "}
                     {formatTaipeiDateTime(n.createdAt)} 建立

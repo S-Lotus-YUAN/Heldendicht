@@ -2,56 +2,76 @@ import "server-only";
 import type { createClient } from "@/lib/supabase/server";
 import { formatTaipeiDateTime } from "@/lib/taipeiTime";
 import { diffText, type DiffPart } from "@/lib/textDiff";
+import { pickReviewVersions, type RevisionRow } from "@/lib/reviewVersions";
 
 export type ReviewChanges = {
-  reviewedAt: string;
+  /** reviewed:上次審核之後又送審;first:第一次送審 */
+  basis: "reviewed" | "first";
+  /** 上次審核時間,第一次送審是 null */
+  reviewedAt: string | null;
+  /** 送審時間,舊資料是 null(改用目前的內容) */
+  submittedAt: string | null;
+  /** 第一次送審又沒有任何更早的版本,沒有東西可以比 */
+  noBaseline: boolean;
   /** 沒有更動是 null */
   title: DiffPart[] | null;
   content: DiffPart[] | null;
-  /** 上次審核後改過標題或內文的人 */
+  /** 從「前」到「送審」之間修改過的人 */
   editors: string[];
 };
 
 /**
- * 條目從上次審核到現在,標題和內文改了什麼。還沒審核過回傳 null。
+ * 審核端看到的對比:「前」是上次審核的內容(第一次送審就是送審前的樣子),
+ * 「後」是送出審核當下的內容,待審期間的修改不算。版本的算法見 reviewVersions.ts。
  *
- * node_revisions 存的是每次修改「之前」的樣子,所以上次審核之後的第一筆,
- * 就是審核當下的內容。讀取失敗要丟出來,不能讓審核的人以為沒有更動。
+ * node_revisions 存的是每次修改「之前」的樣子,讀取失敗要丟出來,
+ * 不能讓審核的人以為沒有更動。
  */
 export async function fetchReviewChanges(
   supabase: Awaited<ReturnType<typeof createClient>>,
-  node: { id: string; title: string; content: string; reviewed_at: string | null },
+  node: {
+    id: string;
+    title: string;
+    content: string;
+    reviewed_at: string | null;
+    submitted_at: string | null;
+  },
 ): Promise<ReviewChanges | null> {
-  if (!node.reviewed_at) return null;
+  const cutoff = node.reviewed_at ?? node.submitted_at;
+  if (!cutoff) return null;
 
-  const [first, edits] = await Promise.all([
-    supabase
-      .from("node_revisions")
-      .select("title, content")
-      .eq("node_id", node.id)
-      .gt("created_at", node.reviewed_at)
-      .order("created_at", { ascending: true })
-      .limit(1)
-      .maybeSingle(),
-    supabase
-      .from("node_revisions")
-      .select("editor_id")
-      .eq("node_id", node.id)
-      .gt("created_at", node.reviewed_at),
-  ]);
-  if (first.error) throw first.error;
-  if (edits.error) throw edits.error;
+  const { data, error } = await supabase
+    .from("node_revisions")
+    .select("title, content, editor_id, created_at")
+    .eq("node_id", node.id)
+    .gte("created_at", cutoff)
+    .order("created_at", { ascending: true });
+  if (error) throw error;
 
-  const editorIds = [...new Set(edits.data.map((r) => r.editor_id))];
-  const { data: editors } =
+  const versions = pickReviewVersions({
+    current: { title: node.title, content: node.content },
+    reviewedAt: node.reviewed_at,
+    submittedAt: node.submitted_at,
+    revisions: (data ?? []) as RevisionRow[],
+  });
+
+  const { baseline, target, editorIds } = versions;
+  const editorRows =
     editorIds.length > 0
-      ? await supabase.from("profiles").select("display_name, username").in("id", editorIds)
-      : { data: [] };
+      ? await supabase.from("profiles").select("id, display_name, username").in("id", editorIds)
+      : { data: [], error: null };
+  if (editorRows.error) throw editorRows.error;
+  const names = new Map(
+    (editorRows.data ?? []).map((p) => [p.id, p.display_name || p.username || "未知使用者"]),
+  );
 
   return {
-    reviewedAt: formatTaipeiDateTime(node.reviewed_at),
-    title: first.data ? diffText(first.data.title, node.title) : null,
-    content: first.data ? diffText(first.data.content, node.content) : null,
-    editors: (editors ?? []).map((p) => p.display_name || p.username || "未知使用者"),
+    basis: node.reviewed_at ? "reviewed" : "first",
+    reviewedAt: node.reviewed_at ? formatTaipeiDateTime(node.reviewed_at) : null,
+    submittedAt: node.submitted_at ? formatTaipeiDateTime(node.submitted_at) : null,
+    noBaseline: baseline === null,
+    title: baseline ? diffText(baseline.title, target.title) : null,
+    content: baseline ? diffText(baseline.content, target.content) : null,
+    editors: editorIds.map((id) => names.get(id) ?? "未知使用者"),
   };
 }

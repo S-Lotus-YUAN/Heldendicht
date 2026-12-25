@@ -67,7 +67,7 @@ export default async function WorldReviewsPage({
   const [{ data: nodes }, { data: assignmentRequests }] = await Promise.all([
     supabase
       .from("nodes")
-      .select("id, title, slug, node_type, content, is_placeholder, creator_id, created_at, reviewed_at")
+      .select("id, title, slug, node_type, content, is_placeholder, creator_id, created_at, reviewed_at, submitted_at")
       .eq("world_id", world.id)
       .eq("status", "pending")
       .order("created_at", { ascending: true }),
@@ -120,7 +120,6 @@ export default async function WorldReviewsPage({
         content: n.content,
         creatorLabel: creatorLabel(n.creator_id),
         createdAt: n.created_at,
-        reviewedBefore: n.reviewed_at !== null,
       });
     }
   }
