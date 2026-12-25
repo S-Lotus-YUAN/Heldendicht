@@ -461,7 +461,13 @@ export default async function NodeDetailPage({
     name: node.title,
     characterType: isCharacter ? character.character_type : null,
     extraBadges,
-    nodeTypeLabel: `${NODE_TYPE_LABEL[node.node_type]} ・${node.edit_mode === "collaborative" ? "開放共筆" : "僅自己可改"}`,
+    nodeTypeLabel: `${NODE_TYPE_LABEL[node.node_type]} ・${
+      node.edit_mode === "collaborative"
+        ? "開放共筆"
+        : isAssignee && !isCreator
+          ? "指派給你填寫"
+          : "僅自己可改"
+    }`,
     categoryName: category?.name ?? null,
     ownerLabel:
       isCharacter && character.character_type === "pc"
