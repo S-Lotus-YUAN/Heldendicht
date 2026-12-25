@@ -44,8 +44,10 @@ export function EditNodeForm({
 }) {
   // 一般節點(不含角色)一定要選一個分類才能保留/建立(見
   // guard_node_category trigger),不能改回「不掛分類」——角色節點的分類
-  // 本來就是選填的裝飾用途,不受這條限制。
-  const categoryRequired = !isStaff && nodeType !== "character";
+  // 本來就是選填的裝飾用途,不受這條限制。主辦建立、原本就沒有分類的條目
+  // 也不強制,不然被指派填寫的人要先幫它選分類才能儲存內文。
+  const categoryRequired =
+    !isStaff && nodeType !== "character" && (isPlaceholder || currentCategoryId !== null);
   const [state, formAction, pending] = useActionState(
     updateNodeContent,
     undefined,
