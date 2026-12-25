@@ -9,9 +9,12 @@ import type {
   ExportedChapter,
   ExportedNode,
   NodePage,
+  SubmissionPage,
+  SupplementPage,
   WorldPart,
 } from "@/lib/export/data";
-import type { DownloadedFile } from "@/lib/export/markdown";
+import type { ArchiveInput, DownloadedFile } from "@/lib/export/markdown";
+import type { ExportMode } from "@/lib/export/policy";
 
 type Status =
   | { kind: "idle" }
@@ -32,10 +35,12 @@ export function ExportDownload({
   worldSlug,
   total,
   attachmentBytes,
+  mode,
 }: {
   worldSlug: string;
   total: number;
   attachmentBytes: number;
+  mode: ExportMode;
 }) {
   const [withFiles, setWithFiles] = useState(true);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
@@ -59,11 +64,12 @@ export function ExportDownload({
   }
 
   const fetchPart = <T,>(part: string, after: string | null, signal: AbortSignal) =>
-    fetchData<T>(new URLSearchParams({ part, ...(after && { after }) }), signal);
+    fetchData<T>(new URLSearchParams({ part, mode, ...(after && { after }) }), signal);
 
   async function signFiles(refs: FileRef[], signal: AbortSignal) {
     const query = new URLSearchParams([
       ["part", "files"],
+      ["mode", mode],
       ...refs.map((ref) => ["file", fileKey(ref)]),
     ]);
     const { urls } = await fetchData<{ urls: Record<string, string> }>(query, signal);
@@ -94,13 +100,37 @@ export function ExportDownload({
         after = page.next;
       } while (after);
 
+      let own: ArchiveInput["own"];
+      if (mode === "mine") {
+        own = { supplements: [], submissions: [] };
+        setStatus({ kind: "loading", message: "正在讀取補充和投稿…" });
+        do {
+          const page: SupplementPage = await fetchPart<SupplementPage>(
+            "supplements",
+            after,
+            abort.signal,
+          );
+          own.supplements.push(...page.supplements);
+          after = page.next;
+        } while (after);
+        do {
+          const page: SubmissionPage = await fetchPart<SubmissionPage>(
+            "submissions",
+            after,
+            abort.signal,
+          );
+          own.submissions.push(...page.submissions);
+          after = page.next;
+        } while (after);
+      }
+
       setStatus({ kind: "loading", message: "正在打包…" });
       const [{ downloadZip }, { archiveName, buildArchive, planFiles }] = await Promise.all([
         import("client-zip"),
         import("@/lib/export/markdown"),
       ]);
       const exportedAt = new Date();
-      const input = { world, nodes, chapters, exportedAt };
+      const input: ArchiveInput = { world, nodes, chapters, exportedAt, own };
       const planned = withFiles ? planFiles(input) : [];
       const downloaded: DownloadedFile[] = [];
 
@@ -134,7 +164,7 @@ export function ExportDownload({
       const blob = await downloadZip(entries()).blob();
       if (abort.signal.aborted) return;
 
-      const fileName = archiveName(world.world.name, exportedAt);
+      const fileName = archiveName(world.world.name, exportedAt, mode === "mine");
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
@@ -172,7 +202,8 @@ export function ExportDownload({
           包含圖片和附件
           {attachmentBytes > 0 && (
             <span className="text-muted-foreground">
-              (附件約 {formatBytes(attachmentBytes)},另加頭貼、立繪、地圖等圖片)
+              (附件約 {formatBytes(attachmentBytes)},另加頭貼、立繪{mode === "world" && "、地圖"}
+              等圖片)
             </span>
           )}
         </span>

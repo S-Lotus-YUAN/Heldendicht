@@ -251,6 +251,7 @@ Heldendicht 是一個多世界觀(TRPG/世界觀共筆)協作平台:使用者可
 - 資料用登入者自己的 client 讀,RLS 只決定看不看得到;能不能帶走由 `src/lib/export/policy.ts` 判斷,遇到不認得的值一律不收
 - `src/lib/export/query.ts` 逐頁讀到空的一頁為止,任何查詢失敗就整個中止,不給不完整的結果
 - `/export/data` 分頁給資料(`src/lib/export/data.ts`),每一頁都重查成員身分和授權,單頁超過約 3 MB 就提早換頁
+- `?mode=mine` 是「只有我的創作」:`policy.ts` 的 `ExportContext.mode` 決定規則,收自己擁有的條目(任何審核狀態)、自己寫在別人條目上的區塊和附件、自己的副本投稿,以及兩端都是自己條目的關係線
 - 瀏覽器用 `src/lib/export/markdown.ts` 組成 Markdown 和 JSON,再用 `client-zip` 打包;打包前會再清掉指向未收錄條目的參照
 - 圖片和附件:瀏覽器只送「種類:資料列 id」(一次最多 20 個),`src/lib/export/files.ts` 用使用者身分重查並重跑收錄規則,再用 `isOwnedStoragePath()` 核對路徑,通過才簽 10 分鐘網址;`src/lib/export/download.ts` 同時下載 4 個,失敗重新簽名再試一次,還是失敗就列進 `README.md` 和 `manifest.json`
 

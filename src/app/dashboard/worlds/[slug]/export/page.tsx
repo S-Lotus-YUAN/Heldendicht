@@ -9,6 +9,7 @@ import {
   type ExportPreview,
   type NodeGroup,
 } from "@/lib/export/preview";
+import type { ExportMode } from "@/lib/export/policy";
 import { ExportQueryError, loadExportIndex } from "@/lib/export/query";
 import { createClient } from "@/lib/supabase/server";
 import { ExportDownload } from "./ExportDownload";
@@ -20,8 +21,10 @@ const MAX_TITLES = 200;
 
 export default async function WorldExportPage({
   params,
+  searchParams,
 }: PageProps<"/dashboard/worlds/[slug]/export">) {
   const { slug } = await params;
+  const mode: ExportMode = (await searchParams).mode === "mine" ? "mine" : "world";
   const user = await requireUser();
   const supabase = await createClient();
 
@@ -35,7 +38,7 @@ export default async function WorldExportPage({
   let result: Awaited<ReturnType<typeof loadExportIndex>> = null;
   let failed = false;
   try {
-    result = await loadExportIndex(supabase, world, user.id);
+    result = await loadExportIndex(supabase, world, user.id, mode);
   } catch (error) {
     if (!(error instanceof ExportQueryError)) throw error;
     console.error(error);
@@ -57,6 +60,8 @@ export default async function WorldExportPage({
         </p>
       ) : result ? (
         <Preview
+          key={mode}
+          mode={mode}
           preview={summarizeExport(result.index, result.ctx)}
           worldName={world.name}
           worldSlug={world.slug}
@@ -69,25 +74,34 @@ export default async function WorldExportPage({
   );
 }
 
+const MODES: { mode: ExportMode; label: string }[] = [
+  { mode: "world", label: "整個世界觀" },
+  { mode: "mine", label: "只有我的創作" },
+];
+
 function Preview({
+  mode,
   preview,
   worldName,
   worldSlug,
   nodeBase,
 }: {
+  mode: ExportMode;
   preview: ExportPreview;
   worldName: string;
   worldSlug: string;
   nodeBase: string;
 }) {
-  const { sections, attachments, relationships, chapters, submissions } = preview;
+  const { sections, attachments, relationships, chapters, submissions, supplements } = preview;
+  const isMine = mode === "mine";
   const rows: { label: string; included: number; excluded: number; note?: string }[] = [
     { label: "條目", included: preview.includedCount, excluded: preview.excludedCount },
-    { label: "補充區塊", ...sections },
+    { label: "補充區塊", ...sections, included: sections.included + supplements.sections },
     {
       label: "附件",
       ...attachments,
-      note: attachments.included > 0 ? formatBytes(attachments.bytes) : undefined,
+      included: attachments.included + supplements.attachments,
+      note: attachments.bytes > 0 ? formatBytes(attachments.bytes) : undefined,
     },
     { label: "關係線", ...relationships },
     { label: "時間軸章節", ...chapters },
@@ -96,14 +110,33 @@ function Preview({
 
   return (
     <>
-      <p className="mt-2 text-sm text-muted-foreground">
-        這裡列出你匯出「{worldName}」時會帶走的內容。
+      <nav aria-label="匯出範圍" className="mt-4 flex flex-wrap gap-2">
+        {MODES.map((option) => (
+          <Link
+            key={option.mode}
+            href={`/dashboard/worlds/${worldSlug}/export${option.mode === "mine" ? "?mode=mine" : ""}`}
+            aria-current={option.mode === mode ? "page" : undefined}
+            className={`inline-flex min-h-11 items-center rounded-lg border px-4 py-2 text-sm transition ${
+              option.mode === mode
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-border bg-surface hover:bg-muted"
+            }`}
+          >
+            {option.label}
+          </Link>
+        ))}
+      </nav>
+      <p className="mt-4 text-sm text-muted-foreground">
+        {isMine
+          ? `這裡列出你在「${worldName}」寫的內容,包含待審、已駁回的條目和投稿草稿。寫在別人條目上的區塊和附件也會收,但不會收那個條目本身。`
+          : `這裡列出你匯出「${worldName}」時會帶走的內容。`}
       </p>
 
       <ExportDownload
         worldSlug={worldSlug}
         total={preview.includedCount}
         attachmentBytes={attachments.bytes}
+        mode={mode}
       />
 
       <table className="mt-6 w-full text-sm">
@@ -111,7 +144,7 @@ function Preview({
           <tr className="border-b border-border text-left text-muted-foreground">
             <th scope="col" className="py-2 font-medium">內容</th>
             <th scope="col" className="py-2 text-right font-medium">會收錄</th>
-            <th scope="col" className="py-2 text-right font-medium">不收錄</th>
+            {!isMine && <th scope="col" className="py-2 text-right font-medium">不收錄</th>}
           </tr>
         </thead>
         <tbody>
@@ -122,13 +155,17 @@ function Preview({
                 {row.included}
                 {row.note && <span className="ml-1 text-muted-foreground">({row.note})</span>}
               </td>
-              <td className="py-2 text-right text-muted-foreground">{row.excluded}</td>
+              {!isMine && (
+                <td className="py-2 text-right text-muted-foreground">{row.excluded}</td>
+              )}
             </tr>
           ))}
         </tbody>
       </table>
       <p className="mt-2 text-xs text-muted-foreground">
-        只計算你看得到的內容。世界觀設定、規則、分類、地圖、公告和活動,以及頭貼、立繪這類圖片也會一併收錄。
+        {isMine
+          ? "別人加在你條目上的區塊和附件不會收。你條目的頭貼、立繪這類圖片會一併收錄。"
+          : "只計算你看得到的內容。世界觀設定、規則、分類、地圖、公告和活動,以及頭貼、立繪這類圖片也會一併收錄。"}
       </p>
 
       <NodeGroups title="會收錄的條目" groups={preview.included} nodeBase={nodeBase} />

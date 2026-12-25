@@ -1,7 +1,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../supabase/database.types.ts";
 import { unwrapRelation } from "../unwrapRelation.ts";
-import { createExportContext, type ExportContext, type ExportNode, type ExportPart } from "./policy.ts";
+import {
+  createExportContext,
+  type ExportContext,
+  type ExportMode,
+  type ExportNode,
+  type ExportPart,
+} from "./policy.ts";
 
 /** 匯出時任何查詢失敗都要整個中止。缺漏的備份比沒有備份更糟。 */
 export class ExportQueryError extends Error {
@@ -53,6 +59,7 @@ export type ExportIndex = {
     id: string;
     scope: string;
     character_id: string | null;
+    creator_id: string;
     participantIds: string[];
   }[];
   submissions: {
@@ -60,6 +67,7 @@ export type ExportIndex = {
     status: string;
     character_node_id: string | null;
     submitted_by: string | null;
+    updated_by: string | null;
   }[];
 };
 
@@ -70,6 +78,7 @@ export async function loadExportContext(
   supabase: SupabaseClient<Database>,
   world: World,
   userId: string,
+  mode: ExportMode = "world",
 ): Promise<ExportContext | null> {
   const memberships = await fetchAllRows("world_memberships", "id", (after) =>
     supabase
@@ -106,7 +115,7 @@ export async function loadExportContext(
     ),
   ]);
 
-  return createExportContext({ userId, world, memberships, usageGrants, viewGrants });
+  return createExportContext({ userId, world, memberships, usageGrants, viewGrants, mode });
 }
 
 /**
@@ -117,8 +126,9 @@ export async function loadExportIndex(
   supabase: SupabaseClient<Database>,
   world: World,
   userId: string,
+  mode: ExportMode = "world",
 ): Promise<{ ctx: ExportContext; index: ExportIndex } | null> {
-  const ctx = await loadExportContext(supabase, world, userId);
+  const ctx = await loadExportContext(supabase, world, userId, mode);
   if (!ctx) return null;
 
   const [nodes, sections, attachments, relationships, chapters, submissions] =
@@ -164,7 +174,7 @@ export async function loadExportIndex(
       fetchAllRows("story_chapters", "id", (after) =>
         supabase
           .from("story_chapters")
-          .select("id, scope, character_id, participants:story_chapter_participants(character_node_id)")
+          .select("id, scope, character_id, creator_id, participants:story_chapter_participants(character_node_id)")
           .eq("world_id", world.id)
           .gt("id", after ?? FIRST)
           .order("id")
@@ -173,7 +183,7 @@ export async function loadExportIndex(
       fetchAllRows("story_chapter_submissions", "id", (after) =>
         supabase
           .from("story_chapter_submissions")
-          .select("id, chapter_id, status, character_node_id, submitted_by, chapter:story_chapters!inner(world_id)")
+          .select("id, chapter_id, status, character_node_id, submitted_by, updated_by, chapter:story_chapters!inner(world_id)")
           .eq("chapter.world_id", world.id)
           .gt("id", after ?? FIRST)
           .order("id")
@@ -211,6 +221,7 @@ export async function loadExportIndex(
         id: c.id,
         scope: c.scope,
         character_id: c.character_id,
+        creator_id: c.creator_id,
         participantIds: c.participants.map((p) => p.character_node_id),
       })),
       submissions,

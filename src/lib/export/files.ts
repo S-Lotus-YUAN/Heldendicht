@@ -3,7 +3,7 @@ import type { Database } from "../supabase/database.types.ts";
 import { isOwnedStoragePath } from "../storagePath.ts";
 import { unwrapRelation } from "../unwrapRelation.ts";
 import { fileKey, type ExportFileKind, type FileRef } from "./fileRef.ts";
-import { decideNode, shouldIncludePart } from "./policy.ts";
+import { decideNode, isOwnSupplement, shouldIncludePart, type ExportMode } from "./policy.ts";
 import { ExportQueryError, loadExportContext } from "./query.ts";
 
 /** 跟各個上傳功能用的 bucket 一致(lib/attachments.ts、nodeMedia.ts、worldMedia.ts、worldmap.ts)。 */
@@ -32,8 +32,9 @@ export async function resolveExportFiles(
   world: { id: string; is_solo: boolean },
   userId: string,
   refs: FileRef[],
+  mode: ExportMode = "world",
 ): Promise<ResolvedFile[] | null> {
-  const ctx = await loadExportContext(supabase, world, userId);
+  const ctx = await loadExportContext(supabase, world, userId, mode);
   if (!ctx) return null;
 
   const idsOf = (...kinds: ExportFileKind[]) => [
@@ -104,23 +105,25 @@ export async function resolveExportFiles(
           .in("id", nodeIds)
       : none;
   if (nodes.error) throw new ExportQueryError("nodes", nodes.error);
-  const includedNodes = new Map(
-    nodes.data.flatMap((row) => {
+  const allNodes = new Map(
+    nodes.data.map((row) => {
       const character = unwrapRelation(row.characters);
-      const node = { ...row, character, owner_id: character?.owner_id ?? null };
-      return decideNode(node, ctx).included ? [[node.id, node] as const] : [];
+      return [row.id, { ...row, character, owner_id: character?.owner_id ?? null }] as const;
     }),
   );
+  const includedNodes = new Map([...allNodes].filter(([, node]) => decideNode(node, ctx).included));
 
   const candidates: { ref: FileRef; path: string | null; prefix: string }[] = [];
   const add = (kind: ExportFileKind, id: string, path: string | null, prefix: string) =>
     candidates.push({ ref: { kind, id }, path, prefix });
 
-  for (const w of worlds.data) {
+  // 世界觀本身的圖片不是匯出者的創作。
+  const isWorldMode = ctx.mode === "world";
+  for (const w of isWorldMode ? worlds.data : []) {
     add("world_banner", w.id, w.banner_path, `${w.id}/`);
     add("world_icon", w.id, w.icon_path, `${w.id}/`);
   }
-  for (const l of layers.data) add("map_layer", l.id, l.image_path, `${world.id}/`);
+  for (const l of isWorldMode ? layers.data : []) add("map_layer", l.id, l.image_path, `${world.id}/`);
   for (const n of includedNodes.values()) {
     add("node_image", n.id, n.image_path, `${n.id}/`);
     add("node_avatar", n.id, n.character?.avatar_path ?? null, `${n.id}/`);
@@ -132,12 +135,13 @@ export async function resolveExportFiles(
     }
   }
   for (const a of attachments.data) {
-    const node = includedNodes.get(a.node_id);
-    if (node && shouldIncludePart({ ...a, kind: "attachment", author_id: a.uploader_id }, node, ctx)) {
+    const node = allNodes.get(a.node_id);
+    const part = { ...a, kind: "attachment" as const, author_id: a.uploader_id };
+    if (node && (shouldIncludePart(part, node, ctx) || isOwnSupplement(part, node, ctx))) {
       add("node_attachment", a.id, a.storage_path, `${world.id}/${a.node_id}/`);
     }
   }
-  for (const a of announcements.data) {
+  for (const a of isWorldMode ? announcements.data : []) {
     add("announcement_image", a.id, a.storage_path, `${world.id}/${a.announcement_id}/`);
   }
 

@@ -360,3 +360,52 @@ test("選擇只要文字時,沒有任何檔案連結", () => {
   assert.ok(files.every((f) => !f.content.includes("](<../../附件/")));
   assert.ok(files.find((f) => f.path === "README.md")!.content.includes("這次只匯出文字"));
 });
+
+test("只匯出我的創作:補充和投稿各自成檔,不附世界觀介紹", () => {
+  const attachment = {
+    ...file("node_attachment", 31, "png", "插圖.png"),
+    is_image: true,
+    is_spoiler: false,
+    visibility: "public" as const,
+    author: jia,
+  };
+  const input: ArchiveInput = {
+    world: worldPart(),
+    nodes: [node(1, { node_type: "character", status: "pending" })],
+    chapters: [],
+    exportedAt,
+    own: {
+      supplements: [
+        {
+          node_title: "王都/北門",
+          sections: [
+            { title: "傳聞", content: `看圖 {{image:${uuid(31)}}}`, visibility: "staff", is_spoiler: false, order_index: 0 },
+          ],
+          attachments: [attachment],
+        },
+      ],
+      submissions: [
+        { chapter_title: "序章", kind: "character", character_id: uuid(1), status: "draft", content: "草稿內容", updated_at: "2026-12-24T00:00:00Z" },
+        { chapter_title: "序章", kind: "character", character_id: HIDDEN, status: "approved", content: "角色轉手了", updated_at: "2026-12-24T00:00:00Z" },
+      ],
+    },
+  };
+  const downloads = planFiles(input).map((f) => ({ ...f, ok: true }));
+  assert.deepEqual(downloads.map((f) => f.path), ["附件/其他條目的補充/王都_北門/插圖.png"]);
+  const files = new Map(buildArchive(input, downloads).map((f) => [f.path, f.content]));
+
+  const supplement = files.get("其他條目的補充/王都_北門.md")!;
+  assert.ok(supplement.includes("## 傳聞\n\n> 限主辦\n\n看圖 ![插圖.png](<../附件/其他條目的補充/王都_北門/插圖.png>)"));
+  assert.ok(files.get("副本投稿/序章.md")!.includes("> 草稿・角色：[條目1](<../條目/角色/條目1-g-abc1.md>)・2026-12-24 08:00"));
+  assert.ok(files.get("副本投稿/序章-2.md")!.includes("角色轉手了"));
+  assert.ok([...files.values()].every((content) => !content.includes(HIDDEN)));
+
+  for (const path of ["世界觀.md", "data/announcements.json", "data/events.json"]) {
+    assert.ok(!files.has(path), path);
+  }
+  assert.deepEqual(JSON.parse(files.get("data/world.json")!).world, { slug: "w", name: "測試:世界" });
+  const manifest = JSON.parse(files.get("manifest.json")!);
+  assert.equal(manifest.mode, "mine");
+  assert.deepEqual(manifest.counts, { nodes: 1, relationships: 0, chapters: 0, supplements: 1, submissions: 2 });
+  assert.equal(archiveName("世界", exportedAt, true), "世界-我的創作-20261225.zip");
+});

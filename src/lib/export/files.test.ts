@@ -70,12 +70,17 @@ const tables = {
   ],
 };
 
-async function resolve(refs: [ExportFileKind, string][], data: Record<string, Row[]> = tables) {
+async function resolve(
+  refs: [ExportFileKind, string][],
+  data: Record<string, Row[]> = tables,
+  mode: "world" | "mine" = "world",
+) {
   const files = await resolveExportFiles(
     fakeClient(data),
     WORLD,
     "me",
     refs.map(([kind, id]) => ({ kind, id })),
+    mode,
   );
   return files?.map((f) => `${f.bucket}/${f.path}`);
 }
@@ -159,4 +164,33 @@ test("檔案資訊不含路徑,副檔名取自路徑", () => {
   const file = describeFile(ref, `${WORLD.id}/${OPEN}/1-a.pdf`, "設定集.exe", 10);
   assert.deepEqual(file, { ...ref, name: "設定集.exe", ext: "pdf", size: 10 });
   assert.equal(describeFile(ref, null), null);
+});
+
+test("只匯出我的創作:只拿得到自己上傳的", async () => {
+  const mine = {
+    ...tables,
+    nodes: [node(OPEN), node(CLOSED, { creator_id: "me", characters: { owner_id: "me", avatar_path: `${CLOSED}/avatar-1.png`, illustration_path: null } })],
+    node_attachments: [
+      attachment(50, OPEN),
+      attachment(51, OPEN, { uploader_id: "me" }),
+      attachment(52, CLOSED, { uploader_id: "me", visibility: "staff" }),
+      attachment(53, CLOSED),
+    ],
+  };
+  const refs: [ExportFileKind, string][] = [
+    ["world_banner", WORLD.id],
+    ["map_layer", uuid(30)],
+    ["announcement_image", uuid(60)],
+    ["node_avatar", OPEN],
+    ["node_avatar", CLOSED],
+    ["node_attachment", uuid(50)],
+    ["node_attachment", uuid(51)],
+    ["node_attachment", uuid(52)],
+    ["node_attachment", uuid(53)],
+  ];
+  assert.deepEqual(await resolve(refs, mine, "mine"), [
+    `node-media/${CLOSED}/avatar-1.png`,
+    `node-attachments/${WORLD.id}/${OPEN}/51-a.pdf`,
+    `node-attachments/${WORLD.id}/${CLOSED}/52-a.pdf`,
+  ]);
 });

@@ -3,7 +3,16 @@ import { NODE_STATUS_LABEL, NODE_TYPE_LABEL } from "../nodeTypeLabels.ts";
 import { USAGE_PERMISSION_LABEL } from "../nodeUsage.ts";
 import { toTaipeiDatetimeLocalValue } from "../taipeiTime.ts";
 import { formatWorldDate, formatWorldDateRange } from "../worldDate.ts";
-import type { Author, ExportedChapter, ExportedNode, WorldPart } from "./data.ts";
+import type { StoryChapterSubmissionStatus } from "../supabase/database.types.ts";
+import type {
+  Author,
+  ExportedAttachment,
+  ExportedChapter,
+  ExportedNode,
+  ExportedSubmission,
+  ExportedSupplement,
+  WorldPart,
+} from "./data.ts";
 import { fileKey, type ExportFile, type FileRef } from "./fileRef.ts";
 import { createPathAllocator, relativePath, safeName } from "./filename.ts";
 
@@ -15,6 +24,8 @@ export type ArchiveInput = {
   nodes: ExportedNode[];
   chapters: ExportedChapter[];
   exportedAt: Date;
+  /** 只匯出自己的創作時才有,整包匯出沒有這兩項。 */
+  own?: { supplements: ExportedSupplement[]; submissions: ExportedSubmission[] };
 };
 
 /** 要放進 zip 的檔案。 */
@@ -25,6 +36,13 @@ export type DownloadedFile = PlannedFile & { ok: boolean };
 export type ArchiveFile = { path: string; content: string };
 
 const IMAGE_PLACEHOLDER = "（圖片未收錄）";
+
+const SUBMISSION_STATUS_LABEL: Record<StoryChapterSubmissionStatus, string> = {
+  draft: "草稿",
+  pending: "審核中",
+  approved: "已核准",
+  rejected: "已退回",
+};
 
 const taipei = (iso: string) => toTaipeiDatetimeLocalValue(iso).replace("T", " ");
 const taipeiDate = (iso: string) => taipei(iso).slice(0, 10);
@@ -70,6 +88,13 @@ export function removeDanglingReferences(input: ArchiveInput): ArchiveInput {
           )
           .map((s) => ({ ...s, character_id: ifIncluded(s.character_id) })),
       })),
+    own: input.own && {
+      ...input.own,
+      submissions: input.own.submissions.map((s) => ({
+        ...s,
+        character_id: ifIncluded(s.character_id),
+      })),
+    },
   };
 }
 
@@ -77,7 +102,7 @@ export function removeDanglingReferences(input: ArchiveInput): ArchiveInput {
 const fileBaseName = (name: string) => safeName(name.replace(/\.[^.]*$/, ""), "檔案");
 
 /** 決定每個圖片和附件在 zip 裡的位置。 */
-export function planFiles({ world: part, nodes }: ArchiveInput): PlannedFile[] {
+export function planFiles({ world: part, nodes, own }: ArchiveInput): PlannedFile[] {
   const allocate = createPathAllocator();
   const planned: PlannedFile[] = [];
   const add = (folder: string, name: string, file: ExportFile | null) => {
@@ -101,6 +126,10 @@ export function planFiles({ world: part, nodes }: ArchiveInput): PlannedFile[] {
     for (const t of n.timeline) add(folder, `時間軸-${safeName(t.label)}`, t.image);
     for (const a of n.attachments) add(folder, fileBaseName(a.name ?? ""), a);
   }
+  for (const s of own?.supplements ?? []) {
+    const folder = `其他條目的補充/${safeName(s.node_title)}`;
+    for (const a of s.attachments) add(folder, fileBaseName(a.name ?? ""), a);
+  }
   return planned;
 }
 
@@ -110,7 +139,7 @@ export function buildArchive(
   downloads: DownloadedFile[] | null = null,
 ): ArchiveFile[] {
   const input = removeDanglingReferences(raw);
-  const { world: part, exportedAt } = input;
+  const { world: part, exportedAt, own } = input;
   const { world } = part;
   const allocate = createPathAllocator();
   // 固定的檔名先占位,使用者取的標題才不會蓋掉它們。
@@ -206,6 +235,21 @@ export function buildArchive(
     );
   }
 
+  /** 附件清單。作者和條目(或補充)的作者不同時才寫。 */
+  const attachmentList = (from: string, attachments: ExportedAttachment[], author: Author) => {
+    const lines = attachments.flatMap((a) => {
+      const link = fileLink(from, a, a.name ?? "檔案");
+      if (!link) return [];
+      const notes = [
+        a.visibility !== "public" && visibilityLabel(a.visibility, world.is_solo),
+        a.is_spoiler && "防雷",
+        !isSameAuthor(a.author, author) && `作者：${authorName(a.author)}`,
+      ].filter(Boolean);
+      return `- ${link}${notes.length > 0 ? `（${notes.join("・")}）` : ""}`;
+    });
+    return lines.length > 0 && `## 附件\n\n${lines.join("\n")}`;
+  };
+
   const files: ArchiveFile[] = [];
 
   for (const n of nodes) {
@@ -213,16 +257,6 @@ export function buildArchive(
     const links = new Map(n.links.map((l) => [l.text, l.target_id]));
     const images = n.attachments.filter((a) => a.is_image);
     const text = (value: string) => convert(value, path, links, images);
-    const attachments = n.attachments.flatMap((a) => {
-      const link = fileLink(path, a, a.name ?? "檔案");
-      if (!link) return [];
-      const notes = [
-        a.visibility !== "public" && visibilityLabel(a.visibility, world.is_solo),
-        a.is_spoiler && "防雷",
-        !isSameAuthor(a.author, n.author) && `作者：${authorName(a.author)}`,
-      ].filter(Boolean);
-      return `- ${link}${notes.length > 0 ? `（${notes.join("・")}）` : ""}`;
-    });
     const meta = {
       標題: n.title,
       類型: NODE_TYPE_LABEL[n.node_type] ?? n.node_type,
@@ -261,7 +295,7 @@ export function buildArchive(
           partNote([
             s.visibility !== "public" && visibilityLabel(s.visibility, world.is_solo),
             s.is_spoiler && "防雷",
-            !isSameAuthor(s.author, n.author) &&  `作者：${authorName(s.author)}`,
+            !isSameAuthor(s.author, n.author) && `作者：${authorName(s.author)}`,
           ]),
           text(s.content).trim(),
         ]),
@@ -279,7 +313,7 @@ export function buildArchive(
           text(t.content).trim(),
           imageLink(path, t.image, t.label),
         ]),
-        attachments.length > 0 && `## 附件\n\n${attachments.join("\n")}`,
+        attachmentList(path, n.attachments, n.author),
         relationshipsOf.has(n.id) && `## 關係\n\n${relationshipsOf.get(n.id)!.join("\n")}`,
       ]),
     });
@@ -343,8 +377,51 @@ export function buildArchive(
     });
   }
 
+  for (const s of own?.supplements ?? []) {
+    const path = allocate("其他條目的補充", safeName(s.node_title), ".md");
+    files.push({
+      path,
+      content: joinBlocks([
+        `# ${oneLine(s.node_title)}`,
+        "> 這個條目是別人寫的，這裡只有你加上的內容。",
+        ...s.sections.flatMap((section) => [
+          `## ${oneLine(section.title) || "未命名區塊"}`,
+          partNote([
+            section.visibility !== "public" && visibilityLabel(section.visibility, world.is_solo),
+            section.is_spoiler && "防雷",
+          ]),
+          convert(
+            section.content,
+            path,
+            noLinks,
+            s.attachments.filter((a) => a.is_image),
+          ).trim(),
+        ]),
+        attachmentList(path, s.attachments, s.attachments[0]?.author ?? null),
+      ]),
+    });
+  }
+
+  for (const s of own?.submissions ?? []) {
+    const path = allocate("副本投稿", safeName(s.chapter_title), ".md");
+    files.push({
+      path,
+      content: joinBlocks([
+        `# ${oneLine(s.chapter_title)}`,
+        partNote([
+          SUBMISSION_STATUS_LABEL[s.status] ?? s.status,
+          s.kind === "group" && "共同投稿",
+          s.character_id && `角色：${linkTo(path, s.character_id)}`,
+          taipei(s.updated_at),
+        ]),
+        convert(s.content, path, noLinks).trim(),
+      ]),
+    });
+  }
+
   const plain = (value: string | null) => convert(value ?? "", worldPath, noLinks).trim();
-  files.push({
+  // 世界觀的介紹和規則不是匯出者寫的,只匯出自己的創作時不收。
+  if (!own) files.push({
     path: worldPath,
     content: joinBlocks([
       `# ${oneLine(world.name)}`,
@@ -370,17 +447,31 @@ export function buildArchive(
     ]),
   });
 
+  const attachmentJson = (a: ExportedAttachment) => ({
+    name: a.name,
+    is_image: a.is_image,
+    is_spoiler: a.is_spoiler,
+    visibility: a.visibility,
+    author: a.author,
+    size: a.size,
+    file: pathOfFile(a),
+  });
+  const definitions = {
+    categories: part.categories,
+    category_fields: part.category_fields,
+    character_fields: part.character_fields,
+  };
   const data: [string, unknown][] = [
     [
       "world",
-      {
-        world: { ...world, banner: pathOfFile(world.banner), icon: pathOfFile(world.icon) },
-        rules: part.rules,
-        categories: part.categories,
-        category_fields: part.category_fields,
-        character_fields: part.character_fields,
-        section_templates: part.section_templates,
-      },
+      own
+        ? { world: { slug: world.slug, name: world.name }, ...definitions }
+        : {
+            world: { ...world, banner: pathOfFile(world.banner), icon: pathOfFile(world.icon) },
+            rules: part.rules,
+            ...definitions,
+            section_templates: part.section_templates,
+          },
     ],
     ["nodes", nodes.map((n) => ({
         ...n,
@@ -390,15 +481,7 @@ export function buildArchive(
         avatar: pathOfFile(n.avatar),
         illustration: pathOfFile(n.illustration),
         timeline: n.timeline.map((t) => ({ ...t, image: pathOfFile(t.image) })),
-        attachments: n.attachments.map((a) => ({
-          name: a.name,
-          is_image: a.is_image,
-          is_spoiler: a.is_spoiler,
-          visibility: a.visibility,
-          author: a.author,
-          size: a.size,
-          file: pathOfFile(a),
-        })),
+        attachments: n.attachments.map(attachmentJson),
       })),
     ],
     ["relationships", part.relationships],
@@ -410,14 +493,24 @@ export function buildArchive(
         markers: nodes.flatMap((n) => (n.map ? [{ node_id: n.id, ...n.map }] : [])),
       },
     ],
-    [
-      "announcements",
-      part.announcements.map((a) => ({
-        ...a,
-        images: a.images.map((i) => ({ name: i.name, file: pathOfFile(i) })),
-      })),
-    ],
-    ["events", part.events],
+    ...(own
+      ? ([
+          [
+            "supplements",
+            own.supplements.map((s) => ({ ...s, attachments: s.attachments.map(attachmentJson) })),
+          ],
+          ["submissions", own.submissions],
+        ] satisfies [string, unknown][])
+      : ([
+          [
+            "announcements",
+            part.announcements.map((a) => ({
+              ...a,
+              images: a.images.map((i) => ({ name: i.name, file: pathOfFile(i) })),
+            })),
+          ],
+          ["events", part.events],
+        ] satisfies [string, unknown][])),
   ];
   for (const [name, value] of data) files.push({ path: `data/${name}.json`, content: json(value) });
 
@@ -425,8 +518,9 @@ export function buildArchive(
     nodes: nodes.length,
     relationships: part.relationships.length,
     chapters: chapters.length,
-    announcements: part.announcements.length,
-    events: part.events.length,
+    ...(own
+      ? { supplements: own.supplements.length, submissions: own.submissions.length }
+      : { announcements: part.announcements.length, events: part.events.length }),
   };
   const downloaded = (downloads ?? []).filter((f) => f.ok).map((f) => f.path);
   const missing = (downloads ?? []).filter((f) => !f.ok).map((f) => f.path);
@@ -436,14 +530,18 @@ export function buildArchive(
     {
       path: readmePath,
       content: joinBlocks([
-        `# ${oneLine(world.name)}（匯出）`,
+        `# ${oneLine(world.name)}（${own ? "我的創作" : "匯出"}）`,
         `匯出時間：${taipei(exportedIso)}（台灣時間）`,
         [
           `- 條目：${counts.nodes}`,
           `- 關係線：${counts.relationships}`,
           `- 時間軸章節：${counts.chapters}`,
-          `- 公告：${counts.announcements}`,
-          `- 活動：${counts.events}`,
+          ...(own
+            ? [
+                `- 寫在別人條目上的補充：${own.supplements.length}`,
+                `- 副本投稿：${own.submissions.length}`,
+              ]
+            : [`- 公告：${part.announcements.length}`, `- 活動：${part.events.length}`]),
           downloads && `- 圖片和附件：${downloaded.length}`,
         ]
           .filter(Boolean)
@@ -453,20 +551,24 @@ export function buildArchive(
         missing.length > 0 &&
           `下面的檔案下載失敗，這個 zip 裡沒有。可以再匯出一次。\n\n${missing.map((p) => `- ${p}`).join("\n")}`,
         "## 怎麼看",
-        "- `世界觀.md`、`條目`、`時間軸`、`公告` 是給人看的 Markdown。\n- `data` 是給程式讀的 JSON，內容相同。",
+        `- ${own ? "`條目`、`其他條目的補充`、`時間軸`、`副本投稿`" : "`世界觀.md`、`條目`、`時間軸`、`公告`"} 是給人看的 Markdown。\n- \`data\` 是給程式讀的 JSON，內容相同。`,
+        own &&
+          "這裡只有你自己寫的內容，待審、已駁回和草稿也都收了，並標明狀態。別人加在你條目上的區塊和附件、還有你現在看不到的條目上的補充，都沒有收。",
         part.excluded.length > 0 && "## 沒有收錄的條目",
         part.excluded.length > 0 &&
           part.excluded.map((e) => `- ${e.label}：${e.count}`).join("\n"),
         "## 授權",
-        "每個條目的著作權仍屬於各自的作者，檔案開頭寫了作者和授權。匯出之後，作者可能會收回授權，使用前請再確認。",
-        "標示「限主辦」、「限指定玩家」或「防雷」的內容，轉給別人之前請先拿掉。",
+        own
+          ? "這些內容的著作權屬於你。關係線的說明可能是別人寫的。"
+          : "每個條目的著作權仍屬於各自的作者，檔案開頭寫了作者和授權。匯出之後，作者可能會收回授權，使用前請再確認。",
+        !own && "標示「限主辦」、「限指定玩家」或「防雷」的內容，轉給別人之前請先拿掉。",
       ]),
     },
     {
       path: manifestPath,
       content: json({
         format: EXPORT_FORMAT,
-        mode: "world",
+        mode: own ? "mine" : "world",
         exported_at: exportedIso,
         world: { slug: world.slug, name: world.name },
         counts,
@@ -487,6 +589,6 @@ function partNote(notes: (string | false | null)[]): string | null {
 }
 
 /** 世界觀名稱-20261224.zip,日期是台灣時間。 */
-export function archiveName(worldName: string, exportedAt: Date): string {
-  return `${safeName(worldName, "世界觀")}-${taipeiDate(exportedAt.toISOString()).replaceAll("-", "")}.zip`;
+export function archiveName(worldName: string, exportedAt: Date, isOwn = false): string {
+  return `${safeName(worldName, "世界觀")}${isOwn ? "-我的創作" : ""}-${taipeiDate(exportedAt.toISOString()).replaceAll("-", "")}.zip`;
 }

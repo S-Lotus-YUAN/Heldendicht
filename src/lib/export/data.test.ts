@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   loadChapterPage,
   loadNodePage,
+  loadSubmissionPage,
+  loadSupplementPage,
   loadWorldPart,
   NODES_PER_PAGE,
   takeWithinBytes,
@@ -47,7 +49,7 @@ async function allNodes(client: ReturnType<typeof fakeClient>, maxBytes?: number
   let after: string | null = null;
   let pages = 0;
   do {
-    const page = await loadNodePage(client, WORLD, "me", after, maxBytes);
+    const page = await loadNodePage(client, WORLD, "me", after, "world", maxBytes);
     assert.ok(page);
     nodes.push(...page.nodes);
     after = page.next;
@@ -158,3 +160,59 @@ for (const table of ["nodes", "node_sections", "wikilinks", "profiles", "world_m
     await assert.rejects(loadNodePage(client, WORLD, "me", null), ExportQueryError);
   });
 }
+
+test("只匯出我的創作:別人寫的內容一律不出現", async () => {
+  const section = { title: "區塊", visibility: "public", is_spoiler: false, order_index: 0 };
+  const tables = {
+    world_memberships: [{ ...member, role: "admin" }],
+    worlds: [
+      { id: "w", slug: "w", name: "世界", owner_id: "jia", description: "別人的介紹", banner_path: "w/banner-1.png", icon_path: null },
+    ],
+    world_rule_fields: [{ id: uuid(80), label: "規則", content: "別人的規則", order_index: 0 }],
+    world_announcements: [
+      { id: uuid(81), title: "公告", content: "別人的公告", author_id: "jia", created_at: "2026-01-01" },
+    ],
+    nodes: [
+      node(1, { creator_id: "me", status: "pending", content: "我的條目" }),
+      node(2, { title: "別人的條目標題", content: "別人的內文" }),
+      node(3, { title: "沒補充過的標題", content: "別人的內文" }),
+    ],
+    profiles,
+    node_sections: [
+      { ...section, id: uuid(11), node_id: uuid(1), content: "我的區塊", created_by: "me" },
+      { ...section, id: uuid(12), node_id: uuid(1), content: "別人加的區塊", created_by: "jia" },
+      { ...section, id: uuid(13), node_id: uuid(2), content: "我的補充", created_by: "me" },
+      { ...section, id: uuid(14), node_id: uuid(2), content: "別人的區塊", created_by: "jia" },
+    ],
+    story_chapters: [
+      { id: uuid(50), title: "序章", scope: "official", character_id: null, creator_id: "jia", description: "別人的章節", order_index: 0, participants: [] },
+    ],
+    story_chapter_submissions: [
+      { id: uuid(70), chapter: { title: "序章" }, character_node_id: null, status: "draft", submitted_by: null, updated_by: "me", content: "我的草稿", updated_at: "2026-01-01" },
+      { id: uuid(71), chapter: { title: "序章" }, character_node_id: null, status: "approved", submitted_by: "jia", updated_by: "me", content: "別人的投稿", updated_at: "2026-01-01" },
+    ],
+  };
+  const client = fakeClient(tables);
+  const nodes = await loadNodePage(client, WORLD, "me", null, "mine");
+  const supplements = await loadSupplementPage(client, WORLD, "me", null);
+  const submissions = await loadSubmissionPage(client, WORLD, "me", null);
+  const all = JSON.stringify([
+    await loadWorldPart(client, WORLD, "me", "mine"),
+    nodes,
+    await loadChapterPage(client, WORLD, "me", null, "mine"),
+    supplements?.supplements,
+    submissions,
+  ]);
+
+  for (const text of ["我的條目", "我的區塊", "我的補充", "我的草稿", "別人的條目標題"]) {
+    assert.ok(all.includes(text), text);
+  }
+  for (const text of ["別人的內文", "別人加的區塊", "別人的區塊", "別人的投稿", "別人的章節", "別人的介紹", "別人的規則", "別人的公告", "沒補充過的標題", "banner-1", uuid(2)]) {
+    // 欄位名稱不算,只看內容;補充過的條目也不留 id。
+    assert.ok(!all.replace(/"next":"[^"]*"/g, "").includes(text), text);
+  }
+  const last = supplements?.next ?? null;
+  assert.deepEqual(await loadSupplementPage(client, WORLD, "me", last), { supplements: [], next: null });
+  assert.equal(await loadSupplementPage(client, WORLD, "outsider", null), null);
+  assert.equal(await loadSubmissionPage(client, WORLD, "outsider", null), null);
+});
