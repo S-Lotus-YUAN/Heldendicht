@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ExportStoppedError, downloadFiles } from "@/lib/export/download";
 import { fileKey, type FileRef } from "@/lib/export/fileRef";
 import { formatBytes } from "@/lib/export/preview";
@@ -24,6 +24,18 @@ type Status =
 
 /** 超過這個大小就提醒用電腦下載,手機不一定有足夠的記憶體打包。 */
 const LARGE_BYTES = 200 * 1024 * 1024;
+/** 手機(觸控為主、沒有滑鼠)的提醒門檻比較低。 */
+const LARGE_BYTES_PHONE = 50 * 1024 * 1024;
+
+function coarsePointer() {
+  return window.matchMedia("(pointer: coarse)").matches;
+}
+
+function subscribeCoarsePointer(onChange: () => void) {
+  const query = window.matchMedia("(pointer: coarse)");
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
 
 class DownloadError extends Error {}
 
@@ -43,6 +55,9 @@ export function ExportDownload({
   mode: ExportMode;
 }) {
   const [withFiles, setWithFiles] = useState(true);
+  // 伺服器端先當成桌機,瀏覽器再依觸控裝置切換,避免畫面不一致。
+  const isPhone = useSyncExternalStore(subscribeCoarsePointer, () => coarsePointer(), () => false);
+  const largeBytes = isPhone ? LARGE_BYTES_PHONE : LARGE_BYTES;
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
@@ -208,7 +223,7 @@ export function ExportDownload({
           )}
         </span>
       </label>
-      {withFiles && attachmentBytes > LARGE_BYTES && (
+      {withFiles && attachmentBytes > largeBytes && (
         <p className="mb-3 text-sm text-muted-foreground">檔案比較大,建議用電腦下載。</p>
       )}
       <div className="flex flex-wrap items-center gap-3">
