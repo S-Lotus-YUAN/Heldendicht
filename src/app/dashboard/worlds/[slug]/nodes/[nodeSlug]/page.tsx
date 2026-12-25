@@ -16,10 +16,16 @@ import { VisibilityControl } from "@/components/VisibilityControl";
 import { visibilityOptions, type ContentVisibility } from "@/lib/contentVisibility";
 import { fetchNodeVisibility } from "@/lib/contentVisibilityQuery";
 import { deriveNodeUsage } from "@/lib/nodeUsage";
-import { deriveWorldType, membersCanEditNonCharacterNode } from "@/lib/worldType";
+import {
+  assigneeCanEditContent,
+  deriveWorldType,
+  membersCanEditNonCharacterNode,
+} from "@/lib/worldType";
+import { fetchNodeAssignments } from "@/lib/nodeAssignmentQuery";
 import { WikiLinkContent } from "./WikiLinkContent";
 import { AttachmentsSection, type AttachmentItem } from "./AttachmentsSection";
 import { NodeStagePanel } from "./NodeStagePanel";
+import { NodeAssignmentPanel } from "./NodeAssignmentPanel";
 import { CharacterPersonaForm } from "./CharacterPersonaForm";
 import { CharacterFieldsForm, CharacterFieldsDisplay } from "./CharacterFieldsForm";
 import { CategoryFieldsForm, CategoryFieldsDisplay } from "./CategoryFieldsForm";
@@ -98,6 +104,9 @@ export default async function NodeDetailPage({
     .maybeSingle();
   const changeRequest = requestRow?.change_request ?? null;
   const nodeVisibility = await fetchNodeVisibility(supabase, node.id, true);
+  const assignments = world.is_solo
+    ? null
+    : await fetchNodeAssignments(supabase, node.id, user.id);
 
   const character = unwrapRelation(node.characters);
   const characterOwner = character?.owner_id
@@ -273,15 +282,19 @@ export default async function NodeDetailPage({
     !isStaff &&
     node.node_type !== "character" &&
     !membersCanEditNonCharacterNode(world, node, user.id);
+  const isAssignee = assignments?.isAssignee ?? false;
+  const assignedByStaff = assignments?.assignedByStaff ?? false;
   const canEdit =
-    !memberLocked &&
-    (isCreator ||
-      (node.edit_mode === "collaborative" && Boolean(isMember)) ||
-      (Boolean(isStaff) && Boolean(creatorIsStaff)));
-  // 佔位條目只有建立者與主辦/編輯能轉換成角色,資料庫也有同樣的防護
-  // (guard_character_node)。Paro 的建立者雖然不能補完其他類型,還是可以轉換。
-  const canConvert = node.is_placeholder && (isCreator || Boolean(isStaff));
-  const canConvertOnly = memberLocked && canConvert;
+    (!memberLocked &&
+      (isCreator ||
+        (node.edit_mode === "collaborative" && Boolean(isMember)) ||
+        (Boolean(isStaff) && Boolean(creatorIsStaff)))) ||
+    (isAssignee && (Boolean(isStaff) || assigneeCanEditContent(world, node, assignedByStaff)));
+  // 佔位條目只有建立者、主辦/編輯與被指派的人能轉換成角色,資料庫也有同樣的
+  // 防護(guard_character_node、guard_node_ownership)。Paro 的建立者雖然不能
+  // 補完其他類型,還是可以轉換。
+  const canConvert = node.is_placeholder && (isCreator || Boolean(isStaff) || isAssignee);
+  const canConvertOnly = !canEdit && canConvert;
 
   const ownsNode = isCreator || character?.owner_id === user.id;
   function partAccess(id: string) {
@@ -555,7 +568,7 @@ export default async function NodeDetailPage({
             />
           )}
 
-          {(isCreator || isStaff) && changeRequest && (
+          {(isCreator || isStaff || isAssignee) && changeRequest && (
             <div className="mt-4 rounded-lg border border-danger bg-surface p-3 text-sm">
               <p className="font-medium text-danger">
                 {changeRequest === "modify"
@@ -563,10 +576,10 @@ export default async function NodeDetailPage({
                   : "主辦/編輯要求刪除這個條目"}
               </p>
               <p className="mt-1 text-muted-foreground">
-                目前只有建立者和主辦/編輯看得到。
+                目前只有建立者、主辦/編輯和被指派填寫的人看得到。
                 {changeRequest === "modify" && "改完並儲存後,按「重新送審」,主辦確認後才會公開。"}
               </p>
-              {isCreator && changeRequest === "modify" && (
+              {(isCreator || isAssignee) && changeRequest === "modify" && (
                 <form action={resubmitNode.bind(null, node.id, world.slug, node.slug)}>
                   <button className="mt-2 rounded-lg bg-primary px-3 py-1.5 text-primary-foreground hover:bg-primary-hover">
                     重新送審
@@ -576,7 +589,7 @@ export default async function NodeDetailPage({
             </div>
           )}
 
-          {(isCreator || isStaff) && node.review_note && (
+          {(isCreator || isStaff || isAssignee) && node.review_note && (
             <p className="mt-4 rounded-lg border border-border bg-surface p-3 text-sm">
               <span className="font-medium">審核意見:</span> {node.review_note}
             </p>
@@ -591,6 +604,25 @@ export default async function NodeDetailPage({
               existingNote={node.review_note}
               isPlaceholder={node.is_placeholder}
               canRequestChange={canRequestChange}
+            />
+          )}
+
+          {assignments && (
+            <NodeAssignmentPanel
+              target={{ nodeId: node.id, worldSlug: world.slug, nodeSlug: node.slug }}
+              assignments={assignments}
+              isStaff={Boolean(isStaff)}
+              // 角色不開放申請。待撰寫的條目就算能編輯,也要被指派才能轉換成角色。
+              canRequest={
+                Boolean(isMember) &&
+                node.node_type !== "character" &&
+                node.status !== "rejected" &&
+                (node.is_placeholder || !canEdit)
+              }
+              isPlaceholder={node.is_placeholder}
+              convertOnly={
+                !isStaff && !assigneeCanEditContent(world, node, false)
+              }
             />
           )}
 
@@ -683,7 +715,7 @@ export default async function NodeDetailPage({
                 canCreateItems={
                   Boolean(isStaff) ||
                   (deriveWorldType(world) === "paro"
-                    ? world.unofficial_auto_publish
+                    ? world.unofficial_auto_publish || assignedByStaff
                     : world.member_items_open)
                 }
               />

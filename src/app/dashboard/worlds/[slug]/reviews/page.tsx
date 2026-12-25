@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/dal";
 import { createClient } from "@/lib/supabase/server";
 import { NODE_TYPE_LABEL } from "@/lib/nodeTypeLabels";
+import { unwrapRelation } from "@/lib/unwrapRelation";
 import { ReviewQueueList, type ReviewQueueNode, type StubQueueNode } from "./ReviewQueueList";
 
 export async function generateMetadata({
@@ -63,12 +64,23 @@ export default async function WorldReviewsPage({
     );
   }
 
-  const { data: nodes } = await supabase
-    .from("nodes")
-    .select("id, title, slug, node_type, content, is_placeholder, creator_id, created_at")
-    .eq("world_id", world.id)
-    .eq("status", "pending")
-    .order("created_at", { ascending: true });
+  const [{ data: nodes }, { data: assignmentRequests }] = await Promise.all([
+    supabase
+      .from("nodes")
+      .select("id, title, slug, node_type, content, is_placeholder, creator_id, created_at")
+      .eq("world_id", world.id)
+      .eq("status", "pending")
+      .order("created_at", { ascending: true }),
+    // 資料庫還沒有指派功能時查詢會失敗,data 是 null,這一段就不顯示。
+    supabase
+      .from("node_assignments")
+      .select(
+        "id, node:nodes(title, slug), profiles!node_assignments_user_id_fkey(display_name, username)",
+      )
+      .eq("world_id", world.id)
+      .eq("status", "requested")
+      .order("created_at", { ascending: true }),
+  ]);
 
   const allNodes = nodes ?? [];
   // nodes.creator_id 沒有宣告外鍵(PostgREST 沒辦法直接 embed join),
@@ -124,6 +136,30 @@ export default async function WorldReviewsPage({
       <p className="mt-1 text-sm text-muted-foreground">
         列出所有未正式過審的條目,可以預覽內容並個別或批次核准/駁回。
       </p>
+
+      {assignmentRequests && assignmentRequests.length > 0 && (
+        <section className="mt-6 rounded-lg border border-border bg-surface p-4 text-sm">
+          <h2 className="font-medium">填寫申請</h2>
+          <ul className="mt-2 flex flex-col gap-1">
+            {assignmentRequests.map((r) => {
+              const node = unwrapRelation(r.node);
+              const applicant = unwrapRelation(r.profiles);
+              if (!node) return null;
+              return (
+                <li key={r.id}>
+                  {applicant?.display_name || applicant?.username || "未知使用者"} 申請填寫{" "}
+                  <Link
+                    href={`/dashboard/worlds/${world.slug}/nodes/${node.slug}`}
+                    className="underline"
+                  >
+                    {node.title}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       <ReviewQueueList worldSlug={world.slug} nodes={reviewNodes} stubNodes={stubNodes} />
     </div>

@@ -137,7 +137,7 @@ Heldendicht 是一個多世界觀(TRPG/世界觀共筆)協作平台:使用者可
 | `is_world_member/staff/admin(world_id)` | 是否為成員/staff/admin |
 | `world_is_public(world_id)` | 世界觀是否公開 |
 | `can_view_world_content(world_id)` | 內容可見度總閘門:公開世界觀 OR 成員 OR site_admin |
-| `can_edit_node(node_id)` | 共用的「能不能編輯這個節點」邏輯——staff/site_admin、建立者本人、或(collaborative 模式下的世界觀成員);被附件/區塊/時間軸/欄位值等一大票子資源複用 |
+| `can_edit_node(node_id)` | 共用的「能不能編輯這個節點」邏輯——staff/site_admin、建立者本人、(collaborative 模式下的世界觀成員)、或被指派填寫的人;被附件/區塊/時間軸/欄位值等一大票子資源複用 |
 | `owns_character(node_id)` | 是否擁有這隻角色(給角色個人時間軸用) |
 | `creator_is_world_staff(creator_id, world_id)` | 節點的「建立者」是不是 staff(不是呼叫者)——決定 staff 能不能直接改動另一個 staff 建的節點 |
 | `is_message_group_member(group_id)` | 是否為該訊息群組的成員,群組相關四張表的 RLS 共用 |
@@ -248,3 +248,13 @@ Heldendicht 是一個多世界觀(TRPG/世界觀共筆)協作平台:使用者可
 ## 劇情階段(分批開放)
 
 `story_stages` + `story_stage_items`(SQL 與 schema 一樣不在本 repo)。主辦/編輯把自己的內容直接排進階段;別人寫的內容只能送請求,作者同意後才算數。排入的內容改成「限主辦」,開放時 `stage_unlock` 在同一筆交易改成指定的可見範圍。清單只能透過 `stage_add_item` / `stage_respond_item` / `stage_remove_item` / `stage_unlock` 寫入,玩家讀不到階段名稱。三支可見範圍防護多認一個例外:`story_stage_releasing()`。資料庫還沒執行 SQL 時,畫面上相關功能自動隱藏。
+
+## 條目的指派與申請填寫
+
+`node_assignments`(`requested` / `active`)讓沒有權限的成員填寫單一條目,只能透過 `assign_node` / `request_node_assignment` / `respond_node_assignment` / `remove_node_assignment` 寫入。
+
+- 能指派、同意申請:條目的建立者(角色含擁有者)與主辦/編輯。成員寫好、沒開放共筆的條目只有作者能決定。角色不開放申請。
+- 被指派的人能編輯內容、欄位、區塊、附件,不能改可見範圍、授權、審核狀態,也不能刪除條目。看不到的區塊與附件還是看不到;條目本身看不到時指派不生效。
+- 一般成員給的指派不會超過他自己的權限:Paro 鎖住的條目,只有主辦/編輯指派的人能編輯(`is_node_assignee(node_id, true)`,前端對應 `assigneeCanEditContent()`)。
+- 被指派的人把佔位條目轉成角色後會成為建立者,其他指派與申請一併結束。
+- 資料庫還沒執行 SQL 時,`fetchNodeAssignments()` 回傳 null,畫面自動隱藏。

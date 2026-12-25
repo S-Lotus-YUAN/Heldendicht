@@ -136,6 +136,7 @@ export default async function PublicNodeDetailPage({
     { data: isMember },
     { data: creatorIsStaff },
     { data: myUsageGrant },
+    { data: isAssignee },
   ] = await Promise.all([
     supabase
       .from("wikilinks")
@@ -211,7 +212,7 @@ export default async function PublicNodeDetailPage({
       .eq("world_id", world.id)
       .or(`node_a_id.eq.${filterUuid(node.id)},node_b_id.eq.${filterUuid(node.id)}`)
       .order("created_at", { ascending: false }),
-    // 這三個權限 RPC 只給「切換到可編輯頁面」連結用,訪客不需要——未登入
+    // 這幾個權限 RPC 只給「切換到可編輯頁面」連結用,訪客不需要——未登入
     // 時完全不用打這幾支 RPC,公開頁面大多數流量都是訪客,省幾次查詢。
     user
       ? supabase.rpc("is_world_staff", { p_world_id: world.id })
@@ -233,19 +234,24 @@ export default async function PublicNodeDetailPage({
           .eq("user_id", user.id)
           .maybeSingle()
       : Promise.resolve({ data: null }),
+    // 資料庫還沒有指派功能時查詢會失敗,data 是 null,等於沒有被指派。
+    user
+      ? supabase.rpc("is_node_assignee", { p_node_id: node.id })
+      : Promise.resolve({ data: null }),
   ]);
 
   // 跟後台頁面(dashboard/.../nodes/[nodeSlug]/page.tsx)同一套判斷——
   // 只是這裡純粹用來決定要不要顯示「切換到可編輯頁面」連結,不是這個
   // 頁面本身的寫入權限邊界(公開頁面本來就不含任何編輯操作)。
   const canEdit =
-    Boolean(user) &&
-    (Boolean(isStaff) ||
-      node.node_type === "character" ||
-      membersCanEditNonCharacterNode(world, node, user?.id)) &&
-    (node.creator_id === user?.id ||
-      (node.edit_mode === "collaborative" && Boolean(isMember)) ||
-      (Boolean(isStaff) && Boolean(creatorIsStaff)));
+    Boolean(isAssignee) ||
+    (Boolean(user) &&
+      (Boolean(isStaff) ||
+        node.node_type === "character" ||
+        membersCanEditNonCharacterNode(world, node, user?.id)) &&
+      (node.creator_id === user?.id ||
+        (node.edit_mode === "collaborative" && Boolean(isMember)) ||
+        (Boolean(isStaff) && Boolean(creatorIsStaff))));
 
   const valueByFieldId = new Map(
     (characterFieldValues ?? []).map((v) => [v.field_id, v.value]),
