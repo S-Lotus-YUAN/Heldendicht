@@ -259,6 +259,12 @@ Heldendicht 是一個多世界觀(TRPG/世界觀共筆)協作平台:使用者可
 
 `story_stages` + `story_stage_items`(SQL 與 schema 一樣不在本 repo)。主辦/編輯把自己的內容直接排進階段;別人寫的內容只能送請求,作者同意後才算數。排入的內容改成「限主辦」,開放時 `stage_unlock` 在同一筆交易改成指定的可見範圍。清單只能透過 `stage_add_item` / `stage_respond_item` / `stage_remove_item` / `stage_unlock` 寫入,玩家讀不到階段名稱。三支可見範圍防護多認一個例外:`story_stage_releasing()`。資料庫還沒執行 SQL 時,畫面上相關功能自動隱藏。
 
+## 重新送審與更動對比
+
+被駁回或要求修改的條目,建立者、被指派的人與補完的人改完可以按「重新送審」(`resubmitNode()`,資料庫由 `guard_node_review_fields()` 把關);要求刪除的不行。
+
+審核端在條目頁和審核佇列看得到「上次審核後的更動」(`src/lib/reviewChanges.ts`):`node_revisions` 存的是每次修改前的標題和內文,`reviewed_at` 之後的第一筆就是審核當下的內容,再用 `src/lib/textDiff.ts` 逐行、逐詞比對。分類、欄位、區塊和附件沒有版本紀錄,不在對比範圍。
+
 ## 條目的指派與申請填寫
 
 `node_assignments`(`requested` / `active`)讓沒有權限的成員填寫單一條目,只能透過 `assign_node` / `request_node_assignment` / `respond_node_assignment` / `remove_node_assignment` 寫入。

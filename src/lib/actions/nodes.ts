@@ -12,6 +12,7 @@ import { NODE_MEDIA_BUCKET } from "@/lib/nodeMedia";
 import { NODE_ATTACHMENTS_BUCKET } from "@/lib/attachments";
 import { unwrapRelation } from "@/lib/unwrapRelation";
 import { parseVisibility } from "@/lib/contentVisibility";
+import { fetchReviewChanges, type ReviewChanges } from "@/lib/reviewChanges";
 
 export type NodeFormState =
   | { error: string }
@@ -334,7 +335,28 @@ export async function requestNodeChange(
   revalidatePath(`/dashboard/worlds/${worldSlug}/reviews`);
 }
 
-/** 建立者改完「要求修改」的條目後重新送審,等主辦/編輯確認才公開。 */
+/** 審核佇列展開「跟上次審核比對」時才讀,不用一次載入所有待審條目的舊版本。 */
+export async function getReviewChanges(nodeId: string): Promise<ReviewChanges | { error: string }> {
+  await requireUser();
+  const failed = { error: "讀不到修改紀錄,請稍後再試" };
+  if (!z.uuid().safeParse(nodeId).success) return failed;
+  const supabase = await createClient();
+  const { data: node } = await supabase
+    .from("nodes")
+    .select("id, world_id, title, content, reviewed_at")
+    .eq("id", nodeId)
+    .maybeSingle();
+  if (!node) return failed;
+  const { data: isStaff } = await supabase.rpc("is_world_staff", { p_world_id: node.world_id });
+  if (!isStaff) return { error: "只有主辦/編輯可以比對更動" };
+  try {
+    return (await fetchReviewChanges(supabase, node)) ?? { error: "這個條目還沒審核過" };
+  } catch {
+    return failed;
+  }
+}
+
+/** 建立者或負責填寫的人改完被駁回、要求修改的條目後重新送審,等主辦/編輯確認才公開。 */
 export async function resubmitNode(
   nodeId: string,
   worldSlug: string,
