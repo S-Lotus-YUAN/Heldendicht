@@ -343,7 +343,7 @@ export async function getReviewChanges(nodeId: string): Promise<ReviewChanges | 
   const supabase = await createClient();
   const { data: node } = await supabase
     .from("nodes")
-    .select("id, world_id, title, content, reviewed_at")
+    .select("id, world_id, title, content, reviewed_at, submitted_at")
     .eq("id", nodeId)
     .maybeSingle();
   if (!node) return failed;
