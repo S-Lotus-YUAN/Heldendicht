@@ -242,7 +242,7 @@ export default async function WorldDashboardPage({
         世界地圖
       </Link>
       <Link href={`/dashboard/worlds/${world.slug}/export`} className="hover:underline">
-        匯出預覽
+        匯出世界觀
       </Link>
     </>
   );
@@ -320,7 +320,7 @@ export default async function WorldDashboardPage({
             href={`/dashboard/worlds/${world.slug}/export`}
             className="flex min-h-11 items-center text-sm text-muted-foreground hover:underline"
           >
-            匯出預覽
+            匯出世界觀
           </Link>
         </div>
       </div>
