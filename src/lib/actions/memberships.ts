@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import * as z from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/dal";
+import { DUTY_NOTE_MAX_LENGTH } from "@/lib/dutyNote";
 
 export type MembershipFormState =
   | { error: string }
@@ -153,6 +154,31 @@ export async function updateMemberRole(
   }
 
   revalidatePath(`/dashboard/worlds/${worldSlug}/members`);
+}
+
+/** 更新主辦/編輯的分工說明。權限交給 memberships_update_admin policy。 */
+export async function updateMemberDutyNote(
+  membershipId: string,
+  worldSlug: string,
+  note: string,
+): Promise<{ error: string } | undefined> {
+  await requireUser();
+  const parsed = z.string().trim().max(DUTY_NOTE_MAX_LENGTH).safeParse(note);
+  if (!parsed.success) {
+    return { error: `分工最多 ${DUTY_NOTE_MAX_LENGTH} 個字` };
+  }
+
+  const supabase = await createClient();
+  const { error, count } = await supabase
+    .from("world_memberships")
+    .update({ duty_note: parsed.data || null }, { count: "exact" })
+    .eq("id", membershipId);
+  if (error || count === 0) {
+    return { error: "你沒有權限修改分工,或儲存失敗" };
+  }
+
+  revalidatePath(`/dashboard/worlds/${worldSlug}/members`);
+  return undefined;
 }
 
 /** 移除成員。權限交給 memberships_delete_self_or_admin policy(本人退出,或世界觀 admin 踢人)。 */

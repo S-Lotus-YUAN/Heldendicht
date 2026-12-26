@@ -401,6 +401,7 @@ export type Database = {
           role: WorldRole;
           status: MembershipStatus;
           joined_at: string;
+          duty_note: string | null;
         };
         Insert: Partial<
           Database["public"]["Tables"]["world_memberships"]["Row"]
@@ -2114,6 +2115,16 @@ export type Database = {
           icon_path: string | null;
           is_owner: boolean;
           viewer_can_view: boolean;
+        }[];
+      };
+      world_team: {
+        Args: { p_world_id: string };
+        Returns: {
+          user_id: string;
+          display_name: string | null;
+          username: string | null;
+          role: WorldRole;
+          duty_note: string | null;
         }[];
       };
       staff_review_summary: {

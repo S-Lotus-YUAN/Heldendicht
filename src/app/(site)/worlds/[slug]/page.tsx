@@ -7,6 +7,7 @@ import { getWorldMediaSignedUrl, getWorldOgImageUrl } from "@/lib/worldMedia";
 import { getWorldMapSignedUrl } from "@/lib/worldmap";
 import { WorldHero } from "@/app/dashboard/worlds/[slug]/WorldHero";
 import { WorldStatCards } from "@/app/dashboard/worlds/[slug]/WorldStatCards";
+import { WorldTeam } from "@/components/WorldTeam";
 import { WorldMainTabs } from "@/components/WorldMainTabs";
 import { Badge } from "@/components/Badge";
 import { EmptyState } from "@/components/EmptyState";
@@ -96,6 +97,7 @@ export default async function WorldPage({
     { data: recentNodes },
     { data: firstMapLayer },
     { data: announcements },
+    { data: team },
     bannerUrl,
     iconUrl,
   ] = await Promise.all([
@@ -131,6 +133,7 @@ export default async function WorldPage({
         .select("id, title, content, created_at, updated_at")
         .eq("world_id", world.id)
         .order("created_at", { ascending: false }),
+      supabase.rpc("world_team", { p_world_id: world.id }),
       getWorldMediaSignedUrl(world.banner_path),
       getWorldMediaSignedUrl(world.icon_path),
     ]);
@@ -225,14 +228,15 @@ export default async function WorldPage({
       <WorldSocialLinksBar socialLinks={world.social_links} />
 
       {/* 電腦版把這幾個數字挪回側邊欄用文字列呈現,這裡的卡片只在手機版顯示。 */}
-      <div className="mt-6 lg:hidden">
+      <div className="mt-6 flex flex-col gap-6 lg:hidden">
         <WorldStatCards
-          ownerLabel={owner?.display_name || owner?.username || null}
+          owner={owner}
           collaborativePercent={collaborativePercent}
           totalNodeCount={totalNodeCount}
           pcCount={pcCount}
           defaultPcQuota={world.default_pc_quota}
         />
+        <WorldTeam members={team} />
       </div>
 
       {/* 手機版(< lg):維持路由式的單一階層主分頁,這塊先不要動。 */}
@@ -261,7 +265,8 @@ export default async function WorldPage({
       <div className="mt-8 hidden lg:grid lg:grid-cols-12 lg:gap-8">
         <div className="lg:order-2 lg:col-span-3">
           <WorldSidebar
-            ownerLabel={owner?.display_name || owner?.username || null}
+            owner={owner}
+            team={<WorldTeam members={team} />}
             defaultPcQuota={world.default_pc_quota}
             navMenu={
               <>

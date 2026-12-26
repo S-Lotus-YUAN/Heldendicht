@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/dal";
 import { createClient } from "@/lib/supabase/server";
 import { removeMember, transferOwnership } from "@/lib/actions/memberships";
+import { DutyNoteForm } from "./DutyNoteForm";
 import { InviteMemberForm } from "./InviteMemberForm";
 import { RoleSelect } from "./RoleSelect";
 import { unwrapRelation } from "@/lib/unwrapRelation";
@@ -55,6 +56,14 @@ export default async function MembersPage({
     .eq("world_id", world.id)
     .order("joined_at", { ascending: true });
 
+  // 分工另外查:資料庫還沒有 duty_note 欄位時,只是不顯示分工輸入框,
+  // 成員清單照常運作。
+  const { data: dutyNotes } = await supabase
+    .from("world_memberships")
+    .select("id, duty_note")
+    .eq("world_id", world.id);
+  const dutyNoteById = dutyNotes && new Map(dutyNotes.map((d) => [d.id, d.duty_note ?? ""]));
+
   const adminCount = (members ?? []).filter((m) => m.role === "admin").length;
 
   return (
@@ -64,7 +73,13 @@ export default async function MembersPage({
 
       <InviteMemberForm worldId={world.id} worldSlug={world.slug} />
 
-      <ul className="mt-6 flex flex-col gap-2">
+      {dutyNoteById && (
+        <p className="mt-6 text-sm text-muted-foreground">
+          主辦與編輯有兩人以上時,名單和分工會顯示在世界觀首頁,看得到這個世界觀的人都看得到。
+        </p>
+      )}
+
+      <ul className="mt-3 flex flex-col gap-2">
         {members?.map((m) => {
           const profile = unwrapRelation(m.profiles);
           const label =
@@ -114,6 +129,14 @@ export default async function MembersPage({
                   移除
                 </button>
               </form>
+              {dutyNoteById && m.role !== "member" && (
+                <DutyNoteForm
+                  membershipId={m.id}
+                  worldSlug={world.slug}
+                  memberLabel={label}
+                  currentNote={dutyNoteById.get(m.id) ?? ""}
+                />
+              )}
             </li>
           );
         })}
