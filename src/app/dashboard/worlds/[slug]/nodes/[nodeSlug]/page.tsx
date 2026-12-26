@@ -334,6 +334,8 @@ export default async function NodeDetailPage({
   // 補完者(佔位條目是他補完的)跟編輯者一樣,可以看到駁回提示並重新送審。
   // 對應資料庫的 guard_node_review_fields() 與 is_node_assignee() 的補完規則。
   const isCompleter = node.completed_by === user.id;
+  // 角色的擁有者(玩家)可以看到被駁回的角色與審核意見,但不能重新送審。
+  const isCharacterOwner = Boolean(character?.owner_id) && character?.owner_id === user.id;
   const canResubmit =
     (isCreator || isAssignee || (isCompleter && !memberLocked)) &&
     node.status === "rejected" &&
@@ -590,7 +592,8 @@ export default async function NodeDetailPage({
             />
           )}
 
-          {(isCreator || isStaff || isAssignee || isCompleter) && node.status === "rejected" && (
+          {(isCreator || isStaff || isAssignee || isCompleter || isCharacterOwner) &&
+            node.status === "rejected" && (
             <div className="mt-4 rounded-lg border border-danger bg-surface p-3 text-sm">
               <p className="font-medium text-danger">
                 {changeRequest === "modify"
@@ -600,7 +603,7 @@ export default async function NodeDetailPage({
                     : "主辦/編輯駁回了這個條目"}
               </p>
               <p className="mt-1 text-muted-foreground">
-                目前只有建立者、補完的人、主辦/編輯和負責填寫的人看得到。
+                目前只有建立者、補完的人、角色的擁有者、主辦/編輯和負責填寫的人看得到。
                 {changeRequest !== "delete" && "改完並儲存後,按「重新送審」,主辦確認後才會公開。"}
               </p>
               {canResubmit && (
@@ -613,7 +616,8 @@ export default async function NodeDetailPage({
             </div>
           )}
 
-          {(isCreator || isStaff || isAssignee || isCompleter) && node.review_note && (
+          {(isCreator || isStaff || isAssignee || isCompleter || isCharacterOwner) &&
+            node.review_note && (
             <p className="mt-4 rounded-lg border border-border bg-surface p-3 text-sm">
               <span className="font-medium">審核意見:</span> {node.review_note}
             </p>
