@@ -231,7 +231,7 @@ export async function transferOwnership(
 
   const { data: target } = await supabase
     .from("world_memberships")
-    .select("id, world_id, user_id")
+    .select("id, world_id, user_id, role")
     .eq("id", targetMembershipId)
     .maybeSingle();
   if (!target) {
@@ -251,6 +251,7 @@ export async function transferOwnership(
     throw new Error("不能把主辦轉移給自己");
   }
 
+  const targetRole = target.role;
   const { error: promoteError, count: promoteCount } = await supabase
     .from("world_memberships")
     .update({ role: "admin" }, { count: "exact" })
@@ -259,19 +260,26 @@ export async function transferOwnership(
     throw new Error(promoteError?.message ?? "無法將對方設為主辦");
   }
 
+  // 先更新 worlds.owner_id,再降級自己。worlds 的更新權限只給主辦,降級後就寫不進去,
+  // 而且原本忽略錯誤,所以會默默沒有更新。
+  const { error: ownerError, count: ownerCount } = await supabase
+    .from("worlds")
+    .update({ owner_id: target.user_id }, { count: "exact" })
+    .eq("id", target.world_id);
+  if (ownerError || ownerCount === 0) {
+    await supabase.from("world_memberships").update({ role: targetRole }).eq("id", target.id);
+    throw new Error(ownerError?.message ?? "無法更新所屬創作者");
+  }
+
   const { error: demoteError } = await supabase
     .from("world_memberships")
     .update({ role: "editor" })
     .eq("id", selfMembership.id);
   if (demoteError) {
+    await supabase.from("worlds").update({ owner_id: user.id }).eq("id", target.world_id);
+    await supabase.from("world_memberships").update({ role: targetRole }).eq("id", target.id);
     throw new Error(demoteError.message);
   }
-
-  // 同步 worlds.owner_id(若 RLS 不允許則忽略,成員角色已轉移)
-  await supabase
-    .from("worlds")
-    .update({ owner_id: target.user_id })
-    .eq("id", target.world_id);
 
   revalidatePath(`/dashboard/worlds/${worldSlug}/members`);
   revalidatePath(`/dashboard/worlds/${worldSlug}`);
