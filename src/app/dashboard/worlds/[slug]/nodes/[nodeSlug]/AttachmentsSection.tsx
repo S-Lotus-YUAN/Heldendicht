@@ -14,6 +14,7 @@ import { VisibilityBadge } from "@/components/VisibilityBadge";
 import { VisibilityControl } from "@/components/VisibilityControl";
 import { VisibilitySelect } from "@/components/VisibilitySelect";
 import { parseVisibility, type ContentVisibility } from "@/lib/contentVisibility";
+import { formatTaipei } from "@/lib/taipeiTime";
 
 const NODE_ATTACHMENTS_BUCKET = "node-attachments";
 
@@ -223,7 +224,7 @@ export function AttachmentsSection({
                   {/* client component,SSR/hydrate 都會跑格式化——不指定 timeZone
                       的話伺服器(通常 UTC)跟使用者瀏覽器算出來的文字會不一樣,
                       觸發 hydration mismatch。 */}
-                  {new Date(a.createdAt).toLocaleDateString("zh-TW", { timeZone: "Asia/Taipei" })}
+                  {formatTaipei(a.createdAt, { year: "numeric", month: "numeric", day: "numeric" })}
                 </span>
               </div>
 

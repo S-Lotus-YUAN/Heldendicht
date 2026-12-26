@@ -8,6 +8,7 @@ import {
 } from "@/lib/actions/notifications";
 import { ART_THEME_ATTR, type ArtTheme } from "@/lib/artTheme";
 import type { NotificationType } from "@/lib/supabase/database.types";
+import { formatTaipei } from "@/lib/taipeiTime";
 
 export type NotificationItem = {
   id: string;
@@ -433,7 +434,7 @@ export function NotificationBell({
                         {/* 這是 client component,SSR 跟 hydrate 都會跑這段格式化——
                             不指定 timeZone 的話,伺服器(通常是 UTC)跟使用者瀏覽器
                             (例如 UTC+8)算出來的文字會不一樣,觸發 hydration mismatch。 */}
-                        {new Date(n.createdAt).toLocaleString("zh-TW", { timeZone: "Asia/Taipei" })}
+                        {formatTaipei(n.createdAt)}
                         {n.worldName && <span className="italic">· {n.worldName}</span>}
                       </span>
                     </div>

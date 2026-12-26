@@ -33,3 +33,13 @@ export function formatTaipeiDateTime(iso: string): string {
     })
     .replace(/[\u2009\u202f]/g, " ");
 }
+
+/**
+ * 台灣時區的日期時間格式化,給 client component 用。
+ * 跟 formatTaipeiDateTime 一樣統一空白字元,避免 SSR 和 hydrate 的文字不同。
+ */
+export function formatTaipei(iso: string, options: Intl.DateTimeFormatOptions = {}): string {
+  return new Date(iso)
+    .toLocaleString("zh-TW", { timeZone: "Asia/Taipei", ...options })
+    .replace(/[\u2009\u202f]/g, " ");
+}
