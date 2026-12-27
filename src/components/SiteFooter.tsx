@@ -35,6 +35,10 @@ export function SiteFooter() {
         <a href="/?tour=1" className="underline underline-offset-2 hover:text-foreground">
           重新看新手導覽
         </a>
+        <span aria-hidden="true"> ‧ </span>
+        <Link href="/credits" className="underline underline-offset-2 hover:text-foreground">
+          感謝名單
+        </Link>
       </p>
     </footer>
   );

@@ -1,0 +1,96 @@
+/** 感謝名單(/credits)的內容。換字型或有新的協助者時改這裡就好。 */
+
+export type Tester = {
+  /** 本人同意公開的稱呼。 */
+  name: string;
+  /** 選填,一句話說明協助了什麼。 */
+  note?: string;
+};
+
+export const TESTERS: Tester[] = [];
+
+const OFL = { label: "SIL OFL 1.1", url: "https://openfontlicense.org" };
+
+export type FontCredit = {
+  name: string;
+  author: string;
+  usedFor: string;
+  url: string;
+  /** 查不到作者公布的授權條款時留空,不要自己猜。 */
+  license?: { label: string; url: string };
+};
+
+// 作者與授權取自字型檔內建的資訊、各字型的官方頁面,以及 Google Fonts 的
+// METADATA.pb;用在哪裡對照 app/layout.tsx 與 globals.css。
+export const CJK_FONTS: FontCredit[] = [
+  {
+    name: "霞鶩文楷 TC",
+    author: "LXGW",
+    usedFor: "多數主題的內文",
+    url: "https://github.com/lxgw/LxgwWenkaiTC",
+    license: OFL,
+  },
+  {
+    name: "思源宋體(Noto Serif TC)",
+    author: "Adobe、Google",
+    usedFor: "劇本手稿、製圖師手記的標題",
+    url: "https://fonts.google.com/noto/specimen/Noto+Serif+TC",
+    license: OFL,
+  },
+  {
+    name: "館閣楷",
+    author: "The GuanGe Kai Project Authors",
+    usedFor: "東方玄幻的標題",
+    url: "https://github.com/wainshine/guangeti",
+    license: OFL,
+  },
+  {
+    name: "芫荽",
+    author: "But Ko",
+    usedFor: "東方玄幻的內文",
+    url: "https://github.com/ButTaiwan/iansui",
+    license: OFL,
+  },
+  {
+    name: "朝華打字機",
+    author: "王廷瑞(特里字藝)",
+    usedFor: "羊皮紙卷軸、占星曆書、報紙手帳的標題",
+    url: "https://www.maoken.com/freefonts/27677.html",
+    license: { label: "作者聲明免費商用", url: "https://www.maoken.com/freefonts/27677.html" },
+  },
+  {
+    name: "佮逸體等寬",
+    author: "字嗨 zi-hi.com",
+    usedFor: "田野筆記的標題",
+    url: "https://zi-hi.com",
+  },
+];
+
+const google = (name: string, author: string, usedFor: string): FontCredit => ({
+  name,
+  author,
+  usedFor,
+  url: `https://fonts.google.com/specimen/${name.replaceAll(" ", "+")}`,
+  license: OFL,
+});
+
+export const LATIN_FONTS: FontCredit[] = [
+  google(
+    "Geist",
+    "Andrés Briganti、Mateo Zaragoza、Guillermo Rauch、Evil Rabbit、José Rago、Facundo Santana",
+    "多數主題的內文",
+  ),
+  google(
+    "Geist Mono",
+    "Andrés Briganti、Mateo Zaragoza、Guillermo Rauch、Evil Rabbit、José Rago、Facundo Santana",
+    "代號等等寬文字",
+  ),
+  google("Allura", "Robert Leuschke", "首頁大標題"),
+  google("Courier Prime", "Alan Dague-Greene", "劇本手稿的標題"),
+  google("Kalam", "Indian Type Foundry", "田野筆記的標題"),
+  google("IM Fell English SC", "Igino Marini", "羊皮紙卷軸的標題"),
+  google("Playfair Display", "Claus Eggers Sørensen", "製圖師手記、報紙手帳的標題"),
+  google("Cormorant Garamond", "Christian Thalmann", "占星曆書的標題"),
+  google("Space Mono", "Colophon Foundry", "報紙手帳的標籤"),
+  google("Caveat", "Impallari Type", "報紙手帳的手寫字"),
+];
