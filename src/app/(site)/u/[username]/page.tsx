@@ -22,6 +22,7 @@ import {
 } from "@/lib/socialLinks";
 import { loadProfilePosts } from "@/lib/actions/profilePosts";
 import { ProfilePostsList } from "@/components/ProfilePostsList";
+import { getHiddenCharacterNodeIds, getHiddenProfileSections, type ProfileSectionKey } from "@/lib/profileSections";
 import { ProfileMotionGrid, ProfileMotionCard } from "./ProfileMotionGrid";
 import { FeatureShowcase, type ShowcaseSlide } from "../../FeatureShowcase";
 import { PersonaSlide } from "./PersonaSlide";
@@ -83,6 +84,8 @@ export default async function PublicProfilePage({
     { data: followingRows },
     isFollowing,
     { posts: recentPosts, hasMore: hasMorePosts, images: postImages },
+    { hidden: hiddenSections },
+    hiddenCharacterNodeIds,
   ] = await Promise.all([
     supabase.rpc("public_world_memberships", { p_user_id: profile.id }),
     supabase
@@ -119,9 +122,15 @@ export default async function PublicProfilePage({
           .then(({ data }) => Boolean(data))
       : Promise.resolve(false),
     loadProfilePosts(profile.id),
+    getHiddenProfileSections(supabase, profile.id),
+    getHiddenCharacterNodeIds(supabase, profile.id),
   ]);
 
   const isOwnProfile = currentUser?.id === profile.id;
+  // 隱藏的區塊只有本人看得到,並加上標示——追蹤名單還要能在這裡取消追蹤。
+  const canSee = (key: ProfileSectionKey) => isOwnProfile || !hiddenSections.has(key);
+  const hiddenTag = (key: ProfileSectionKey) =>
+    hiddenSections.has(key) ? <HiddenSectionTag /> : null;
 
   const worldMediaUrls = await getWorldMediaSignedUrls(worlds ?? []);
   const worldCards = (worlds ?? []).map((w, i) => ({
@@ -147,6 +156,7 @@ export default async function PublicProfilePage({
     .map((p) => {
       const characterRows = toRelationArray(p.characters);
       const links = characterRows.flatMap((c) => {
+        if (hiddenCharacterNodeIds.has(c.node_id)) return [];
         const node = unwrapRelation(c.nodes);
         if (!node) return [];
         const world = unwrapRelation(node.worlds);
@@ -175,6 +185,7 @@ export default async function PublicProfilePage({
     .filter((p) => p.links.length > 0);
 
   const standalonePcLinks = (standaloneCharacters ?? []).flatMap((c) => {
+    if (hiddenCharacterNodeIds.has(c.node_id)) return [];
     const node = unwrapRelation(c.nodes);
     if (!node) return [];
     const world = unwrapRelation(node.worlds);
@@ -233,9 +244,11 @@ export default async function PublicProfilePage({
             {profile.username && (
               <p className="text-sm text-muted-foreground">@{profile.username}</p>
             )}
-            <p className="mt-1 text-sm text-muted-foreground">
-              追蹤者 {followerProfiles.length} ・ 追蹤中 {followingProfiles.length}
-            </p>
+            {canSee("follows") && (
+              <p className="mt-1 text-sm text-muted-foreground">
+                追蹤者 {followerProfiles.length} ・ 追蹤中 {followingProfiles.length}
+              </p>
+            )}
           </div>
           {currentUser && currentUser.id !== profile.id && (
             <div className="flex items-center gap-2">
@@ -330,8 +343,10 @@ export default async function PublicProfilePage({
           );
         })()}
 
+        {canSee("posts") && (
+          <>
         <div className="mt-10 flex items-center justify-between">
-          <h2 className="text-lg font-semibold">動態</h2>
+          <h2 className="text-lg font-semibold">動態{hiddenTag("posts")}</h2>
           {(recentPosts.length > POSTS_PREVIEW_LIMIT || hasMorePosts) && (
             <Link href={`/u/${username}/posts`} className="text-sm underline">
               查看全部 →
@@ -348,6 +363,8 @@ export default async function PublicProfilePage({
             emptyMessage="還沒有發布任何動態。"
           />
         </div>
+          </>
+        )}
 
         {featuredWorld && (
           <div className="mt-8">
@@ -375,9 +392,10 @@ export default async function PublicProfilePage({
           </div>
         )}
 
+        {canSee("follows") && (
         <div className="mt-10 grid gap-8 sm:grid-cols-2">
           <div>
-            <h2 className="text-lg font-semibold">追蹤者 ({followerProfiles.length})</h2>
+            <h2 className="text-lg font-semibold">追蹤者 ({followerProfiles.length}){hiddenTag("follows")}</h2>
             {followerProfiles.length === 0 ? (
               <p className="mt-2 text-sm text-muted-foreground">目前還沒有人追蹤。</p>
             ) : (
@@ -390,7 +408,7 @@ export default async function PublicProfilePage({
           </div>
 
           <div>
-            <h2 className="text-lg font-semibold">追蹤中 ({followingProfiles.length})</h2>
+            <h2 className="text-lg font-semibold">追蹤中 ({followingProfiles.length}){hiddenTag("follows")}</h2>
             {followingProfiles.length === 0 ? (
               <p className="mt-2 text-sm text-muted-foreground">還沒有追蹤任何人。</p>
             ) : (
@@ -410,9 +428,12 @@ export default async function PublicProfilePage({
             )}
           </div>
         </div>
+        )}
 
+        {canSee("worlds") && (
+          <>
         <div className="mt-10 flex items-center justify-between">
-          <h2 className="text-lg font-semibold">參加的企劃</h2>
+          <h2 className="text-lg font-semibold">參加的企劃{hiddenTag("worlds")}</h2>
           {worldCards.length > WORLD_CARDS_PREVIEW_LIMIT && (
             <Link href={`/u/${username}/worlds`} className="text-sm underline">
               查看全部 →
@@ -439,17 +460,19 @@ export default async function PublicProfilePage({
             </p>
           )}
         </ProfileMotionGrid>
+          </>
+        )}
 
-        {personaCards.length > 0 && (
+        {canSee("characters") && personaCards.length > 0 && (
           <>
-            <h2 className="mt-10 text-lg font-semibold">PC</h2>
+            <h2 className="mt-10 text-lg font-semibold">PC{hiddenTag("characters")}</h2>
             <FeatureShowcase slides={personaSlides} label="PC 角色身分" />
           </>
         )}
 
-        {standalonePcLinks.length > 0 && (
+        {canSee("characters") && standalonePcLinks.length > 0 && (
           <>
-            <h2 className="mt-10 text-lg font-semibold">獨立 PC</h2>
+            <h2 className="mt-10 text-lg font-semibold">獨立 PC{hiddenTag("characters")}</h2>
             <p className="mt-1 text-sm text-muted-foreground">
               還沒有歸類到跨世界觀角色身分的 PC。
             </p>
@@ -475,5 +498,13 @@ export default async function PublicProfilePage({
         )}
       </main>
     </div>
+  );
+}
+
+function HiddenSectionTag() {
+  return (
+    <span className="ml-2 rounded-full bg-badge-neutral-bg px-2 py-0.5 align-middle text-xs font-normal text-badge-neutral-fg">
+      只有你看得到
+    </span>
   );
 }

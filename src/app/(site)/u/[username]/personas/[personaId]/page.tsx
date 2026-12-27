@@ -14,6 +14,7 @@ import { PersonaTabBar } from "./PersonaTabBar";
 import { PersonaTabLayout } from "./PersonaTabLayout";
 import { PersonaCoreTab } from "./PersonaCoreTab";
 import { PersonaNodeSidebar } from "./PersonaNodeSidebar";
+import { getHiddenCharacterNodeIds } from "@/lib/profileSections";
 import { filterUuid } from "@/lib/postgrestFilter";
 
 /**
@@ -25,7 +26,8 @@ import { filterUuid } from "@/lib/postgrestFilter";
  *
  * 可見度完全交給既有的 RLS 在 join 查詢時自然過濾:persona 本身整表公開,
  * 但底下掛的世界觀節點是否出現在分頁列,由 nodes_select_visible(私人
- * 世界觀非成員、rejected 節點)決定,這裡不重複判斷一次。
+ * 世界觀非成員、rejected 節點)決定,這裡不重複判斷一次。唯一多做的是拿掉
+ * 擁有者選擇不在個人頁面顯示的公開世界觀。
  */
 /**
  * 分頁標題「persona 名稱 ｜ 本尊擁有者 ｜ Heldendicht」+ 分享預覽卡——
@@ -91,17 +93,20 @@ export default async function PersonaDetailPage({
     .maybeSingle();
   if (!persona) notFound();
 
-  const { data: linkRows } = await supabase
-    .from("characters")
-    .select(
-      "avatar_path, illustration_path, nodes(id, slug, title, status, content, world_id, category_id, worlds(slug, name))",
-    )
-    .eq("persona_id", persona.id);
+  const [{ data: linkRows }, hiddenCharacterNodeIds] = await Promise.all([
+    supabase
+      .from("characters")
+      .select(
+        "avatar_path, illustration_path, nodes(id, slug, title, status, content, world_id, category_id, worlds(slug, name))",
+      )
+      .eq("persona_id", persona.id),
+    getHiddenCharacterNodeIds(supabase, owner.id),
+  ]);
 
   const links = (linkRows ?? [])
     .map((row) => {
       const node = unwrapRelation(row.nodes);
-      if (!node) return null;
+      if (!node || hiddenCharacterNodeIds.has(node.id)) return null;
       const world = unwrapRelation(node.worlds);
       if (!world) return null;
       return {

@@ -142,7 +142,7 @@ Heldendicht 是一個多世界觀(TRPG/世界觀共筆)協作平台:使用者可
 | `owns_character(node_id)` | 是否擁有這隻角色(給角色個人時間軸用) |
 | `creator_is_world_staff(creator_id, world_id)` | 節點的「建立者」是不是 staff(不是呼叫者)——決定 staff 能不能直接改動另一個 staff 建的節點 |
 | `is_message_group_member(group_id)` | 是否為該訊息群組的成員,群組相關四張表的 RLS 共用 |
-| `public_world_memberships(user_id)` | 給公開個人頁「參加的世界觀」用,只回傳公開世界觀(或關注者也能看到私人世界觀)的有效成員資格 |
+| `public_world_memberships(user_id)` | 給公開個人頁「參加的世界觀」用,回傳公開世界觀的有效成員資格(本人可在 `profile_hidden_worlds` 逐個隱藏);本人在 `profile_shown_worlds` 逐個勾選的非公開世界觀,本人與關注者也看得到。`profiles.hidden_profile_sections` 隱藏整個區塊時,別人只看得到精選世界觀 |
 | `staff_review_summary()` | 即時算出待審核節點數+未結檢舉數,給後台角標用,不是存起來的通知 |
 
 ### 世界觀類型與投稿限制
