@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/dal";
 import { createClient } from "@/lib/supabase/server";
@@ -58,24 +59,35 @@ export default async function EventDetailPage({
     .maybeSingle();
   if (!event) notFound();
 
-  const [{ data: isStaff }, { data: rules }, { data: myCharacterRows }, { data: myEntries }] =
-    await Promise.all([
-      supabase.rpc("is_world_staff", { p_world_id: world.id }),
-      supabase
-        .from("world_event_eligibility_rules")
-        .select("id, field_id, required_value, field:world_character_fields(label)")
-        .eq("event_id", event.id),
-      supabase
-        .from("characters")
-        .select("node_id, nodes(id, title, world_id)")
-        .eq("owner_id", user.id)
-        .eq("character_type", "pc"),
-      supabase
-        .from("world_event_entries")
-        .select("id, character_node_id, status, submission_content, submitted_at, node:nodes(title)")
-        .eq("event_id", event.id)
-        .eq("account_id", user.id),
-    ]);
+  const [
+    { data: isStaff },
+    { data: rules },
+    { data: myCharacterRows },
+    { data: myEntries },
+    { data: myMembership },
+  ] = await Promise.all([
+    supabase.rpc("is_world_staff", { p_world_id: world.id }),
+    supabase
+      .from("world_event_eligibility_rules")
+      .select("id, field_id, required_value, field:world_character_fields(label)")
+      .eq("event_id", event.id),
+    supabase
+      .from("characters")
+      .select("node_id, nodes(id, title, world_id)")
+      .eq("owner_id", user.id)
+      .eq("character_type", "pc"),
+    supabase
+      .from("world_event_entries")
+      .select("id, character_node_id, status, submission_content, submitted_at, node:nodes(title)")
+      .eq("event_id", event.id)
+      .eq("account_id", user.id),
+    supabase
+      .from("world_memberships")
+      .select("id")
+      .eq("world_id", world.id)
+      .eq("user_id", user.id)
+      .maybeSingle(),
+  ]);
 
   const phase = eventPhase(event);
 
@@ -90,6 +102,10 @@ export default async function EventDetailPage({
     phase === "open" &&
     (event.allow_multiple_entries_per_account || (myEntries ?? []).length === 0) &&
     eligibleCharacters.length > 0;
+  // 開放報名、也還沒報名過,但沒有角色可選——要說明原因,不然畫面上只是
+  // 少了報名表單,看起來像按鈕壞掉。
+  const needsCharacter =
+    phase === "open" && (myEntries ?? []).length === 0 && eligibleCharacters.length === 0;
 
   let fields: FieldOption[] = [];
   let staffEntries: Array<{
@@ -216,6 +232,24 @@ export default async function EventDetailPage({
 
       {canSignUp && (
         <EventSignupForm eventId={event.id} worldSlug={world.slug} characters={eligibleCharacters} />
+      )}
+
+      {needsCharacter && (
+        <div className="mt-6 rounded-lg border border-border bg-surface p-4 text-sm">
+          {myMembership ? (
+            <>
+              <p>報名要選一個自己的 PC 角色,你在這個世界觀還沒有。</p>
+              <Link
+                href={`/dashboard/worlds/${world.slug}/characters/new`}
+                className="mt-3 inline-flex min-h-11 items-center rounded-lg bg-primary px-4 py-2 text-primary-foreground hover:bg-primary-hover"
+              >
+                + 建立角色
+              </Link>
+            </>
+          ) : (
+            <p>報名要用這個世界觀裡的 PC 角色,只有成員能建立。請先聯絡主辦把你加入成員。</p>
+          )}
+        </div>
       )}
 
       {(myEntries ?? []).length > 0 && (

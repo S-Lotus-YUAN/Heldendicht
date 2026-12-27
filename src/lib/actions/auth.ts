@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
+import { safeNextPath } from "@/lib/safeNextPath";
 import * as z from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -58,7 +59,7 @@ export async function login(
   // 重新 render 的內容,登入後第一個畫面仍可能照著登入前「訪客」那份
   // 舊資料顯示,要等下一次真的整頁重新整理才會更新。
   revalidatePath("/", "layout");
-  redirect("/dashboard");
+  redirect(safeNextPath(formData.get("next")));
 }
 
 const SignupSchema = z.object({

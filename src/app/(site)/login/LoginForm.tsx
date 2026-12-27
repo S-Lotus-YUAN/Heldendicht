@@ -4,7 +4,7 @@ import { useActionState, useState } from "react";
 import Link from "next/link";
 import { login } from "@/lib/actions/auth";
 
-export function LoginForm() {
+export function LoginForm({ next }: { next: string }) {
   const [state, formAction, pending] = useActionState(login, undefined);
   // Email 做成 controlled:React 在 form action 送出後會重置
   // uncontrolled 欄位,密碼打錯一次使用者就要重打一次 email,體驗很差。
@@ -15,6 +15,7 @@ export function LoginForm() {
       <h1 className="text-2xl font-semibold">登入</h1>
 
       <form action={formAction} className="mt-6 flex flex-col gap-4">
+        <input type="hidden" name="next" value={next} />
         <div className="flex flex-col gap-1">
           <label htmlFor="email" className="text-sm font-medium">
             Email
