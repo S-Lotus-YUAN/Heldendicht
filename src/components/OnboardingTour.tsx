@@ -111,6 +111,13 @@ function isStepPhase(phase: Phase): phase is StepPhase {
   return typeof phase === "object" && phase !== null;
 }
 
+/** 章節選單與各種提示卡,全螢幕遮罩會蓋住登入/註冊表單,在 AUTH_ROUTES 要收掉。 */
+function isAuthBlockingPhase(phase: Phase): boolean {
+  return (
+    phase === "checkpoint1" || phase === "checkpoint3" || phase === "chapter-select" || phase === "role-select"
+  );
+}
+
 /**
  * 全站新手導覽——三篇可以各自獨立點進去看的章節,像遊戲新手教學的章節
  * 選單一樣,不強迫使用者照順序從頭走到尾:
@@ -145,7 +152,15 @@ export function OnboardingTour({
   const [state, setState] = useState<PersistedState>(() => {
     if (typeof window === "undefined") return loadState(storageKey);
     const forced = new URLSearchParams(window.location.search).get(FORCE_QUERY_PARAM) === "1";
-    return forced ? { ...emptyState(), phase: "chapter-select" } : loadState(storageKey);
+    if (forced) return { ...emptyState(), phase: "chapter-select" };
+    const loaded = loadState(storageKey);
+    // 直接打開或重新整理登入/註冊頁時,pathname 從一開始就是這頁,下面
+    // 「換頁時收掉提示卡」的判斷不會觸發,上次留在 localStorage 的選單/
+    // 提示卡會整個蓋住表單,所以還原時就要先收掉。
+    if (AUTH_ROUTES.has(pathname) && isAuthBlockingPhase(loaded.phase)) {
+      return { ...loaded, phase: "idle" };
+    }
+    return loaded;
   });
   const [rect, setRect] = useState<DOMRect | null>(null);
   const [widgetCollapsed, setWidgetCollapsed] = useState(false);
@@ -176,13 +191,7 @@ export function OnboardingTour({
   const [lastPathname, setLastPathname] = useState(pathname);
   if (pathname !== lastPathname) {
     setLastPathname(pathname);
-    if (
-      AUTH_ROUTES.has(pathname) &&
-      (state.phase === "checkpoint1" ||
-        state.phase === "checkpoint3" ||
-        state.phase === "chapter-select" ||
-        state.phase === "role-select")
-    ) {
+    if (AUTH_ROUTES.has(pathname) && isAuthBlockingPhase(state.phase)) {
       setState((s) => ({ ...s, phase: "idle" }));
     }
   }

@@ -62,9 +62,9 @@ export async function login(
 }
 
 const SignupSchema = z.object({
-  email: z.email({ error: "請輸入有效的 Email" }),
+  email: z.string().trim().pipe(z.email({ error: "請輸入有效的 Email" })),
   password: z.string().min(8, { error: "密碼至少需要 8 個字元" }),
-  inviteCode: z.string().min(1, { error: "請輸入邀請碼" }),
+  inviteCode: z.string().trim().min(1, { error: "請輸入邀請碼" }),
 });
 
 /**
