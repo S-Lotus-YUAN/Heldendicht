@@ -282,6 +282,23 @@ const scenarios = {
     await page.locator(TOUR).getByText("這是「我的世界」的公開頁面").waitFor({ timeout: STEP_TIMEOUT });
   },
 
+  // 換主題那一步:打開選單後每個選項都要按得到(不能被提示框蓋住),選好
+  // 要自動往下走,不用再按「完成本篇」。
+  async themeAutoAdvance(page) {
+    await seedWorld({ slug: "theirs", name: "別人的世界" });
+    await goToDirectoryStep(page);
+    await passStep(page, "每個世界觀都有自己的百科");
+    await page.locator(TOUR).getByText("換一套排版風格").waitFor({ timeout: STEP_TIMEOUT });
+    await page.getByRole("button", { name: "切換主題" }).click({ timeout: STEP_TIMEOUT });
+    const options = page.locator("button[aria-pressed]");
+    // trial:只檢查按不按得到(會等提示框移開),不真的按。
+    for (const option of await options.all()) await option.click({ trial: true, timeout: STEP_TIMEOUT });
+    await page.getByRole("button", { name: "報紙手帳" }).click({ timeout: STEP_TIMEOUT });
+    await page.getByRole("heading", { name: "歡迎來到 Heldendicht" }).waitFor({ timeout: STEP_TIMEOUT });
+    const theme = await page.evaluate(() => document.documentElement.getAttribute("data-art-theme"));
+    if (theme !== "gazette") throw new Error(`選了報紙手帳,實際套用 ${theme}`);
+  },
+
   // 追蹤創作者不能追蹤自己:有自己的世界觀也還是要去別人的個人頁。
   async ownFollowsOthers(page) {
     await seedWorld({ slug: "mine", name: "我的世界", mine: true });

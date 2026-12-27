@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   ART_THEME_ATTR,
+  ART_THEME_CHOSEN_EVENT,
   ART_THEME_STORAGE_KEY,
   ART_THEMES,
   type ArtTheme,
@@ -60,10 +61,12 @@ export function ArtThemeSwitcher() {
     }
     setCurrent(id);
     setOpen(false);
+    window.dispatchEvent(new Event(ART_THEME_CHOSEN_EVENT));
   }
 
   return (
-    <div ref={rootRef} className="fixed bottom-4 right-4 z-30 text-sm">
+    // data-tour 掛在外層而不是按鈕上:選單打開時,導覽的聚光燈要連選單一起框住。
+    <div ref={rootRef} data-tour="theme-switcher" className="fixed bottom-4 right-4 z-30 text-sm">
       {open && (
         <div className="mb-2 flex flex-col gap-1 rounded-lg border border-border bg-surface p-1.5 shadow-lg">
           {ART_THEMES.map((t) => (
@@ -86,7 +89,6 @@ export function ArtThemeSwitcher() {
       )}
       <button
         type="button"
-        data-tour="theme-switcher"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-label="切換主題"

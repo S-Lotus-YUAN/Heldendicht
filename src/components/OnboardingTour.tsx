@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
+import { ART_THEME_CHOSEN_EVENT } from "@/lib/artTheme";
 import { getTourWorlds, type OwnTourWorld, type TourWorld } from "@/lib/actions/tour";
 import {
   CH1_STEPS,
@@ -47,6 +48,8 @@ const TOOLTIP_GAP = 12;
 const TOOLTIP_MIN_SPACE = 240;
 const VIEWPORT_MARGIN = 16;
 const FIND_RETRY_MS = 90;
+/** 選好主題後停一下再往下走,讓使用者看到換過的樣子。 */
+const THEME_ADVANCE_DELAY_MS = 900;
 const FIND_MAX_ATTEMPTS = 20;
 /** loading.tsx 骨架畫面上的標記,見 app/(site)/loading.tsx、app/dashboard/loading.tsx。 */
 const ROUTE_LOADING_SELECTOR = "[data-route-loading]";
@@ -356,6 +359,7 @@ export function OnboardingTour({
     if (!isStepPhase(state.phase)) return;
     const { chapter, index } = state.phase;
     let cancelled = false;
+    let resizeObserver: ResizeObserver | null = null;
 
     async function run() {
       const steps = getSteps(chapter, state.userRole, state.ownWorld);
@@ -474,6 +478,9 @@ export function OnboardingTour({
           // 通常比畫面高,「建立世界觀」按鈕一樣要捲到置中。
           el.scrollIntoView({ behavior: shouldReduceMotion ? "auto" : "smooth", block: "center", inline: "center" });
           setRect(el.getBoundingClientRect());
+          // 目標自己變大變小(例如主題選單打開)時,框線跟提示框要跟著讓開。
+          resizeObserver = new ResizeObserver(() => setRect(el.getBoundingClientRect()));
+          resizeObserver.observe(el);
           if (step.checklistItem) setChecklist(step.checklistItem, true);
           return;
         }
@@ -493,6 +500,7 @@ export function OnboardingTour({
     void run();
     return () => {
       cancelled = true;
+      resizeObserver?.disconnect();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.phase, state.userRole, state.tourWorld, state.ownWorld, state.createdWorldSlug, pathname, searchParams, currentUserId, currentUsername]);
@@ -544,6 +552,24 @@ export function OnboardingTour({
   // ——使用者會覺得框跟著元素移動是「馬上到位」,不是悠悠晃過去。
   const transition = shouldReduceMotion ? { duration: 0 } : { type: "tween" as const, duration: 0.15, ease: "easeOut" as const };
 
+  // 「換主題」那一步:選好就自動往下走。等待期間使用者自己按了按鈕、離開
+  // 這一步,計時器會跟著清掉,不會多跳一步。
+  const advanceOnThemeChosen = Boolean(activeStep?.advanceOnThemeChosen);
+  useEffect(() => {
+    if (!advanceOnThemeChosen) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    function onThemeChosen() {
+      clearTimeout(timer);
+      timer = setTimeout(nextStep, THEME_ADVANCE_DELAY_MS);
+    }
+    window.addEventListener(ART_THEME_CHOSEN_EVENT, onThemeChosen);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener(ART_THEME_CHOSEN_EVENT, onThemeChosen);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [advanceOnThemeChosen, state.phase]);
+
   let showAbove = false;
   let tooltipLeft = 0;
   let tooltipPosition: { top: number } | { bottom: number } = { top: 0 };
@@ -558,12 +584,16 @@ export function OnboardingTour({
   } else if (stepActive && rect) {
     const spaceBelow = window.innerHeight - rect.bottom;
     showAbove = spaceBelow < TOOLTIP_MIN_SPACE && rect.top >= TOOLTIP_MIN_SPACE;
-    // 目標比畫面還高(例如手機上的「接下來可以做這些」卡片),上下都放不下:
-    // 貼在畫面底部,不然「下一步」會掉到畫面外、按不到。
+    // 上下都放不下(例如手機上的「接下來可以做這些」卡片比畫面還高):貼在
+    // 畫面邊緣,不然「下一步」會掉到畫面外、按不到。預設貼底部;目標本身
+    // 就靠在畫面底部(例如矮螢幕上打開的主題選單)才改貼頂部,不要蓋住它。
     const noRoom = spaceBelow < TOOLTIP_MIN_SPACE && !showAbove;
+    const targetAtBottom = rect.top > spaceBelow * 2;
     tooltipLeft = Math.min(Math.max(rect.left, VIEWPORT_MARGIN), window.innerWidth - TOOLTIP_WIDTH - VIEWPORT_MARGIN);
     tooltipPosition = noRoom
-      ? { bottom: VIEWPORT_MARGIN }
+      ? targetAtBottom
+        ? { top: VIEWPORT_MARGIN }
+        : { bottom: VIEWPORT_MARGIN }
       : showAbove
       ? { bottom: window.innerHeight - rect.top + TOOLTIP_GAP }
       : { top: rect.bottom + TOOLTIP_GAP };

@@ -53,6 +53,8 @@ export type TourStep = {
   /** 手機寬度時提示框固定貼在畫面下方,不蓋住表單上方的選項(表單比畫面高時用)。 */
   dockBottomOnSmall?: boolean;
   widgetTarget?: boolean;
+  /** 使用者選好一種主題後,自動接著下一步(還是可以直接按「下一步」)。 */
+  advanceOnThemeChosen?: boolean;
 };
 
 export type TourChapterNumber = 1 | 2 | 3;
@@ -95,7 +97,8 @@ export const CH1_STEPS: TourStep[] = [
   {
     id: "theme-switcher",
     title: "換一套排版風格",
-    text: "喜歡的字體跟配色不一樣?這裡隨時可以切換,設定會記住你的選擇。",
+    text: "點「主題」挑一種喜歡的字體跟配色,選好會自動繼續。設定會記住你的選擇,之後隨時可以再換。",
+    advanceOnThemeChosen: true,
     selector: '[data-tour="theme-switcher"]',
     href: () => "/",
     checklistItem: "theme",
