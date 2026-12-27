@@ -1,13 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/dal";
+import { getHiddenProfileSections } from "@/lib/profileSections";
 import { getWorldMediaSignedUrls } from "@/lib/worldMedia";
 import { WorldCard } from "@/components/WorldCard";
 
 /**
  * 個人世界觀展示整頁——比 /u/[username] 上那份摘要清單更完整,把這個人
  * 「主辦」跟「參與」的世界觀分開展示。可見度完全交給 public_world_memberships
- * 這個既有 RPC(公開世界觀;本人在 profile_shown_worlds 勾選的非公開世界觀,本人與追蹤者也看得到),這裡
+ * 這個既有 RPC(本人沒有隱藏的公開世界觀;本人勾選的非公開世界觀,本人與追蹤者也看得到),這裡
  * 不重複判斷一次。
  */
 export default async function PublicWorldsPage({
@@ -22,6 +24,12 @@ export default async function PublicWorldsPage({
     .eq("username", username)
     .maybeSingle();
   if (!profile) notFound();
+
+  const [currentUser, { hidden }] = await Promise.all([
+    getCurrentUser(),
+    getHiddenProfileSections(supabase, profile.id),
+  ]);
+  if (hidden.has("worlds") && currentUser?.id !== profile.id) notFound();
 
   const { data: worlds } = await supabase.rpc("public_world_memberships", {
     p_user_id: profile.id,

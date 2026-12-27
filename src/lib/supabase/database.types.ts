@@ -84,6 +84,7 @@ export type Database = {
           suspended_by: string | null;
           suspended_reason: string | null;
           social_links: Json;
+          hidden_profile_sections: string[];
         };
         Insert: Partial<Database["public"]["Tables"]["profiles"]["Row"]> & {
           id: string;
@@ -582,6 +583,19 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      profile_hidden_worlds: {
+        Row: {
+          user_id: string;
+          world_id: string;
+          created_at: string;
+        };
+        Insert: Partial<Database["public"]["Tables"]["profile_hidden_worlds"]["Row"]> & {
+          user_id: string;
+          world_id: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["profile_hidden_worlds"]["Row"]>;
+        Relationships: [];
       };
       profile_shown_worlds: {
         Row: {
@@ -2115,6 +2129,10 @@ export type Database = {
       draw_event_winners: {
         Args: { p_event_id: string };
         Returns: Database["public"]["Tables"]["world_event_entries"]["Row"][];
+      };
+      profile_hidden_character_nodes: {
+        Args: { p_user_id: string };
+        Returns: string[];
       };
       public_world_memberships: {
         Args: { p_user_id: string };

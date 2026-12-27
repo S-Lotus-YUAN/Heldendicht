@@ -11,6 +11,7 @@ import {
   PROFILE_MEDIA_MAX_BYTES,
   PROFILE_MEDIA_ALLOWED_TYPES,
 } from "@/lib/profileMedia";
+import { PROFILE_SECTIONS } from "@/lib/profileSections";
 import { isOwnedStoragePath } from "@/lib/storagePath";
 import { createSignedUploadTicket, removeStorageObjects } from "@/lib/storageUpload";
 import {
@@ -251,56 +252,102 @@ export async function updateFeaturedWorld(
   return undefined;
 }
 
+/** 個人頁面上的內容改變後,讓前台重新讀取。 */
+async function revalidatePublicProfile(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+) {
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("username")
+    .eq("id", userId)
+    .maybeSingle();
+  if (profile?.username) revalidatePath(`/u/${profile.username}`, "layout");
+}
+
 /**
- * 逐個選擇要在個人頁面顯示哪些非公開世界觀。實際給誰看(只有追蹤者)由
- * public_world_memberships 在資料庫把關;只能勾自己參加的世界觀,由外鍵把關。
+ * 逐個選擇要在個人頁面顯示哪些世界觀。非公開的預設不顯示,勾選的記在
+ * profile_shown_worlds;公開的預設顯示,取消勾選的記在 profile_hidden_worlds。
+ * 實際給誰看由 public_world_memberships 在資料庫把關;只能選自己參加的
+ * 世界觀,由外鍵把關。
  */
 export async function updateShownWorlds(
   _prevState: { error: string } | { success: true } | undefined,
   formData: FormData,
 ): Promise<{ error: string } | { success: true }> {
   const user = await requireUser();
-  const parsed = z.array(z.uuid()).safeParse(formData.getAll("worldId"));
+  const IdsSchema = z.array(z.uuid());
+  const parsed = z
+    .object({ checked: IdsSchema, listedPublic: IdsSchema, listedPrivate: IdsSchema })
+    .safeParse({
+      checked: formData.getAll("worldId"),
+      listedPublic: formData.getAll("listedPublic"),
+      listedPrivate: formData.getAll("listedPrivate"),
+    });
   if (!parsed.success) return { error: "更新失敗,請重新整理後再試" };
-  const wanted = new Set(parsed.data);
+  const { checked, listedPublic, listedPrivate } = parsed.data;
+  const checkedIds = new Set(checked);
+  const toRow = (worldId: string) => ({ user_id: user.id, world_id: worldId });
+  const isChecked = (id: string) => checkedIds.has(id);
+  const isUnchecked = (id: string) => !checkedIds.has(id);
 
   const supabase = await createClient();
-  const { data: rows, error: readError } = await supabase
-    .from("profile_shown_worlds")
-    .select("world_id")
-    .eq("user_id", user.id);
-  if (readError) return { error: "更新失敗,請稍後再試" };
+  const shown = () => supabase.from("profile_shown_worlds");
+  const hidden = () => supabase.from("profile_hidden_worlds");
+  const onConflict = { onConflict: "user_id,world_id", ignoreDuplicates: true };
 
-  const current = new Set(rows.map((r) => r.world_id));
-  const removed = [...current].filter((id) => !wanted.has(id));
-  const added = [...wanted].filter((id) => !current.has(id));
-
-  // 先取消再新增:中途失敗時,寧可少顯示也不要多顯示。
-  if (removed.length > 0) {
-    const { error } = await supabase
-      .from("profile_shown_worlds")
-      .delete()
-      .eq("user_id", user.id)
-      .in("world_id", removed);
-    if (error) return { error: "更新失敗,請稍後再試" };
-  }
-  if (added.length > 0) {
-    const { error } = await supabase
-      .from("profile_shown_worlds")
-      .insert(added.map((worldId) => ({ user_id: user.id, world_id: worldId })));
+  // 先收起來再顯示:中途失敗時,寧可少顯示也不要多顯示。
+  const steps = [
+    {
+      ids: listedPrivate.filter(isUnchecked),
+      run: (ids: string[]) => shown().delete().eq("user_id", user.id).in("world_id", ids),
+    },
+    {
+      ids: listedPublic.filter(isUnchecked),
+      run: (ids: string[]) => hidden().upsert(ids.map(toRow), onConflict),
+    },
+    {
+      ids: listedPrivate.filter(isChecked),
+      run: (ids: string[]) => shown().upsert(ids.map(toRow), onConflict),
+    },
+    {
+      ids: listedPublic.filter(isChecked),
+      run: (ids: string[]) => hidden().delete().eq("user_id", user.id).in("world_id", ids),
+    },
+  ];
+  for (const { ids, run } of steps) {
+    if (ids.length === 0) continue;
+    const { error } = await run(ids);
     if (error) return { error: "更新失敗,請重新整理後再試" };
   }
 
   revalidatePath("/dashboard/profile/worlds");
-  const { data: profile } = await supabase
+  await revalidatePublicProfile(supabase, user.id);
+  return { success: true };
+}
+
+/** 自選個人頁面要顯示哪些區塊,資料庫存的是「不顯示」的那些。 */
+export async function updateProfileSections(
+  _prevState: { error: string } | { success: true } | undefined,
+  formData: FormData,
+): Promise<{ error: string } | { success: true }> {
+  const user = await requireUser();
+  const shown = new Set(formData.getAll("section"));
+
+  const supabase = await createClient();
+  const { error, count } = await supabase
     .from("profiles")
-    .select("username")
-    .eq("id", user.id)
-    .maybeSingle();
-  if (profile?.username) {
-    revalidatePath(`/u/${profile.username}`);
-    revalidatePath(`/u/${profile.username}/worlds`);
-  }
+    .update(
+      {
+        hidden_profile_sections: PROFILE_SECTIONS.map((s) => s.key).filter((k) => !shown.has(k)),
+      },
+      { count: "exact" },
+    )
+    .eq("id", user.id);
+  if (error || count === 0) return { error: "更新失敗,請稍後再試" };
+
+  revalidatePath("/dashboard/profile");
+  await revalidatePublicProfile(supabase, user.id);
   return { success: true };
 }
 

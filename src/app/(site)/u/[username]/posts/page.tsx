@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/dal";
+import { getHiddenProfileSections } from "@/lib/profileSections";
 import { loadProfilePosts } from "@/lib/actions/profilePosts";
 import { ProfilePostsList } from "@/components/ProfilePostsList";
 
@@ -14,7 +15,6 @@ export default async function PublicPostsPage({
 }: PageProps<"/u/[username]/posts">) {
   const { username } = await params;
   const supabase = await createClient();
-  const currentUser = await getCurrentUser();
 
   const { data: profile } = await supabase
     .from("profiles")
@@ -22,6 +22,12 @@ export default async function PublicPostsPage({
     .eq("username", username)
     .maybeSingle();
   if (!profile) notFound();
+
+  const [currentUser, { hidden }] = await Promise.all([
+    getCurrentUser(),
+    getHiddenProfileSections(supabase, profile.id),
+  ]);
+  if (hidden.has("posts") && currentUser?.id !== profile.id) notFound();
 
   const { posts, hasMore, images } = await loadProfilePosts(profile.id);
   const label = profile.display_name || profile.username;
