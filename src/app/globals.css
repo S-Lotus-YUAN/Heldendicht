@@ -615,6 +615,15 @@ body {
   color: var(--foreground);
 }
 
+/* 輸入框的提示字。Tailwind 預設是文字色的 50%,淺色模式對比只有 2.5~3.3:1,
+   改用各主題的次要文字色。放在 base 層,需要時仍可用 placeholder:* 個別覆寫。 */
+@layer base {
+  ::placeholder {
+    color: var(--muted-foreground);
+    opacity: 1;
+  }
+}
+
 /* ============================================================
    全站滿版主題背景 —— 跟 Hero 用同一套裝飾語彙(見下方各主題
    hero-* 紋理定義),延伸到整個頁面(不只 Hero 卡片本身),呼應
