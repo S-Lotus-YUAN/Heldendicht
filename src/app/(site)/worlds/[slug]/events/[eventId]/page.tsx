@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { getCurrentUser } from "@/lib/dal";
 import { createClient } from "@/lib/supabase/server";
 import { unwrapRelation } from "@/lib/unwrapRelation";
 import { WorldMainTabs } from "@/components/WorldMainTabs";
@@ -23,7 +25,8 @@ export async function generateMetadata({
 }
 
 /**
- * 公開版活動詳細頁,唯讀——報名表單、編輯、抽籤都只在後台版才有,
+ * 公開版活動詳細頁,唯讀——報名表單、編輯、抽籤都只在後台版才有
+ * (開放報名時放一顆按鈕連過去,未登入會先導去登入再回到活動頁),
  * 邏輯比照公開版章節詳細頁(story/chapters/[chapterId]/page.tsx)同慣例。
  */
 export default async function PublicEventDetailPage({
@@ -49,10 +52,13 @@ export default async function PublicEventDetailPage({
     .maybeSingle();
   if (!event) notFound();
 
-  const { data: rules } = await supabase
-    .from("world_event_eligibility_rules")
-    .select("field_id, required_value, field:world_character_fields(label)")
-    .eq("event_id", event.id);
+  const [user, { data: rules }] = await Promise.all([
+    getCurrentUser(),
+    supabase
+      .from("world_event_eligibility_rules")
+      .select("field_id, required_value, field:world_character_fields(label)")
+      .eq("event_id", event.id),
+  ]);
 
   const phase = eventPhase(event);
 
@@ -117,9 +123,14 @@ export default async function PublicEventDetailPage({
         </div>
       )}
 
-      <p className="mt-4 text-sm text-muted-foreground">
-        要報名請先登入,到後台的「活動報名」分頁操作。
-      </p>
+      {phase === "open" && (
+        <Link
+          href={`/dashboard/worlds/${world.slug}/events/${event.id}`}
+          className="mt-4 flex min-h-11 items-center justify-center rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary-hover sm:inline-flex"
+        >
+          {user ? "前往報名" : "登入後報名"}
+        </Link>
+      )}
 
       {phase === "drawn" && winners.length > 0 && (
         <div className="mt-6">
