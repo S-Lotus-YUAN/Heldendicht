@@ -15,12 +15,16 @@ export type InviteCandidate = {
   id: string;
   username: string | null;
   displayName: string | null;
+  /** 以下三個是給同名的人分辨用的,都是個人頁面本來就公開的資料 */
+  avatarPath: string | null;
+  bio: string | null;
+  createdAt: string;
   isMember: boolean;
 };
 
 export type InviteSearchResult = { candidates: InviteCandidate[] } | { error: string };
 
-const INVITE_RESULT_LIMIT = 8;
+const INVITE_RESULT_LIMIT = 20;
 const INVITE_QUERY_LIMIT = 50;
 
 /**
@@ -47,12 +51,12 @@ export async function searchInviteCandidates(
     supabase.from("world_memberships").select("user_id").eq("world_id", worldId),
     supabase
       .from("profiles")
-      .select("id, username, display_name")
+      .select("id, username, display_name, avatar_path, bio, created_at")
       .ilike("username", pattern)
       .limit(INVITE_QUERY_LIMIT),
     supabase
       .from("profiles")
-      .select("id, username, display_name")
+      .select("id, username, display_name, avatar_path, bio, created_at")
       .ilike("display_name", pattern)
       .limit(INVITE_QUERY_LIMIT),
   ]);
@@ -74,6 +78,9 @@ export async function searchInviteCandidates(
       id: p.id,
       username: p.username,
       displayName: p.display_name,
+      avatarPath: p.avatar_path,
+      bio: p.bio,
+      createdAt: p.created_at,
       isMember: memberIds.has(p.id),
     }))
     .sort(

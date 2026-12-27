@@ -8,6 +8,8 @@ import {
   type InviteCandidate,
   type InviteSearchResult,
 } from "@/lib/actions/memberships";
+import { Avatar } from "@/components/Avatar";
+import { getProfileMediaPublicUrl } from "@/lib/profileMedia";
 
 /**
  * 用暱稱或網址代號搜尋(debounce),從清單裡選一個人再送出。不支援 Email,
@@ -61,6 +63,8 @@ export function InviteMemberForm({
   // 只顯示跟目前輸入相符的結果;還沒回來之前視為搜尋中
   const result = canSearch && search?.term === term ? search.result : null;
   const candidates = result && "candidates" in result ? result.candidates : [];
+  const names = candidates.map((c) => c.displayName || c.username);
+  const hasSameName = new Set(names).size < names.length;
 
   function pick(candidate: InviteCandidate) {
     setSelected(candidate);
@@ -85,14 +89,9 @@ export function InviteMemberForm({
           暱稱或網址代號
         </label>
         {selected ? (
-          <div className="flex w-64 items-center justify-between rounded-lg border border-border bg-background px-3 py-2">
-            <span className="text-sm">
-              {selected.displayName || selected.username}
-              {selected.username && (
-                <span className="ml-1 text-xs text-muted-foreground">@{selected.username}</span>
-              )}
-            </span>
-            <button type="button" onClick={reset} className="text-xs text-muted-foreground underline">
+          <div className="flex w-80 max-w-full items-center gap-2 rounded-lg border border-border bg-background px-3 py-2">
+            <CandidateInfo candidate={selected} />
+            <button type="button" onClick={reset} className="shrink-0 text-xs text-muted-foreground underline">
               重新選擇
             </button>
           </div>
@@ -104,25 +103,24 @@ export function InviteMemberForm({
               onChange={(e) => setQuery(e.target.value)}
               placeholder="輸入對方的暱稱或網址代號"
               autoComplete="off"
-              className="w-64 rounded-lg border border-border bg-surface px-3 py-2"
+              className="w-80 max-w-full rounded-lg border border-border bg-surface px-3 py-2"
             />
             {candidates.length > 0 && (
-              <ul className="absolute top-full z-10 mt-1 w-64 rounded-lg border border-border bg-surface shadow-lg">
+              <ul className="absolute top-full z-10 mt-1 max-h-72 w-80 max-w-full overflow-y-auto rounded-lg border border-border bg-surface shadow-lg">
+                {hasSameName && (
+                  <li className="border-b border-border px-3 py-2 text-xs text-muted-foreground">
+                    有同名的人,請看頭貼、自介和註冊日期。不確定的話,請對方設定網址代號再搜尋。
+                  </li>
+                )}
                 {candidates.map((c) => (
                   <li key={c.id}>
                     <button
                       type="button"
                       onClick={() => pick(c)}
                       disabled={c.isMember}
-                      className="block w-full px-3 py-2 text-left text-sm hover:bg-muted disabled:cursor-not-allowed disabled:hover:bg-transparent"
+                      className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-muted disabled:cursor-not-allowed disabled:hover:bg-transparent"
                     >
-                      {c.displayName || c.username}
-                      {c.username && (
-                        <span className="ml-1 text-xs text-muted-foreground">@{c.username}</span>
-                      )}
-                      {c.isMember && (
-                        <span className="ml-2 text-xs text-muted-foreground">已經是成員</span>
-                      )}
+                      <CandidateInfo candidate={c} />
                     </button>
                   </li>
                 ))}
@@ -177,5 +175,31 @@ export function InviteMemberForm({
         </p>
       )}
     </form>
+  );
+}
+
+/** 候選人的一列資料。同名的人要靠頭貼、網址代號、自介和註冊日期分辨。 */
+function CandidateInfo({ candidate }: { candidate: InviteCandidate }) {
+  return (
+    <>
+      <Avatar url={getProfileMediaPublicUrl(candidate.avatarPath)} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm">
+          {candidate.displayName || candidate.username}
+          {candidate.username && (
+            <span className="ml-1 text-xs text-muted-foreground">@{candidate.username}</span>
+          )}
+          {candidate.isMember && (
+            <span className="ml-2 text-xs text-muted-foreground">已經是成員</span>
+          )}
+        </span>
+        {candidate.bio && (
+          <span className="block truncate text-xs text-muted-foreground">{candidate.bio}</span>
+        )}
+        <span className="block text-xs text-muted-foreground">
+          {new Date(candidate.createdAt).toLocaleDateString("zh-TW")} 註冊
+        </span>
+      </span>
+    </>
   );
 }
