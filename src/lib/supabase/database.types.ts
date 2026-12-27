@@ -84,7 +84,6 @@ export type Database = {
           suspended_by: string | null;
           suspended_reason: string | null;
           social_links: Json;
-          show_private_worlds: boolean;
         };
         Insert: Partial<Database["public"]["Tables"]["profiles"]["Row"]> & {
           id: string;
@@ -583,6 +582,19 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      profile_shown_worlds: {
+        Row: {
+          user_id: string;
+          world_id: string;
+          created_at: string;
+        };
+        Insert: Partial<Database["public"]["Tables"]["profile_shown_worlds"]["Row"]> & {
+          user_id: string;
+          world_id: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["profile_shown_worlds"]["Row"]>;
+        Relationships: [];
       };
       node_usage_grants: {
         Row: {

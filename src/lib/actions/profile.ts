@@ -252,26 +252,52 @@ export async function updateFeaturedWorld(
 }
 
 /**
- * 個人頁面要不要列出自己參加的非公開世界觀。實際給誰看(只有追蹤者)
- * 由 public_world_memberships 在資料庫把關,這裡只存設定。
+ * 逐個選擇要在個人頁面顯示哪些非公開世界觀。實際給誰看(只有追蹤者)由
+ * public_world_memberships 在資料庫把關;只能勾自己參加的世界觀,由外鍵把關。
  */
-export async function updateShowPrivateWorlds(
+export async function updateShownWorlds(
   _prevState: { error: string } | { success: true } | undefined,
   formData: FormData,
 ): Promise<{ error: string } | { success: true }> {
   const user = await requireUser();
+  const parsed = z.array(z.uuid()).safeParse(formData.getAll("worldId"));
+  if (!parsed.success) return { error: "更新失敗,請重新整理後再試" };
+  const wanted = new Set(parsed.data);
 
   const supabase = await createClient();
-  const { data: profile, error } = await supabase
-    .from("profiles")
-    .update({ show_private_worlds: formData.get("showPrivateWorlds") === "on" })
-    .eq("id", user.id)
-    .select("username")
-    .maybeSingle();
-  if (error || !profile) return { error: "更新失敗,請稍後再試" };
+  const { data: rows, error: readError } = await supabase
+    .from("profile_shown_worlds")
+    .select("world_id")
+    .eq("user_id", user.id);
+  if (readError) return { error: "更新失敗,請稍後再試" };
+
+  const current = new Set(rows.map((r) => r.world_id));
+  const removed = [...current].filter((id) => !wanted.has(id));
+  const added = [...wanted].filter((id) => !current.has(id));
+
+  // 先取消再新增:中途失敗時,寧可少顯示也不要多顯示。
+  if (removed.length > 0) {
+    const { error } = await supabase
+      .from("profile_shown_worlds")
+      .delete()
+      .eq("user_id", user.id)
+      .in("world_id", removed);
+    if (error) return { error: "更新失敗,請稍後再試" };
+  }
+  if (added.length > 0) {
+    const { error } = await supabase
+      .from("profile_shown_worlds")
+      .insert(added.map((worldId) => ({ user_id: user.id, world_id: worldId })));
+    if (error) return { error: "更新失敗,請重新整理後再試" };
+  }
 
   revalidatePath("/dashboard/profile/worlds");
-  if (profile.username) {
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("username")
+    .eq("id", user.id)
+    .maybeSingle();
+  if (profile?.username) {
     revalidatePath(`/u/${profile.username}`);
     revalidatePath(`/u/${profile.username}/worlds`);
   }
