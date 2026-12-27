@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/dal";
 import { createClient } from "@/lib/supabase/server";
 import { unwrapRelation } from "@/lib/unwrapRelation";
 import { FeaturedWorldForm } from "../FeaturedWorldForm";
+import { PrivateWorldsForm } from "../PrivateWorldsForm";
 import { ProfileHeader } from "../ProfileHeader";
 
 export const metadata: Metadata = { title: "世界觀 ｜ 個人頁面" };
@@ -12,7 +13,7 @@ export default async function ProfileWorldsPage() {
   const user = await requireUser();
   const supabase = await createClient();
 
-  const [{ data: profile }, { data: memberships }] = await Promise.all([
+  const [{ data: profile }, { data: memberships }, { data: privacy }] = await Promise.all([
     supabase
       .from("profiles")
       .select("username, featured_world_id")
@@ -22,6 +23,8 @@ export default async function ProfileWorldsPage() {
       .from("world_memberships")
       .select("role, status, worlds(id, slug, name, is_public)")
       .eq("user_id", user.id),
+    // 分開查:資料庫還沒有這個欄位時只有這筆失敗,設定區塊先不顯示,其他照常。
+    supabase.from("profiles").select("show_private_worlds").eq("id", user.id).maybeSingle(),
   ]);
 
   const adminWorlds = (memberships ?? [])
@@ -36,7 +39,7 @@ export default async function ProfileWorldsPage() {
       <section className="mt-6">
         <h2 className="text-lg font-semibold">參加的世界觀</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          只有公開的世界觀會顯示在你的公開頁面上;私人世界觀只有你自己看得到這份清單。
+          這份完整清單只有你自己看得到。公開的世界觀會顯示在你的個人頁面上,標示「私人」的要不要顯示,可以在下面設定。
         </p>
         <ul className="mt-3 flex flex-col gap-2">
           {memberships?.map((m, i) => {
@@ -70,11 +73,21 @@ export default async function ProfileWorldsPage() {
         </ul>
       </section>
 
+      {privacy && (
+        <section className="mt-10">
+          <h2 className="text-lg font-semibold">非公開世界觀</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            開啟後,追蹤你的人會在你的個人頁面看到這些世界觀的名稱、簡介與橫幅,包括別人主辦、你只是參加的。任何人都可以追蹤你。沒追蹤你的人看不到,而且看得到卡片也不代表進得去世界觀。關閉時,只有站務看得到。
+          </p>
+          <PrivateWorldsForm showPrivateWorlds={privacy.show_private_worlds} />
+        </section>
+      )}
+
       <section className="mt-10">
         <h2 className="text-lg font-semibold">精選世界觀</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           在公開個人頁面最上方用完整橫幅展示一個你主辦的世界觀。只能選你以
-          admin 身分主辦的世界觀,訪客看不看得到則跟其他世界觀連結一樣,交給該世界觀本身的可見度設定。
+          admin 身分主辦的世界觀。精選非公開的世界觀時,要開啟上面的設定,追蹤你的人才看得到。
         </p>
         <FeaturedWorldForm
           worlds={adminWorlds}

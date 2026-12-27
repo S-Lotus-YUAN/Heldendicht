@@ -84,6 +84,7 @@ export type Database = {
           suspended_by: string | null;
           suspended_reason: string | null;
           social_links: Json;
+          show_private_worlds: boolean;
         };
         Insert: Partial<Database["public"]["Tables"]["profiles"]["Row"]> & {
           id: string;

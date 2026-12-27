@@ -251,6 +251,33 @@ export async function updateFeaturedWorld(
   return undefined;
 }
 
+/**
+ * 個人頁面要不要列出自己參加的非公開世界觀。實際給誰看(只有追蹤者)
+ * 由 public_world_memberships 在資料庫把關,這裡只存設定。
+ */
+export async function updateShowPrivateWorlds(
+  _prevState: { error: string } | { success: true } | undefined,
+  formData: FormData,
+): Promise<{ error: string } | { success: true }> {
+  const user = await requireUser();
+
+  const supabase = await createClient();
+  const { data: profile, error } = await supabase
+    .from("profiles")
+    .update({ show_private_worlds: formData.get("showPrivateWorlds") === "on" })
+    .eq("id", user.id)
+    .select("username")
+    .maybeSingle();
+  if (error || !profile) return { error: "更新失敗,請稍後再試" };
+
+  revalidatePath("/dashboard/profile/worlds");
+  if (profile.username) {
+    revalidatePath(`/u/${profile.username}`);
+    revalidatePath(`/u/${profile.username}/worlds`);
+  }
+  return { success: true };
+}
+
 export type ProfileMediaKind = "avatar" | "banner";
 export type UploadTicketResult =
   | { error: string }

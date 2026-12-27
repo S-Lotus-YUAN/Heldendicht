@@ -7,7 +7,7 @@ import { WorldCard } from "@/components/WorldCard";
 /**
  * 個人世界觀展示整頁——比 /u/[username] 上那份摘要清單更完整,把這個人
  * 「主辦」跟「參與」的世界觀分開展示。可見度完全交給 public_world_memberships
- * 這個既有 RPC(公開世界觀,或訪客是追蹤者時額外含非公開世界觀),這裡
+ * 這個既有 RPC(公開世界觀;本人開啟 show_private_worlds 時,本人與追蹤者額外看得到非公開世界觀),這裡
  * 不重複判斷一次。
  */
 export default async function PublicWorldsPage({
