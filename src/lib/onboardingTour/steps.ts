@@ -143,7 +143,7 @@ export const CH3_CREATOR_STEPS: TourStep[] = [
   {
     id: "create-world-submit",
     title: "填好之後送出",
-    text: "填名稱和 slug(網址用,只能用小寫英文、數字和連字號)，再選類型。企劃：成員的投稿要審核。Paro：成員的角色直接生效。個人創作：只有你自己寫。公開預設是開的，還沒準備好就先取消勾選。填完按「建立世界觀」，導覽會接著走。不想現在建立，可以按「跳過這步」。",
+    text: "填好名稱和 slug，選好類型，按這裡建立。類型的說明在表單上。不想現在建立，按「跳過這步」。",
     selector: '[data-tour="create-world-submit"]',
     href: () => "/dashboard/worlds/new",
     waitForCreation: true,
