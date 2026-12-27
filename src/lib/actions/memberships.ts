@@ -15,40 +15,81 @@ export type InviteCandidate = {
   id: string;
   username: string | null;
   displayName: string | null;
+  /** 以下三個是給同名的人分辨用的,都是個人頁面本來就公開的資料 */
+  avatarPath: string | null;
+  bio: string | null;
+  createdAt: string;
+  isMember: boolean;
 };
 
+export type InviteSearchResult = { candidates: InviteCandidate[] } | { error: string };
+
+const INVITE_RESULT_LIMIT = 20;
+const INVITE_QUERY_LIMIT = 50;
+
 /**
- * 用使用者名稱搜尋還不是這個世界觀成員的使用者,給「加成員」表單的
- * 自動完成清單用。改用 username 而不是 email 搜尋,是因為 username
- * 本來就是公開資訊(到處都看得到、拿來組網址),不像 email 那樣用「查
- * 得到/查不到」就能拿來試探一個信箱是否已經註冊過帳號。
+ * 用暱稱或網址代號(username)搜尋使用者,給「加成員」表單的自動完成清單用。
+ * 網址代號是選填,很多帳號只有暱稱,所以兩個欄位都要比對。已經是成員的人也會
+ * 列出來並標記,不然搜尋的人會以為帳號不存在。
+ *
+ * 刻意不支援 email:「查得到/查不到」等於能試探某個信箱有沒有註冊過帳號。
  */
 export async function searchInviteCandidates(
   worldId: string,
   query: string,
-): Promise<InviteCandidate[]> {
+): Promise<InviteSearchResult> {
   await requireUser();
-  const trimmed = query.trim();
-  if (trimmed.length < 2) return [];
+  // 畫面上的網址代號都寫成 @name,照著打也要找得到
+  const term = query.trim().replace(/^@/, "");
+  if (!term) return { candidates: [] };
   const supabase = await createClient();
 
-  const { data: existingMembers } = await supabase
-    .from("world_memberships")
-    .select("user_id")
-    .eq("world_id", worldId);
-  const existingIds = (existingMembers ?? []).map((m) => m.user_id);
+  // 跳脫 LIKE 萬用字元。分兩次查再合併,不把使用者輸入組進 .or() 字串
+  // (理由同 userSearch.ts 的 searchUsers)。
+  const pattern = `%${term.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  const [members, byUsername, byDisplayName] = await Promise.all([
+    supabase.from("world_memberships").select("user_id").eq("world_id", worldId),
+    supabase
+      .from("profiles")
+      .select("id, username, display_name, avatar_path, bio, created_at")
+      .ilike("username", pattern)
+      .limit(INVITE_QUERY_LIMIT),
+    supabase
+      .from("profiles")
+      .select("id, username, display_name, avatar_path, bio, created_at")
+      .ilike("display_name", pattern)
+      .limit(INVITE_QUERY_LIMIT),
+  ]);
+  if (members.error || byUsername.error || byDisplayName.error) {
+    return { error: "搜尋失敗,請稍後再試" };
+  }
 
-  // 跳脫 LIKE 萬用字元;不用巨大的 not-in,多抓幾筆再在程式內排除現有成員
-  const escaped = trimmed.replace(/[\\%_]/g, (c) => `\\${c}`);
-  const existing = new Set(existingIds);
-  const { data: rows } = await supabase
-    .from("profiles")
-    .select("id, username, display_name")
-    .ilike("username", `%${escaped}%`)
-    .limit(8 + existing.size);
-  const data = (rows ?? []).filter((p) => !existing.has(p.id)).slice(0, 8);
+  const memberIds = new Set(members.data.map((m) => m.user_id));
+  const profiles = new Map(
+    [...byUsername.data, ...byDisplayName.data].map((p) => [p.id, p] as const),
+  );
+  const lower = term.toLowerCase();
+  const isExact = (c: InviteCandidate) =>
+    c.username?.toLowerCase() === lower || c.displayName?.toLowerCase() === lower;
 
-  return (data ?? []).map((p) => ({ id: p.id, username: p.username, displayName: p.display_name }));
+  // 完全符合的排最前面,其次是還能加入的人
+  const candidates = [...profiles.values()]
+    .map((p) => ({
+      id: p.id,
+      username: p.username,
+      displayName: p.display_name,
+      avatarPath: p.avatar_path,
+      bio: p.bio,
+      createdAt: p.created_at,
+      isMember: memberIds.has(p.id),
+    }))
+    .sort(
+      (a, b) =>
+        Number(isExact(b)) - Number(isExact(a)) || Number(a.isMember) - Number(b.isMember),
+    )
+    .slice(0, INVITE_RESULT_LIMIT);
+
+  return { candidates };
 }
 
 const AddMemberSchema = z.object({
@@ -88,12 +129,16 @@ export async function addMember(
   });
 
   if (error) {
-    return {
-      error:
-        error.code === "23505"
-          ? "這個人已經是這個世界觀的成員了"
-          : "你沒有權限新增成員,或新增失敗",
-    };
+    if (error.code === "23505") {
+      return { error: "這個人已經是這個世界觀的成員了" };
+    }
+    // guard_solo_world_single_member trigger 的 raise exception
+    if (error.code === "P0001" && error.message.includes("個人寫作")) {
+      return {
+        error: "「個人創作」的世界觀不能加入其他成員,請先到世界觀設定把類型改成「企劃」或「Paro」",
+      };
+    }
+    return { error: "你沒有權限新增成員,或新增失敗" };
   }
 
   revalidatePath(`/dashboard/worlds/${parsed.data.worldSlug}/members`);
