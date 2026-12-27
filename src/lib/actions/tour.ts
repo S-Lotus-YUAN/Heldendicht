@@ -10,20 +10,47 @@ export type TourWorld = {
   ownerUsername: string | null;
 };
 
+/** 目前使用者自己建立的世界觀(公開或私人都算)。 */
+export type OwnTourWorld = {
+  slug: string;
+  name: string;
+  isSolo: boolean;
+};
+
+export type TourWorlds = {
+  /** 使用者自己建立的世界觀;沒登入或還沒建立過就是 null。 */
+  ownWorld: OwnTourWorld | null;
+  /** 別人的公開世界觀(挑不到才是自己的);整站都沒有公開世界觀就是 null。 */
+  publicWorld: TourWorld | null;
+};
+
 /**
- * 新手導覽「探索與社交」篇要帶使用者逛的真實公開世界觀——沒有種子/
- * 範例資料可以指,改成即時挑一個現有的公開世界觀。優先挑不是目前使用者
- * 自己建立的(「追蹤創作者」那步沒辦法追蹤自己),挑不到(例如整個站上
- * 唯一的公開世界觀正好是自己建立的)才退而求其次挑自己的——至少還能
- * 示範百科目錄長什麼樣子,只是導覽引擎之後會跳過「追蹤創作者」那一步。
- * 整個網站還沒有任何公開世界觀時回傳 null,導覽引擎會跳過所有需要
- * 進到一個世界觀才能示範的步驟。
+ * 新手導覽要帶使用者逛的真實世界觀——沒有種子/範例資料可以指,改成即時
+ * 挑現有的:
+ *
+ * - ownWorld:使用者自己建立的,有好幾個就挑最近更新的。介紹「世界觀怎麼
+ *   用」的步驟優先用這個,使用者看到的才是自己接下來真的會操作的地方。
+ * - publicWorld:「追蹤創作者」那步要用,沒辦法追蹤自己,所以優先挑別人
+ *   建立的公開世界觀;挑不到(例如整個站上唯一的公開世界觀正好是自己
+ *   建立的)才退而求其次挑自己的,導覽引擎之後會跳過「追蹤創作者」。
+ *   還沒有自己世界觀的人,百科目錄那一步也是逛這個。
  */
-export async function getTourWorld(): Promise<TourWorld | null> {
+export async function getTourWorlds(): Promise<TourWorlds> {
   const user = await getCurrentUser();
   const supabase = await createClient();
 
-  async function queryOne(excludeOwnerId?: string) {
+  async function queryOwn(userId: string): Promise<OwnTourWorld | null> {
+    const { data } = await supabase
+      .from("worlds")
+      .select("slug, name, is_solo")
+      .eq("owner_id", userId)
+      .order("updated_at", { ascending: false })
+      .limit(1);
+    const row = data?.[0];
+    return row ? { slug: row.slug, name: row.name, isSolo: row.is_solo } : null;
+  }
+
+  async function queryPublic(excludeOwnerId?: string) {
     let query = supabase
       .from("worlds")
       .select("slug, name, owner_id, profiles!worlds_owner_id_fkey(username)")
@@ -33,9 +60,16 @@ export async function getTourWorld(): Promise<TourWorld | null> {
     return data?.[0] ?? null;
   }
 
-  const row = (user ? await queryOne(user.id) : null) ?? (await queryOne());
-  if (!row) return null;
+  const [ownWorld, othersRow] = await Promise.all([
+    user ? queryOwn(user.id) : null,
+    user ? queryPublic(user.id) : null,
+  ]);
+  const row = othersRow ?? (await queryPublic());
 
-  const owner = unwrapRelation(row.profiles);
-  return { slug: row.slug, name: row.name, ownerUsername: owner?.username ?? null };
+  return {
+    ownWorld,
+    publicWorld: row
+      ? { slug: row.slug, name: row.name, ownerUsername: unwrapRelation(row.profiles)?.username ?? null }
+      : null,
+  };
 }

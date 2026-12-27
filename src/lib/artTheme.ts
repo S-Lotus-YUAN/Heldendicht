@@ -22,3 +22,6 @@ export const ART_THEME_IDS = ART_THEMES.map((t) => t.id) as ArtTheme[];
 export const ART_THEME_STORAGE_KEY = "heldendicht-art-theme";
 
 export const ART_THEME_ATTR = "data-art-theme";
+
+/** 使用者在切換器選了一種主題時,在 window 上發出的事件(新手導覽靠它接著往下走)。 */
+export const ART_THEME_CHOSEN_EVENT = "heldendicht:art-theme-chosen";

@@ -6,17 +6,20 @@ import { useState } from "react";
 type Step = { href: string; title: string; description: string };
 
 /**
- * 世界觀建立完成後的「接下來可以做什麼」指引——只在剛建立完成那次導向
- * (page.tsx 判斷 searchParams.new === "1")顯示,純前端關閉(不用寫回
- * 資料庫記「看過了」,反正這個參數只會在建立完成那一次出現,離開這個
+ * 世界觀的「接下來可以做什麼」指引——只在剛建立完成那次導向
+ * (page.tsx 判斷 searchParams.new === "1"),或新手導覽帶使用者看自己既有
+ * 的世界觀時(?guide=1,isNew 為 false)顯示,純前端關閉(不用寫回
+ * 資料庫記「看過了」,反正這些參數只會在那一次出現,離開這個
  * 網址之後就不會再帶著)。
  */
 export function NewWorldOnboarding({
   worldSlug,
   isSolo,
+  isNew,
 }: {
   worldSlug: string;
   isSolo: boolean;
+  isNew: boolean;
 }) {
   const [visible, setVisible] = useState(true);
   if (!visible) return null;
@@ -53,8 +56,10 @@ export function NewWorldOnboarding({
         ]),
     {
       href: `/dashboard/worlds/${worldSlug}/characters/new`,
-      title: "建立第一個角色或條目",
-      description: "先寫一個角色或地點,世界觀首頁就不會是空的。",
+      title: isNew ? "建立第一個角色或條目" : "新增角色或條目",
+      description: isNew
+        ? "先寫一個角色或地點,世界觀首頁就不會是空的。"
+        : "繼續補上角色、地點或其他條目。",
     },
   ];
 
@@ -62,7 +67,7 @@ export function NewWorldOnboarding({
     <section className="mt-6 rounded-lg border border-primary/40 bg-primary/5 p-4">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="font-semibold">🎉 世界觀建立完成,接下來可以:</h2>
+          <h2 className="font-semibold">{isNew ? "🎉 世界觀建立完成,接下來可以:" : "接下來可以:"}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             以下都是選填,隨時可以之後再回來補——不會擋住任何人瀏覽或投稿。
           </p>

@@ -4,11 +4,13 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
-import { getTourWorld, type TourWorld } from "@/lib/actions/tour";
+import { ART_THEME_CHOSEN_EVENT } from "@/lib/artTheme";
+import { getTourWorlds, type OwnTourWorld, type TourWorld } from "@/lib/actions/tour";
 import {
   CH1_STEPS,
   CH2_STEPS,
   CH3_CREATOR_STEPS,
+  CH3_OWN_WORLD_STEPS,
   CH3_PARTICIPANT_STEPS,
   CHECKLIST_DEFS,
   CHAPTER_TITLES,
@@ -42,8 +44,12 @@ function findVisibleStepElement(selector: string): HTMLElement | null {
 const SPOTLIGHT_PADDING = 8;
 const TOOLTIP_WIDTH = 288;
 const TOOLTIP_GAP = 12;
+/** 提示框大約需要的高度,目標上方/下方的空間不到這麼多就放不下。 */
+const TOOLTIP_MIN_SPACE = 240;
 const VIEWPORT_MARGIN = 16;
 const FIND_RETRY_MS = 90;
+/** 選好主題後停一下再往下走,讓使用者看到換過的樣子。 */
+const THEME_ADVANCE_DELAY_MS = 900;
 const FIND_MAX_ATTEMPTS = 20;
 /** loading.tsx 骨架畫面上的標記,見 app/(site)/loading.tsx、app/dashboard/loading.tsx。 */
 const ROUTE_LOADING_SELECTOR = "[data-route-loading]";
@@ -74,6 +80,8 @@ type PersistedState = {
   createdWorldSlug: string | null;
   // undefined = 還沒抓過;null = 抓過但整站目前沒有公開世界觀。
   tourWorld?: TourWorld | null;
+  // undefined = 還沒抓過;null = 抓過但使用者沒有自己建立的世界觀。
+  ownWorld?: OwnTourWorld | null;
   checklist: Partial<Record<ChecklistKey, boolean>>;
   widgetDismissed: boolean;
 };
@@ -85,6 +93,7 @@ function emptyState(): PersistedState {
     userRole: null,
     createdWorldSlug: null,
     tourWorld: undefined,
+    ownWorld: undefined,
     checklist: {},
     widgetDismissed: false,
   };
@@ -101,11 +110,28 @@ function loadState(key: string): PersistedState {
   }
 }
 
-function getSteps(chapter: TourChapterNumber, role: TourRole | null): TourStep[] {
+function getSteps(
+  chapter: TourChapterNumber,
+  role: TourRole | null,
+  ownWorld: OwnTourWorld | null | undefined,
+): TourStep[] {
   if (chapter === 1) return CH1_STEPS;
   if (chapter === 2) return CH2_STEPS;
-  return role === "participant" ? CH3_PARTICIPANT_STEPS : CH3_CREATOR_STEPS;
+  if (role === "participant") return CH3_PARTICIPANT_STEPS;
+  return ownWorld ? CH3_OWN_WORLD_STEPS : CH3_CREATOR_STEPS;
 }
+
+/** 網址目前的參數有沒有包含 href 要求的那些(多出來的參數不管,例如 ?tab=)。 */
+function hasRequiredQuery(href: string, current: { get(name: string): string | null }): boolean {
+  const required = new URLSearchParams(href.split("?")[1] ?? "");
+  return [...required].every(([key, value]) => current.get(key) === value);
+}
+
+/**
+ * 每次進入一篇都重新挑世界觀——進度存在 localStorage,不清掉的話,上次看完
+ * 導覽之後才建立(或已經刪掉)的世界觀不會反映出來。
+ */
+const FRESH_WORLDS = { tourWorld: undefined, ownWorld: undefined, createdWorldSlug: null } as const;
 
 function isStepPhase(phase: Phase): phase is StepPhase {
   return typeof phase === "object" && phase !== null;
@@ -126,7 +152,7 @@ function isAuthBlockingPhase(phase: Phase): boolean {
  *      追蹤、動態牆、私訊、通知這些社交功能。
  *   ③「建立與協作」——先選身份(創作者/參與者),創作者路線會真的陪
  *      使用者送出一次「建立世界觀」表單,但隨時可以按「跳過這步」不被
- *      卡住。
+ *      卡住。已經有自己世界觀的人不用再建立一次,直接導到自己的後台。
  * 細節見 steps.ts 的註解。
  *
  * 掛在 RootLayout(見 layout.tsx),不是只掛在首頁——這樣元件實例在
@@ -258,11 +284,12 @@ export function OnboardingTour({
       return;
     }
     if (chapter === 3 && !state.userRole) {
-      setState((s) => ({ ...s, phase: "role-select" }));
+      setState((s) => ({ ...s, ...FRESH_WORLDS, phase: "role-select" }));
       return;
     }
     setState((s) => ({
       ...s,
+      ...FRESH_WORLDS,
       phase: { chapter, index: 0 },
       checklist: chapter === 2 ? { ...s.checklist, signup: true } : s.checklist,
     }));
@@ -276,6 +303,25 @@ export function OnboardingTour({
     arrivedStepKeyRef.current = null;
     setState((s) => ({ ...s, userRole: role, phase: { chapter: 3, index: 0 } }));
   }
+
+  /** 抓導覽要用的世界觀,寫進 state;抓不到就當作沒有,不讓導覽卡住。 */
+  async function loadTourWorlds() {
+    if (fetchingWorldRef.current) return;
+    fetchingWorldRef.current = true;
+    const { ownWorld, publicWorld } = await getTourWorlds().catch(() => ({ ownWorld: null, publicWorld: null }));
+    fetchingWorldRef.current = false;
+    setState((s) => ({
+      ...s,
+      tourWorld: publicWorld,
+      ownWorld,
+      checklist: ownWorld ? { ...s.checklist, create: true } : s.checklist,
+    }));
+  }
+
+  // 選身分的提示卡要知道使用者有沒有自己的世界觀,按鈕文字不一樣。
+  useEffect(() => {
+    if (state.phase === "role-select" && state.ownWorld === undefined) void loadTourWorlds();
+  }, [state.phase, state.ownWorld]);
 
   function nextStep() {
     if (!isStepPhase(state.phase)) return;
@@ -313,9 +359,10 @@ export function OnboardingTour({
     if (!isStepPhase(state.phase)) return;
     const { chapter, index } = state.phase;
     let cancelled = false;
+    let resizeObserver: ResizeObserver | null = null;
 
     async function run() {
-      const steps = getSteps(chapter, state.userRole);
+      const steps = getSteps(chapter, state.userRole, state.ownWorld);
       if (index < 0) return;
       // ③ 的步驟都在後台,未登入會被轉去登入頁、永遠到不了下一步。(還原上次
       // 的導覽進度、或其他入口直接進來時,也要擋在這裡。)
@@ -323,13 +370,6 @@ export function OnboardingTour({
         setState((s) => ({ ...s, phase: "checkpoint3" }));
         return;
       }
-      if (index >= steps.length) {
-        if (chapter === 3) finishTour();
-        else showChapterSelect();
-        return;
-      }
-      const step = steps[index];
-
       // 换到新的一步(無論接下來是先換頁還是直接在原頁找元素)要馬上把
       // 舊的聚光燈/提示框收掉,不然使用者會看到框還停在上一步的位置,
       // 跟已經換掉的提示文字對不上,看起來導覽卡住、跟不上換頁速度。
@@ -339,29 +379,34 @@ export function OnboardingTour({
         setRect(null);
       }
 
+      // 「需要先抓真實世界觀」的步驟,要先把資料抓回來才能正確判斷
+      // step.available(ctx)——fetch 之前 tourWorld/ownWorld 必定是
+      // undefined,先檢查 available 會永遠判定成「不可用」而被誤跳過。
+      // 第③篇創作者路線更早就需要:有沒有自己的世界觀會決定走哪一份步驟。
+      const stepId = steps[index]?.id;
+      const needsTourWorlds =
+        stepId === "world-directory-tab" ||
+        stepId === "follow-creator" ||
+        (chapter === 3 && state.userRole !== "participant");
+      if (needsTourWorlds && (state.tourWorld === undefined || state.ownWorld === undefined)) {
+        await loadTourWorlds();
+        return; // state 更新完 effect 會自己重跑一次
+      }
+
+      if (index >= steps.length) {
+        if (chapter === 3) finishTour();
+        else showChapterSelect();
+        return;
+      }
+      const step = steps[index];
+
       const ctx: TourRuntimeContext = {
         isLoggedIn: Boolean(currentUserId),
         currentUsername,
         tourWorld: state.tourWorld ?? null,
+        ownWorld: state.ownWorld ?? null,
         createdWorldSlug: state.createdWorldSlug,
       };
-
-      // 「需要先抓一個真實世界觀」的步驟,要先把資料抓回來才能正確判斷
-      // step.available(ctx)——world-directory-tab/follow-creator 的
-      // available 本來就是靠 ctx.tourWorld 判斷,fetch 之前 tourWorld
-      // 必定是 undefined,這時候就先檢查 available 會永遠判定成「不可用」
-      // 而被誤跳過,所以一定要先把這段擺在 available 檢查前面。
-      const needsTourWorld = step.id === "world-directory-tab" || step.id === "follow-creator";
-      if (needsTourWorld && state.tourWorld === undefined) {
-        if (!fetchingWorldRef.current) {
-          fetchingWorldRef.current = true;
-          const w = await getTourWorld();
-          fetchingWorldRef.current = false;
-          if (cancelled) return;
-          setState((s) => ({ ...s, tourWorld: w }));
-        }
-        return; // state 更新完 effect 會自己重跑一次
-      }
 
       if (step.available && !step.available(ctx)) {
         goToStep(chapter, index + 1);
@@ -406,12 +451,14 @@ export function OnboardingTour({
         goToStep(chapter, index + 1);
         return;
       }
-      if (pathname !== targetPathname) {
+      // 參數也要比對:使用者可能本來就在自己世界觀的後台,只是少了
+      // ?guide=1,頁面上沒有這一步要指的卡片。
+      if (pathname !== targetPathname || !hasRequiredQuery(href, searchParams)) {
         if (lastPushRef.current !== href) {
           lastPushRef.current = href;
           router.push(href);
         }
-        return; // 等網址真的換過去,pathname 變了這個 effect 會自己重跑
+        return; // 等網址真的換過去,pathname/searchParams 變了這個 effect 會自己重跑
       }
       lastPushRef.current = null;
       arrivedStepKeyRef.current = stepKey;
@@ -431,6 +478,9 @@ export function OnboardingTour({
           // 通常比畫面高,「建立世界觀」按鈕一樣要捲到置中。
           el.scrollIntoView({ behavior: shouldReduceMotion ? "auto" : "smooth", block: "center", inline: "center" });
           setRect(el.getBoundingClientRect());
+          // 目標自己變大變小(例如主題選單打開)時,框線跟提示框要跟著讓開。
+          resizeObserver = new ResizeObserver(() => setRect(el.getBoundingClientRect()));
+          resizeObserver.observe(el);
           if (step.checklistItem) setChecklist(step.checklistItem, true);
           return;
         }
@@ -450,14 +500,15 @@ export function OnboardingTour({
     void run();
     return () => {
       cancelled = true;
+      resizeObserver?.disconnect();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.phase, state.userRole, state.tourWorld, state.createdWorldSlug, pathname, searchParams, currentUserId, currentUsername]);
+  }, [state.phase, state.userRole, state.tourWorld, state.ownWorld, state.createdWorldSlug, pathname, searchParams, currentUserId, currentUsername]);
 
   // 目前這一步顯示中的時候,視窗大小/捲動位置改變要跟著重新定位。
   useEffect(() => {
     if (!isStepPhase(state.phase)) return;
-    const steps = getSteps(state.phase.chapter, state.userRole);
+    const steps = getSteps(state.phase.chapter, state.userRole, state.ownWorld);
     const step = steps[state.phase.index];
     if (!step) return;
     function update() {
@@ -472,7 +523,7 @@ export function OnboardingTour({
       window.removeEventListener("resize", update);
       window.removeEventListener("scroll", update, true);
     };
-  }, [state.phase, state.userRole]);
+  }, [state.phase, state.userRole, state.ownWorld]);
 
   useEffect(() => {
     function onKeydown(e: KeyboardEvent) {
@@ -482,12 +533,16 @@ export function OnboardingTour({
     return () => window.removeEventListener("keydown", onKeydown);
   }, [state.phase]);
 
-  const activeStep = isStepPhase(state.phase) ? getSteps(state.phase.chapter, state.userRole)[state.phase.index] : null;
+  const activeSteps = isStepPhase(state.phase) ? getSteps(state.phase.chapter, state.userRole, state.ownWorld) : [];
+  const activeStep = isStepPhase(state.phase) ? activeSteps[state.phase.index] : null;
+  // 剛在導覽裡建立世界觀的人走的是「建立完成」的文字,不是「你的世界觀」。
+  const ownWorldText =
+    state.ownWorld && !state.createdWorldSlug ? activeStep?.ownWorldText?.(state.ownWorld) : undefined;
   const stepActive = Boolean(activeStep && rect);
-  const stepTitle = activeStep ? activeStep.titleByRole?.[state.userRole ?? "creator"] ?? activeStep.title : "";
-  const stepText = activeStep ? activeStep.textByRole?.[state.userRole ?? "creator"] ?? activeStep.text : "";
+  const stepTitle = activeStep ? ownWorldText?.title ?? activeStep.titleByRole?.[state.userRole ?? "creator"] ?? activeStep.title : "";
+  const stepText = activeStep ? ownWorldText?.text ?? activeStep.textByRole?.[state.userRole ?? "creator"] ?? activeStep.text : "";
   const stepIndex = isStepPhase(state.phase) ? state.phase.index : 0;
-  const stepCount = isStepPhase(state.phase) ? getSteps(state.phase.chapter, state.userRole).length : 0;
+  const stepCount = activeSteps.length;
   const activeChapter = isStepPhase(state.phase) ? state.phase.chapter : null;
   const chapterLabel = activeChapter ? CHAPTER_TITLES[activeChapter] : "";
   const isLastStep = stepIndex + 1 >= stepCount;
@@ -496,6 +551,24 @@ export function OnboardingTour({
   // 加快回應速度:改用固定時長的 tween,不用彈簧效果的「過沖再回彈」
   // ——使用者會覺得框跟著元素移動是「馬上到位」,不是悠悠晃過去。
   const transition = shouldReduceMotion ? { duration: 0 } : { type: "tween" as const, duration: 0.15, ease: "easeOut" as const };
+
+  // 「換主題」那一步:選好就自動往下走。等待期間使用者自己按了按鈕、離開
+  // 這一步,計時器會跟著清掉,不會多跳一步。
+  const advanceOnThemeChosen = Boolean(activeStep?.advanceOnThemeChosen);
+  useEffect(() => {
+    if (!advanceOnThemeChosen) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    function onThemeChosen() {
+      clearTimeout(timer);
+      timer = setTimeout(nextStep, THEME_ADVANCE_DELAY_MS);
+    }
+    window.addEventListener(ART_THEME_CHOSEN_EVENT, onThemeChosen);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener(ART_THEME_CHOSEN_EVENT, onThemeChosen);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [advanceOnThemeChosen, state.phase]);
 
   let showAbove = false;
   let tooltipLeft = 0;
@@ -510,9 +583,18 @@ export function OnboardingTour({
     tooltipPosition = { bottom: VIEWPORT_MARGIN };
   } else if (stepActive && rect) {
     const spaceBelow = window.innerHeight - rect.bottom;
-    showAbove = spaceBelow < 170 && rect.top > 170;
+    showAbove = spaceBelow < TOOLTIP_MIN_SPACE && rect.top >= TOOLTIP_MIN_SPACE;
+    // 上下都放不下(例如手機上的「接下來可以做這些」卡片比畫面還高):貼在
+    // 畫面邊緣,不然「下一步」會掉到畫面外、按不到。預設貼底部;目標本身
+    // 就靠在畫面底部(例如矮螢幕上打開的主題選單)才改貼頂部,不要蓋住它。
+    const noRoom = spaceBelow < TOOLTIP_MIN_SPACE && !showAbove;
+    const targetAtBottom = rect.top > spaceBelow * 2;
     tooltipLeft = Math.min(Math.max(rect.left, VIEWPORT_MARGIN), window.innerWidth - TOOLTIP_WIDTH - VIEWPORT_MARGIN);
-    tooltipPosition = showAbove
+    tooltipPosition = noRoom
+      ? targetAtBottom
+        ? { top: VIEWPORT_MARGIN }
+        : { bottom: VIEWPORT_MARGIN }
+      : showAbove
       ? { bottom: window.innerHeight - rect.top + TOOLTIP_GAP }
       : { top: rect.bottom + TOOLTIP_GAP };
   }
@@ -698,7 +780,7 @@ export function OnboardingTour({
             onClick={() => chooseRole("creator")}
             className="btn-ink rounded-lg bg-primary px-4 py-2 text-base text-primary-foreground hover:bg-primary-hover"
           >
-            我想動手建立世界觀
+            {state.ownWorld ? "我想經營自己的世界觀" : "我想動手建立世界觀"}
           </button>
           <button
             type="button"
