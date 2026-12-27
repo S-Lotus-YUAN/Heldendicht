@@ -162,7 +162,7 @@ export const CH3_CREATOR_STEPS: TourStep[] = [
   {
     id: "invite-members",
     title: "邀請其他人共同創作",
-    text: "在「成員管理」輸入對方的網址代號，選好身分就會直接加入。一般成員可以投稿，編輯可以協助審核，主辦可以管理整個世界觀。對方不會收到通知，記得跟他說一聲。",
+    text: "在「成員管理」輸入對方的暱稱或網址代號，選好身分就會直接加入。一般成員可以投稿，編輯可以協助審核，主辦可以管理整個世界觀。對方不會收到通知，記得跟他說一聲。",
     selector: '[data-tour="invite-members-card"]',
     available: (ctx) => Boolean(ctx.createdWorldSlug),
     href: (ctx) => (ctx.createdWorldSlug ? `/dashboard/worlds/${ctx.createdWorldSlug}?new=1` : "/dashboard"),
@@ -192,7 +192,7 @@ export const CH3_PARTICIPANT_STEPS: TourStep[] = [
   {
     id: "joined-worlds",
     title: "被邀請加入別人的世界觀",
-    text: "被邀請後，對方的世界觀會出現在「我參與的世界觀」區塊，點進去就能編輯條目。邀請時需要你的網址代號，請到「個人資料」設定。",
+    text: "被邀請後，對方的世界觀會出現在「我參與的世界觀」區塊，點進去就能編輯條目。要先到「個人頁面」設定暱稱或網址代號，對方才搜尋得到你。",
     selector: '[data-tour="joined-worlds-section"]',
     href: () => "/dashboard",
   },

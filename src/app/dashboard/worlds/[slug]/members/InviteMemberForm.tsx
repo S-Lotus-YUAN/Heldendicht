@@ -6,13 +6,12 @@ import {
   addMember,
   searchInviteCandidates,
   type InviteCandidate,
+  type InviteSearchResult,
 } from "@/lib/actions/memberships";
 
 /**
- * 加成員改成用使用者名稱搜尋(輸入至少 2 個字後打一次 debounce 查詢),
- * 從清單裡選一個人再送出——不再要求輸入對方的完整 Email,因為「查得到
- * /查不到」本身就能拿來試探某個 Email 有沒有註冊過帳號,username 是
- * 到處都看得到的公開資訊,沒有這個問題。
+ * 用暱稱或網址代號搜尋(debounce),從清單裡選一個人再送出。不支援 Email,
+ * 因為「查得到/查不到」本身就能拿來試探某個 Email 有沒有註冊過帳號。
  */
 export function InviteMemberForm({
   worldId,
@@ -23,10 +22,9 @@ export function InviteMemberForm({
 }) {
   const [state, formAction, pending] = useActionState(addMember, undefined);
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<InviteCandidate[]>([]);
+  const [search, setSearch] = useState<{ term: string; result: InviteSearchResult } | null>(null);
   const [selected, setSelected] = useState<InviteCandidate | null>(null);
   const [role, setRole] = useState<"member" | "editor" | "admin">("member");
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const wasPending = useRef(false);
 
   useEffect(() => {
@@ -34,29 +32,38 @@ export function InviteMemberForm({
     if (wasPending.current && !pending && !hasError) {
       setSelected(null);
       setQuery("");
+      setSearch(null); // 剛加入的人要重新查,才會標成已是成員
     }
     wasPending.current = pending;
   }, [pending, state]);
 
+  const term = query.trim();
+  // 開頭的 @ 是網址代號的寫法,中間有 @ 才是 Email
+  const looksLikeEmail = term.lastIndexOf("@") > 0;
+  const canSearch = !selected && term.replace(/^@/, "") !== "" && !looksLikeEmail;
+
   useEffect(() => {
-    if (selected || query.trim().length < 2) return;
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(async () => {
-      const candidates = await searchInviteCandidates(worldId, query);
-      setResults(candidates);
+    if (!canSearch) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      const result = await searchInviteCandidates(worldId, term).catch(() => ({
+        error: "搜尋失敗,請稍後再試",
+      }));
+      // 比較晚回來的舊查詢不能蓋掉新的結果
+      if (!cancelled) setSearch({ term, result });
     }, 300);
     return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
+      cancelled = true;
+      clearTimeout(timer);
     };
-  }, [query, selected, worldId]);
+  }, [term, canSearch, worldId]);
 
-  // 查詢字數不夠或已經選好人時不顯示清單,不用額外在 effect 裡同步清空
-  // results state(避免 effect 內直接 setState 觸發連鎖重渲染)。
-  const visibleResults = !selected && query.trim().length >= 2 ? results : [];
+  // 只顯示跟目前輸入相符的結果;還沒回來之前視為搜尋中
+  const result = canSearch && search?.term === term ? search.result : null;
+  const candidates = result && "candidates" in result ? result.candidates : [];
 
   function pick(candidate: InviteCandidate) {
     setSelected(candidate);
-    setResults([]);
   }
 
   function reset() {
@@ -75,7 +82,7 @@ export function InviteMemberForm({
 
       <div className="relative flex flex-col gap-1">
         <label htmlFor="username-search" className="text-sm font-medium">
-          使用者名稱
+          暱稱或網址代號
         </label>
         {selected ? (
           <div className="flex w-64 items-center justify-between rounded-lg border border-border bg-background px-3 py-2">
@@ -95,22 +102,26 @@ export function InviteMemberForm({
               id="username-search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="輸入對方的使用者名稱搜尋"
+              placeholder="輸入對方的暱稱或網址代號"
               autoComplete="off"
               className="w-64 rounded-lg border border-border bg-surface px-3 py-2"
             />
-            {visibleResults.length > 0 && (
+            {candidates.length > 0 && (
               <ul className="absolute top-full z-10 mt-1 w-64 rounded-lg border border-border bg-surface shadow-lg">
-                {visibleResults.map((c) => (
+                {candidates.map((c) => (
                   <li key={c.id}>
                     <button
                       type="button"
                       onClick={() => pick(c)}
-                      className="block w-full px-3 py-2 text-left text-sm hover:bg-muted"
+                      disabled={c.isMember}
+                      className="block w-full px-3 py-2 text-left text-sm hover:bg-muted disabled:cursor-not-allowed disabled:hover:bg-transparent"
                     >
                       {c.displayName || c.username}
                       {c.username && (
                         <span className="ml-1 text-xs text-muted-foreground">@{c.username}</span>
+                      )}
+                      {c.isMember && (
+                        <span className="ml-2 text-xs text-muted-foreground">已經是成員</span>
                       )}
                     </button>
                   </li>
@@ -145,6 +156,17 @@ export function InviteMemberForm({
       >
         {pending ? "加入中…" : "加入這個世界觀"}
       </button>
+
+      <div role="status" className="w-full text-sm text-muted-foreground empty:hidden">
+        {!selected && looksLikeEmail && "不能用 Email 搜尋,請輸入對方的暱稱或網址代號。"}
+        {canSearch && !result && "搜尋中…"}
+        {result && "error" in result && result.error}
+        {result && "candidates" in result && candidates.length === 0 && (
+          <>
+            找不到「{term}」。新帳號預設沒有暱稱和網址代號,請對方登入後點右上角自己的名稱,在「個人頁面」至少設定其中一個,就搜尋得到了。
+          </>
+        )}
+      </div>
 
       {state && "error" in state && (
         <p className="w-full text-sm text-danger">{state.error}</p>
