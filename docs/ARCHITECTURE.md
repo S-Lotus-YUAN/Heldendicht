@@ -238,7 +238,7 @@ Heldendicht 是一個多世界觀(TRPG/世界觀共筆)協作平台:使用者可
 
 ### 新手導覽
 
-`src/components/OnboardingTour.tsx` 掛在根 layout,步驟定義在 `src/lib/onboardingTour/steps.ts`,分章節(依「創作者/參與者」角色顯示不同文案)並有一份完成清單。導覽需要一個真實的公開世界觀來示範,由 `src/lib/actions/tour.ts` 即時挑選;站上沒有公開世界觀時會跳過相關步驟。目前沒有自動化測試涵蓋導覽流程。
+`src/components/OnboardingTour.tsx` 掛在根 layout,步驟定義在 `src/lib/onboardingTour/steps.ts`,分章節(依「創作者/參與者」角色顯示不同文案)並有一份完成清單。導覽用真實的世界觀示範,由 `src/lib/actions/tour.ts` 即時挑選:使用者有自己建立的世界觀(公開或私人,多個時取最近更新的)就優先導到那裡,第③篇也會略過建立表單、直接從自己的後台(`?guide=1`)開始;沒有的話用別人的公開世界觀,站上沒有公開世界觀時會跳過相關步驟。「追蹤創作者」一步固定用別人的公開世界觀。`e2e/tour-create-world.mjs` 搭配假的 Supabase 測第③篇與上述導向。
 
 ### 認證流程重點
 

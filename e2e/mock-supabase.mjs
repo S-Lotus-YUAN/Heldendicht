@@ -3,6 +3,9 @@
 // 不是完整的 PostgREST 實作:沒特別處理的查詢一律回空陣列/null。
 //
 // 用法:node e2e/mock-supabase.mjs [port]  (預設 54399)
+// 測試用的控制端點(不是 Supabase 的 API):
+//   POST /__reset  清掉所有世界觀
+//   POST /__seed   放進一個世界觀,body 是 { slug, name, mine, is_public, is_solo, updated_at }
 // 環境變數 MOCK_CREATE_DELAY_MS="min,max" 可以讓建立世界觀的回應隨機延遲,
 // 模擬正式站的網路時間差,找出時間點相關的競態問題。
 import http from "node:http";
@@ -10,6 +13,7 @@ import crypto from "node:crypto";
 
 export const MOCK_JWT_SECRET = "heldendicht-e2e-mock-secret";
 export const MOCK_USER_ID = "00000000-0000-4000-8000-000000000001";
+export const MOCK_OTHER_USER_ID = "00000000-0000-4000-8000-000000000002";
 const NOW = new Date().toISOString();
 
 const b64url = (buf) => Buffer.from(buf).toString("base64url");
@@ -102,6 +106,27 @@ export function startMockSupabase(port = 54399) {
     if (req.method === "OPTIONS") return send(204);
     if (latency > 0) await new Promise((r) => setTimeout(r, latency));
 
+    if (path === "/__reset") {
+      worlds.clear();
+      return send(200, {});
+    }
+    if (path === "/__seed") {
+      const { mine, ...input } = JSON.parse(raw || "{}");
+      worlds.set(input.slug, {
+        id: crypto.randomUUID(),
+        is_public: true,
+        is_solo: false,
+        created_at: NOW,
+        updated_at: NOW,
+        ...input,
+        owner_id: mine ? MOCK_USER_ID : MOCK_OTHER_USER_ID,
+        profiles: mine
+          ? { display_name: profile.display_name, username: profile.username }
+          : { display_name: "別的創作者", username: "other" },
+      });
+      return send(200, {});
+    }
+
     if (path === "/auth/v1/user") return send(200, mockUser);
     if (path.startsWith("/auth/v1/")) return send(200, {});
 
@@ -132,6 +157,7 @@ export function startMockSupabase(port = 54399) {
           icon_path: null,
           social_links: null,
           created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
           ...input,
           profiles: { display_name: profile.display_name, username: profile.username },
         };
@@ -140,14 +166,26 @@ export function startMockSupabase(port = 54399) {
       }
 
       let rows = [];
-      if (table === "profiles") rows = [profile];
+      if (table === "profiles") {
+        rows =
+          url.searchParams.get("username") === "eq.other"
+            ? [{ ...profile, id: MOCK_OTHER_USER_ID, username: "other", display_name: "別的創作者" }]
+            : [profile];
+      }
       if (table === "worlds") {
-        const slugFilter = url.searchParams.get("slug");
-        const slug = slugFilter?.startsWith("eq.") ? slugFilter.slice(3) : null;
-        rows = slug ? (worlds.has(slug) ? [worlds.get(slug)] : []) : [...worlds.values()];
+        rows = [...worlds.values()];
+        for (const column of ["slug", "owner_id", "is_public"]) {
+          const [, op, value] = url.searchParams.get(column)?.match(/^(eq|neq)\.(.*)$/) ?? [];
+          if (op) rows = rows.filter((w) => (String(w[column]) === value) === (op === "eq"));
+        }
+        if (url.searchParams.get("order")?.startsWith("updated_at.desc")) {
+          rows.sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+        }
+        const limit = url.searchParams.get("limit");
+        if (limit) rows = rows.slice(0, Number(limit));
       }
       if (table === "world_memberships") {
-        rows = [...worlds.values()].map((w) => ({
+        rows = [...worlds.values()].filter((w) => w.owner_id === MOCK_USER_ID).map((w) => ({
           role: "admin",
           world_id: w.id,
           worlds: { id: w.id, slug: w.slug, name: w.name, owner_id: w.owner_id },

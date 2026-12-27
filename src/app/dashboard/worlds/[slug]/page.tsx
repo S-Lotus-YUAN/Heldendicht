@@ -48,6 +48,8 @@ export default async function WorldDashboardPage({
   const { slug } = await params;
   const sp = await searchParams;
   const isNewlyCreated = sp.new === "1";
+  // 新手導覽帶使用者看自己既有的世界觀(見 lib/onboardingTour/steps.ts)。
+  const isGuided = sp.guide === "1";
   await requireUser();
   const supabase = await createClient();
 
@@ -278,9 +280,9 @@ export default async function WorldDashboardPage({
 
       <WorldSocialLinksBar socialLinks={world.social_links} />
 
-      {isNewlyCreated && (
+      {(isNewlyCreated || (isGuided && isStaff)) && (
         <div data-tour="new-world-onboarding">
-          <NewWorldOnboarding worldSlug={world.slug} isSolo={world.is_solo} />
+          <NewWorldOnboarding worldSlug={world.slug} isSolo={world.is_solo} isNew={isNewlyCreated} />
         </div>
       )}
 
@@ -342,7 +344,9 @@ export default async function WorldDashboardPage({
         </div>
 
         <div className="lg:order-1 lg:col-span-9 lg:min-w-0">
-          <NodeTabs tabs={desktopTabs} syncParam="tab" />
+          {/* 導覽開始時換 key,回到第一個分頁——公告編輯器在那裡,停在別的
+              分頁的話導覽會找不到。 */}
+          <NodeTabs key={isGuided ? "guided" : "default"} tabs={desktopTabs} syncParam="tab" />
         </div>
       </div>
     </div>

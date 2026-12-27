@@ -1,4 +1,4 @@
-import type { TourWorld } from "@/lib/actions/tour";
+import type { OwnTourWorld, TourWorld } from "@/lib/actions/tour";
 
 export type TourRole = "creator" | "participant";
 
@@ -18,6 +18,8 @@ export type TourRuntimeContext = {
   isLoggedIn: boolean;
   currentUsername: string | null;
   tourWorld: TourWorld | null;
+  /** 使用者自己建立的世界觀;有的話,介紹世界觀的步驟優先導到這裡。 */
+  ownWorld: OwnTourWorld | null;
   createdWorldSlug: string | null;
 };
 
@@ -27,6 +29,8 @@ export type TourStep = {
   titleByRole?: Partial<Record<TourRole, string>>;
   text: string;
   textByRole?: Partial<Record<TourRole, string>>;
+  /** 有自己的世界觀時改用這份文字(例如把「別人的百科」換成「你的百科」)。 */
+  ownWorldText?: (world: OwnTourWorld) => { title: string; text: string };
   selector: string;
   /** 這一步要先帶使用者去哪個真實網址;已經在那一頁就不會再導一次。 */
   href: (ctx: TourRuntimeContext) => string;
@@ -77,8 +81,15 @@ export const CH1_STEPS: TourStep[] = [
     title: "每個世界觀都有自己的百科",
     text: "點進一個世界觀,「世界觀百科」分頁就是所有條目(人物、地點、物產⋯⋯)的清單,像一本維基百科;旁邊的「故事時間軸」「活動報名」分頁則是連載劇情跟揪團活動。",
     selector: '[data-tour="world-directory-tab"]',
-    href: (ctx) => (ctx.tourWorld ? `/worlds/${ctx.tourWorld.slug}` : "/"),
-    available: (ctx) => Boolean(ctx.tourWorld),
+    ownWorldText: (world) => ({
+      title: "這是你的世界觀的百科",
+      text: `這是「${world.name}」的公開頁面。「世界觀百科」分頁會列出所有條目(人物、地點、物產⋯⋯),像一本維基百科;旁邊還有「故事時間軸」等分頁。`,
+    }),
+    href: (ctx) => {
+      const world = ctx.ownWorld ?? ctx.tourWorld;
+      return world ? `/worlds/${world.slug}` : "/";
+    },
+    available: (ctx) => Boolean(ctx.ownWorld ?? ctx.tourWorld),
     checklistItem: "directory",
   },
   {
@@ -133,6 +144,19 @@ export const CH2_STEPS: TourStep[] = [
   },
 ];
 
+/**
+ * 第③篇後半段要在哪個世界觀的後台示範:剛在導覽裡建立的優先,其次是原本
+ * 就有的。網址參數決定後台頁面要不要顯示「接下來可以做這些」卡片
+ * (?new=1 是剛建立完成,?guide=1 是帶既有的世界觀看一次)。
+ */
+function worldDashboardHref(ctx: TourRuntimeContext): string {
+  if (ctx.createdWorldSlug) return `/dashboard/worlds/${ctx.createdWorldSlug}?new=1`;
+  if (ctx.ownWorld) return `/dashboard/worlds/${ctx.ownWorld.slug}?guide=1`;
+  return "/dashboard";
+}
+
+const hasWorldDashboard = (ctx: TourRuntimeContext) => Boolean(ctx.createdWorldSlug ?? ctx.ownWorld);
+
 /** 第③篇「建立與協作」——創作者視角:真的走一次建立世界觀的流程。 */
 export const CH3_CREATOR_STEPS: TourStep[] = [
   {
@@ -155,17 +179,22 @@ export const CH3_CREATOR_STEPS: TourStep[] = [
     id: "new-world-onboarding",
     title: "建立完成,接下來可以做這些",
     text: "這幾張卡片是建立後可以做的事，建議先寫導讀，再建立第一個角色或條目。點卡片會先離開這一頁，之後可以從頁尾的「重新看新手導覽」再回來。",
+    ownWorldText: (world) => ({
+      title: "從你的世界觀接著做",
+      text: `這是「${world.name}」的後台。這幾張卡片是接下來可以做的事，還沒寫導讀的話建議先寫。點卡片會先離開這一頁，之後可以從頁尾的「重新看新手導覽」再回來。`,
+    }),
     selector: '[data-tour="new-world-onboarding"]',
-    available: (ctx) => Boolean(ctx.createdWorldSlug),
-    href: (ctx) => (ctx.createdWorldSlug ? `/dashboard/worlds/${ctx.createdWorldSlug}?new=1` : "/dashboard"),
+    available: hasWorldDashboard,
+    href: worldDashboardHref,
   },
   {
     id: "invite-members",
     title: "邀請其他人共同創作",
     text: "在「成員管理」輸入對方的暱稱或網址代號，選好身分就會直接加入。一般成員可以投稿，編輯可以協助審核，主辦可以管理整個世界觀。對方不會收到通知，記得跟他說一聲。",
     selector: '[data-tour="invite-members-card"]',
-    available: (ctx) => Boolean(ctx.createdWorldSlug),
-    href: (ctx) => (ctx.createdWorldSlug ? `/dashboard/worlds/${ctx.createdWorldSlug}?new=1` : "/dashboard"),
+    // 「個人創作」沒有成員管理,卡片不會出現。
+    available: (ctx) => hasWorldDashboard(ctx) && (Boolean(ctx.createdWorldSlug) || !ctx.ownWorld?.isSolo),
+    href: worldDashboardHref,
     checklistItem: "invite",
   },
   {
@@ -173,8 +202,8 @@ export const CH3_CREATOR_STEPS: TourStep[] = [
     title: "發布公告,讓大家知道最新進度",
     text: "在這裡發布更新進度或招募訊息，會顯示在世界觀首頁。",
     selector: '[data-tour="announcement-editor"]',
-    available: (ctx) => Boolean(ctx.createdWorldSlug),
-    href: (ctx) => (ctx.createdWorldSlug ? `/dashboard/worlds/${ctx.createdWorldSlug}?new=1` : "/dashboard"),
+    available: hasWorldDashboard,
+    href: worldDashboardHref,
     checklistItem: "announce",
   },
   {
@@ -182,10 +211,18 @@ export const CH3_CREATOR_STEPS: TourStep[] = [
     title: "新手任務清單會一路跟著你",
     text: "這份清單會留著，方便你接著做。關掉之後，可以從頁尾的「重新看新手導覽」再打開。",
     selector: "#onboarding-checklist-widget",
-    href: (ctx) => (ctx.createdWorldSlug ? `/dashboard/worlds/${ctx.createdWorldSlug}` : "/dashboard"),
+    href: (ctx) => worldDashboardHref(ctx).split("?")[0],
     widgetTarget: true,
   },
 ];
+
+/**
+ * 第③篇「建立與協作」——已經有自己世界觀的創作者:不用再走一次建立表單,
+ * 直接從自己世界觀的後台開始。
+ */
+export const CH3_OWN_WORLD_STEPS: TourStep[] = CH3_CREATOR_STEPS.filter(
+  (step) => step.id !== "create-world" && step.id !== "create-world-submit",
+);
 
 /** 第③篇「建立與協作」——參與者視角:主要想共編別人的世界觀,不強迫真的建立一個。 */
 export const CH3_PARTICIPANT_STEPS: TourStep[] = [

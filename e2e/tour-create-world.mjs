@@ -3,6 +3,9 @@
 // 也接著跳到下一步,不會卡在空白的建立表單上。同一段流程重複跑很多次,
 // 專門抓偶發的時間差問題。
 //
+// 名稱以 own 開頭的情境測「已經有自己世界觀的人」:導覽要優先導到自己的
+// 世界觀,不用再走一次建立表單。
+//
 // 預設搭配 e2e/mock-supabase.mjs(假的 Supabase,不需要帳密):
 //   npm i -D playwright && npx playwright install chromium
 //   node e2e/mock-supabase.mjs &
@@ -10,6 +13,8 @@
 //     SUPABASE_SERVICE_ROLE_KEY=service npx next build
 //   (同樣的環境變數) npx next start -p 3100 &
 //   E2E_BASE_URL=http://127.0.0.1:3100 node e2e/tour-create-world.mjs
+//
+// 每個情境開始前都會清空假 Supabase 的世界觀,所以不能對真的 Supabase 跑。
 //
 // 參數(環境變數):
 //   E2E_RUNS          每種情境跑幾次(預設 20)
@@ -24,6 +29,13 @@ const only = process.env.E2E_SCENARIOS?.split(",").filter(Boolean);
 const reducedMotion = process.env.E2E_REDUCED_MOTION === "1" ? "reduce" : "no-preference";
 // @supabase/ssr 的 cookie 名稱是 sb-<網址第一段>-auth-token
 const cookieName = `sb-${new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "http://127.0.0.1:54399").hostname.split(".")[0]}-auth-token`;
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "http://127.0.0.1:54399";
+async function mockControl(path, body = {}) {
+  const res = await fetch(`${supabaseUrl}${path}`, { method: "POST", body: JSON.stringify(body) });
+  if (!res.ok) throw new Error(`假 Supabase 的 ${path} 回應 ${res.status}`);
+}
+const seedWorld = (world) => mockControl("/__seed", world);
 
 const TOUR = '[role="dialog"][aria-label="新手導覽"]';
 const STEP_TIMEOUT = 15000;
@@ -110,14 +122,7 @@ const scenarios = {
   // (React 的 <form action> 在動作結束後會把沒受控的欄位清空,所以名稱要重填。)
   async duplicateSlugThenSubmit(page) {
     const taken = uniqueSlug();
-    {
-      const tour = await enterCreateWorldForm(page);
-      await page.fill("#name", `先佔用 ${taken}`);
-      await page.fill("#slug", taken);
-      await page.locator('[data-tour="create-world-submit"]').click();
-      await expectCreatedAndTourContinues(page, tour, taken);
-    }
-    await page.evaluate(() => localStorage.clear());
+    await seedWorld({ slug: taken, name: `別人先佔用 ${taken}` });
     const tour = await enterCreateWorldForm(page);
     await page.fill("#name", `重複 ${taken}`);
     await page.fill("#slug", taken);
@@ -243,7 +248,102 @@ const scenarios = {
       .or(tour.getByText("發布公告,讓大家知道最新進度")).or(tour.getByText("新手任務清單會一路跟著你"))
       .first().waitFor({ timeout: STEP_TIMEOUT });
   },
+
+  // 第①篇的百科步驟:有自己的世界觀(就算是私人的、別人的比較新)要導到
+  // 自己的;有好幾個就挑最近更新的。
+  async ownDirectory(page) {
+    await seedWorld({ slug: "mine-old", name: "我的舊世界", mine: true, updated_at: "2026-01-01T00:00:00Z" });
+    await seedWorld({ slug: "mine", name: "我的世界", mine: true, is_public: false, updated_at: "2026-02-01T00:00:00Z" });
+    await seedWorld({ slug: "theirs", name: "別人的世界", updated_at: "2026-03-01T00:00:00Z" });
+    await goToDirectoryStep(page);
+    await page.waitForURL(`${base}/worlds/mine`, { timeout: STEP_TIMEOUT });
+    await page.locator(TOUR).getByText("這是「我的世界」的公開頁面").waitFor({ timeout: STEP_TIMEOUT });
+  },
+
+  // 沒有自己的世界觀:維持逛別人的公開世界觀。
+  async noOwnDirectory(page) {
+    await seedWorld({ slug: "theirs", name: "別人的世界" });
+    await goToDirectoryStep(page);
+    await page.waitForURL(`${base}/worlds/theirs`, { timeout: STEP_TIMEOUT });
+    await page.locator(TOUR).getByText("每個世界觀都有自己的百科").waitFor({ timeout: STEP_TIMEOUT });
+  },
+
+  // 看過導覽之後才建立世界觀,從章節選單重看要導到新的那個,不能沿用
+  // 上次記在 localStorage 的結果。
+  async ownCreatedAfterTour(page) {
+    await seedWorld({ slug: "theirs", name: "別人的世界" });
+    await goToDirectoryStep(page);
+    await page.waitForURL(`${base}/worlds/theirs`, { timeout: STEP_TIMEOUT });
+    await page.locator(TOUR).filter({ hasText: "每個世界觀都有自己的百科" })
+      .getByRole("button", { name: "跳過導覽" }).click({ timeout: STEP_TIMEOUT });
+    await seedWorld({ slug: "mine", name: "我的世界", mine: true });
+    await goToDirectoryStep(page, { reopen: false });
+    await page.waitForURL(`${base}/worlds/mine`, { timeout: STEP_TIMEOUT });
+    await page.locator(TOUR).getByText("這是「我的世界」的公開頁面").waitFor({ timeout: STEP_TIMEOUT });
+  },
+
+  // 追蹤創作者不能追蹤自己:有自己的世界觀也還是要去別人的個人頁。
+  async ownFollowsOthers(page) {
+    await seedWorld({ slug: "mine", name: "我的世界", mine: true });
+    await seedWorld({ slug: "theirs", name: "別人的世界" });
+    await page.goto(`${base}/?tour=1`);
+    await page.getByRole("button", { name: /② 註冊與社交/ }).click({ timeout: STEP_TIMEOUT });
+    await page.waitForURL(/\/u\/other$/, { timeout: STEP_TIMEOUT });
+  },
+
+  // 第③篇:有自己的世界觀就直接到自己的後台,走完整篇都不會出現建立表單。
+  // 從首頁、自己的後台(同一頁、只差參數)、後台的其他分頁各出發一次。
+  async ownChapter3(page) {
+    const tour = page.locator(TOUR);
+    await seedWorld({ slug: "mine", name: "我的世界", mine: true });
+    for (const start of ["/?tour=1", "/dashboard/worlds/mine?tour=1", "/dashboard/worlds/mine?tab=admin&tour=1"]) {
+      await page.goto(`${base}${start}`);
+      await page.getByRole("button", { name: /③ 建立與協作/ }).click({ timeout: STEP_TIMEOUT });
+      await page.getByRole("button", { name: "我想經營自己的世界觀" }).click({ timeout: STEP_TIMEOUT });
+      await tour.getByText("從你的世界觀接著做").waitFor({ timeout: STEP_TIMEOUT });
+      expectPath(page, "/dashboard/worlds/mine");
+      if (await page.getByText("世界觀建立完成").isVisible()) throw new Error("既有的世界觀顯示了「建立完成」");
+      await passStep(page, "從你的世界觀接著做");
+      await passStep(page, "邀請其他人共同創作");
+      await passStep(page, "發布公告,讓大家知道最新進度");
+      await tour.getByText("新手任務清單會一路跟著你").waitFor({ timeout: STEP_TIMEOUT });
+      expectPath(page, "/dashboard/worlds/mine");
+      await tour.getByRole("button", { name: "完成導覽" }).click();
+      await page.getByText("三篇都導覽完成").waitFor({ timeout: STEP_TIMEOUT });
+    }
+  },
+
+  // 「個人創作」沒有成員管理:跳過邀請那一步。
+  async ownSolo(page) {
+    const tour = page.locator(TOUR);
+    await seedWorld({ slug: "solo", name: "個人世界", mine: true, is_solo: true });
+    await page.goto(`${base}/dashboard?tour=1`);
+    await page.getByRole("button", { name: /③ 建立與協作/ }).click({ timeout: STEP_TIMEOUT });
+    await page.getByRole("button", { name: "我想經營自己的世界觀" }).click({ timeout: STEP_TIMEOUT });
+    await passStep(page, "從你的世界觀接著做");
+    await tour.getByText("發布公告,讓大家知道最新進度").waitFor({ timeout: STEP_TIMEOUT });
+  },
 };
+
+/** 等到某一步顯示,按它的「下一步」。換步時舊提示框還在淡出,所以要用標題認。 */
+async function passStep(page, title) {
+  const tip = page.locator(TOUR).filter({ hasText: title });
+  await tip.waitFor({ timeout: STEP_TIMEOUT });
+  await tip.getByRole("button", { name: "下一步" }).click({ timeout: STEP_TIMEOUT });
+}
+
+/** 從章節選單進第①篇,按到第 3 步(百科)。reopen: false 表示選單已經開著。 */
+async function goToDirectoryStep(page, { reopen = true } = {}) {
+  if (reopen) await page.goto(`${base}/?tour=1`);
+  await page.getByRole("button", { name: /① 首頁與公開世界觀/ }).click({ timeout: STEP_TIMEOUT });
+  await passStep(page, "先逛逛別人打造的世界");
+  await passStep(page, "全站最新動態");
+}
+
+function expectPath(page, expected) {
+  const path = new URL(page.url()).pathname;
+  if (path !== expected) throw new Error(`應該在 ${expected},實際在 ${path}`);
+}
 
 const browser = await chromium.launch();
 const summary = {};
@@ -268,6 +368,7 @@ for (const [name, fn] of Object.entries(scenarios)) {
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     try {
+      await mockControl("/__reset");
       await fn(page);
       summary[name].pass++;
     } catch (e) {
