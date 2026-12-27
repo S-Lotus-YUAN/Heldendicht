@@ -46,6 +46,8 @@ export type TourStep = {
    * 表單才能繼續看完整趟導覽。
    */
   waitForCreation?: boolean;
+  /** 手機寬度時提示框固定貼在畫面下方,不蓋住表單上方的選項(表單比畫面高時用)。 */
+  dockBottomOnSmall?: boolean;
   widgetTarget?: boolean;
 };
 
@@ -136,45 +138,49 @@ export const CH3_CREATOR_STEPS: TourStep[] = [
   {
     id: "create-world",
     title: "建立你的第一個世界觀",
-    text: "這是你專屬的創作後台。按「下一步」去填建立世界觀的表單。",
+    text: "這裡是你的創作後台。按「下一步」，去填建立世界觀的表單。",
     selector: '[data-tour="create-world"]',
     href: () => "/dashboard",
   },
   {
     id: "create-world-submit",
     title: "填好之後送出",
-    text: "名稱、slug 填好,世界觀類型記得照實際情況選:企劃(共筆者的角色跟條目都要你審核過才生效)、Paro(共筆者建立角色直接生效,不用審核)、個人創作(不開放別人加入)。其他欄位可以先留預設值,按下面的「建立世界觀」送出——我們會在新世界觀頁面自動接著繼續導覽。不想現在就建立的話,也可以按「跳過這步」直接看完後面的介紹。",
+    text: "填好名稱和 slug，選好類型，按這裡建立。類型的說明在表單上。不想現在建立，按「跳過這步」。",
     selector: '[data-tour="create-world-submit"]',
     href: () => "/dashboard/worlds/new",
     waitForCreation: true,
+    dockBottomOnSmall: true,
   },
   {
     id: "new-world-onboarding",
     title: "建立完成,接下來可以做這些",
-    text: "這幾張卡片都是建立完世界觀後可以做的事——補基本資料、設定角色卡格式、規劃分類,點進去照著做就對了。",
+    text: "這幾張卡片是建立後可以做的事，建議先寫導讀，再建立第一個角色或條目。點卡片會先離開這一頁，之後可以從頁尾的「重新看新手導覽」再回來。",
     selector: '[data-tour="new-world-onboarding"]',
+    available: (ctx) => Boolean(ctx.createdWorldSlug),
     href: (ctx) => (ctx.createdWorldSlug ? `/dashboard/worlds/${ctx.createdWorldSlug}?new=1` : "/dashboard"),
   },
   {
     id: "invite-members",
     title: "邀請其他人共同創作",
-    text: "世界觀可以多人協作。邀請共同編輯者一起寫條目,或讓訪客瀏覽你的設定。",
+    text: "在「成員管理」輸入對方的網址代號，選好身分就會直接加入。一般成員可以投稿，編輯可以協助審核，主辦可以管理整個世界觀。對方不會收到通知，記得跟他說一聲。",
     selector: '[data-tour="invite-members-card"]',
+    available: (ctx) => Boolean(ctx.createdWorldSlug),
     href: (ctx) => (ctx.createdWorldSlug ? `/dashboard/worlds/${ctx.createdWorldSlug}?new=1` : "/dashboard"),
     checklistItem: "invite",
   },
   {
     id: "announcement-editor",
     title: "發布公告,讓大家知道最新進度",
-    text: "世界觀首頁可以發公告——更新進度、招募共編,都會出現在這裡跟全站的最新動態中。",
+    text: "在這裡發布更新進度或招募訊息，會顯示在世界觀首頁。",
     selector: '[data-tour="announcement-editor"]',
+    available: (ctx) => Boolean(ctx.createdWorldSlug),
     href: (ctx) => (ctx.createdWorldSlug ? `/dashboard/worlds/${ctx.createdWorldSlug}?new=1` : "/dashboard"),
     checklistItem: "announce",
   },
   {
     id: "checklist-widget",
     title: "新手任務清單會一路跟著你",
-    text: "導覽結束後,這個小工具還會留在畫面上,提醒你還沒做完的事。",
+    text: "這份清單會留著，方便你接著做。關掉之後，可以從頁尾的「重新看新手導覽」再打開。",
     selector: "#onboarding-checklist-widget",
     href: (ctx) => (ctx.createdWorldSlug ? `/dashboard/worlds/${ctx.createdWorldSlug}` : "/dashboard"),
     widgetTarget: true,
@@ -186,14 +192,14 @@ export const CH3_PARTICIPANT_STEPS: TourStep[] = [
   {
     id: "joined-worlds",
     title: "被邀請加入別人的世界觀",
-    text: "如果有創作者邀請你當共同編輯者,對方的世界觀就會出現在這個「我參與的世界觀」區塊,可以直接點進去編輯條目內容,不用自己從零開始建立世界觀。",
+    text: "被邀請後，對方的世界觀會出現在「我參與的世界觀」區塊，點進去就能編輯條目。邀請時需要你的網址代號，請到「個人資料」設定。",
     selector: '[data-tour="joined-worlds-section"]',
     href: () => "/dashboard",
   },
   {
     id: "checklist-widget",
     title: "新手任務清單會一路跟著你",
-    text: "導覽結束後,這個小工具還會留在畫面上,提醒你還沒做完的事。",
+    text: "這份清單會留著，方便你接著做。關掉之後，可以從頁尾的「重新看新手導覽」再打開。",
     selector: "#onboarding-checklist-widget",
     href: () => "/dashboard",
     widgetTarget: true,

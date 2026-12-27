@@ -149,6 +149,8 @@ export function OnboardingTour({
   });
   const [rect, setRect] = useState<DOMRect | null>(null);
   const [widgetCollapsed, setWidgetCollapsed] = useState(false);
+  // 手機上可收合的提示框:記住「目前這一步被展開了」,換一步就自動收回。
+  const [expandedTipKey, setExpandedTipKey] = useState<string | null>(null);
   const fetchingWorldRef = useRef(false);
   const lastPushRef = useRef<string | null>(null);
   const hydratedRef = useRef(false);
@@ -489,7 +491,15 @@ export function OnboardingTour({
   let showAbove = false;
   let tooltipLeft = 0;
   let tooltipPosition: { top: number } | { bottom: number } = { top: 0 };
-  if (stepActive && rect) {
+  const dockBottom = Boolean(activeStep?.dockBottomOnSmall) && typeof window !== "undefined" && window.innerWidth < 640;
+  // 這一步手機上預設收合,只留標題與按鈕,避免蓋住表單的選項。
+  const collapsible = Boolean(activeStep?.dockBottomOnSmall) && dockBottom;
+  const stepKeyNow = isStepPhase(state.phase) ? `${state.phase.chapter}-${state.phase.index}` : "";
+  const tipExpanded = expandedTipKey === stepKeyNow;
+  if (stepActive && rect && dockBottom) {
+    tooltipLeft = VIEWPORT_MARGIN;
+    tooltipPosition = { bottom: VIEWPORT_MARGIN };
+  } else if (stepActive && rect) {
     const spaceBelow = window.innerHeight - rect.bottom;
     showAbove = spaceBelow < 170 && rect.top > 170;
     tooltipLeft = Math.min(Math.max(rect.left, VIEWPORT_MARGIN), window.innerWidth - TOOLTIP_WIDTH - VIEWPORT_MARGIN);
@@ -544,11 +554,26 @@ export function OnboardingTour({
             exit={{ opacity: 0 }}
             transition={transition}
           >
-            <p className="text-xs text-muted-foreground">
-              {chapterLabel} · {stepIndex + 1} / {stepCount}
-            </p>
-            <p className="mt-1 font-semibold">{stepTitle}</p>
-            <p className="mt-1 text-sm text-muted-foreground">{stepText}</p>
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-xs text-muted-foreground">
+                  {chapterLabel} · {stepIndex + 1} / {stepCount}
+                </p>
+                <p className="mt-1 font-semibold">{stepTitle}</p>
+              </div>
+              {collapsible && (
+                <button
+                  type="button"
+                  onClick={() => setExpandedTipKey(tipExpanded ? null : stepKeyNow)}
+                  className="shrink-0 text-xs text-muted-foreground underline"
+                >
+                  {tipExpanded ? "收合" : "展開說明"}
+                </button>
+              )}
+            </div>
+            {(!collapsible || tipExpanded) && (
+              <p className="mt-1 text-sm text-muted-foreground">{stepText}</p>
+            )}
             <div className="mt-3 flex items-center justify-between gap-2">
               <button type="button" onClick={showChapterSelect} className="text-sm text-muted-foreground underline">
                 跳過導覽
