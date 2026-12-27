@@ -46,6 +46,8 @@ export type TourStep = {
    * 表單才能繼續看完整趟導覽。
    */
   waitForCreation?: boolean;
+  /** 手機寬度時提示框固定貼在畫面下方,不蓋住表單上方的選項(表單比畫面高時用)。 */
+  dockBottomOnSmall?: boolean;
   widgetTarget?: boolean;
 };
 
@@ -147,6 +149,7 @@ export const CH3_CREATOR_STEPS: TourStep[] = [
     selector: '[data-tour="create-world-submit"]',
     href: () => "/dashboard/worlds/new",
     waitForCreation: true,
+    dockBottomOnSmall: true,
   },
   {
     id: "new-world-onboarding",
