@@ -1,13 +1,24 @@
 /** 感謝名單(/credits)的內容。換字型或有新的協助者時改這裡就好。 */
 
-export type Tester = {
+export type Contributor = {
   /** 本人同意公開的稱呼。 */
   name: string;
-  /** 選填,一句話說明協助了什麼。 */
+  /** 選填,站上的網址代號,有填就連到對方的個人頁面。 */
+  username?: string;
+  /** 選填,一句話說明幫了什麼。 */
   note?: string;
 };
 
-export const TESTERS: Tester[] = [];
+/** 協助測試網站的人。 */
+export const TESTERS: Contributor[] = [{ name: "梅娜莉", username: "menalii" }];
+
+/** 協助制定邏輯、科普創作規則的人。 */
+export const RULE_ADVISORS: Contributor[] = [
+  { name: "醉裡挑燈" },
+  { name: "白樺" },
+  { name: "月璽" },
+  { name: "千津" },
+];
 
 const OFL = { label: "SIL OFL 1.1", url: "https://openfontlicense.org" };
 
