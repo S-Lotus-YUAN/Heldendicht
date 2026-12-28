@@ -60,9 +60,10 @@ export const CJK_FONTS: FontCredit[] = [
   },
   {
     name: "佮逸體等寬",
-    author: "字嗨 zi-hi.com",
+    author: "逸嘉 YiCHiA(字型製作:字嗨 zi-hi.com)",
     usedFor: "田野筆記的標題",
-    url: "https://zi-hi.com",
+    url: "https://www.instagram.com/yichia_kawa/",
+    license: OFL,
   },
 ];
 
