@@ -110,17 +110,22 @@ const heroTitleFont = Allura({
 // 所以用 @fontsource/iansui 包裡的字型檔自行寄存)。兩個都只在切換成
 // 東方玄幻主題時才看得到,檔案偏大(館閣楷含全字庫、芫荽含常用繁中),
 // 不設 preload,避免拖慢其他主題的首次載入。
+// 館閣楷沒有拉丁字母。next/font 預設會在字型後面自動接一個
+// local("Arial") 的備援,站名的英文就會落到訪客電腦裡的 Arial,
+// 所以關掉(adjustFontFallback: false),英文改由 globals.css 接芫荽。
 const wuxiaTitle = localFont({
   src: "./fonts/GuanGeKai-Regular.woff2",
   variable: "--font-wuxia-title",
   display: "swap",
   preload: false,
+  adjustFontFallback: false,
 });
 const wuxiaBody = localFont({
   src: "./fonts/Iansui-Regular.woff2",
   variable: "--font-wuxia-body",
   display: "swap",
   preload: false,
+  adjustFontFallback: false,
 });
 
 // 其餘六種主題(劇本手稿/田野筆記/羊皮紙卷軸/製圖師手記/占星曆書/
