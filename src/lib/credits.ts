@@ -51,7 +51,7 @@ export const CJK_FONTS: FontCredit[] = [
   {
     name: "館閣楷",
     author: "The GuanGe Kai Project Authors",
-    usedFor: "東方玄幻的標題",
+    usedFor: "東方玄幻的中文標題",
     url: "https://github.com/wainshine/guangeti",
     license: OFL,
   },
@@ -100,7 +100,7 @@ export const LATIN_FONTS: FontCredit[] = [
   google("Allura", "Robert Leuschke", "首頁大標題"),
   google("Courier Prime", "Alan Dague-Greene", "劇本手稿的標題"),
   google("Kalam", "Indian Type Foundry", "田野筆記的標題"),
-  google("IM Fell English SC", "Igino Marini", "羊皮紙卷軸的標題"),
+  google("IM Fell English SC", "Igino Marini", "羊皮紙卷軸的標題、東方玄幻的英文標題"),
   google("Playfair Display", "Claus Eggers Sørensen", "製圖師手記、報紙手帳的標題"),
   google("Cormorant Garamond", "Christian Thalmann", "占星曆書的標題"),
   google("Space Mono", "Colophon Foundry", "報紙手帳的標籤"),

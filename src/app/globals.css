@@ -98,11 +98,13 @@
 :root[data-art-theme="field"] {
   --font-display: var(--font-field);
 }
-/* 東方玄幻標題改用自存的館閣楷(--font-wuxia-title),中文、拉丁字母
-   都靠它顯示;內文另外用自存的芫荽(--font-wuxia-body),對照下面
-   h1~h3 跟 body 規則。 */
+/* 東方玄幻標題的中文用自存的館閣楷(--font-wuxia-title),它沒有拉丁
+   字母,英文由 IM Fell English SC(--font-wuxia-latin)接手,再缺的字
+   才用芫荽(--font-wuxia-body);內文也用芫荽,對照下面 h1~h3 跟 body
+   規則。 */
 :root[data-art-theme="wuxia"] {
-  --font-display: var(--font-wuxia-title);
+  --font-display: var(--font-wuxia-title), var(--font-wuxia-latin),
+    var(--font-wuxia-body);
 }
 :root[data-art-theme="scroll"] {
   --font-display: var(--font-scroll);
