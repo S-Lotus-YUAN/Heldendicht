@@ -1,3 +1,4 @@
+import { CroppedImage } from "@/components/CroppedImage";
 import Link from "next/link";
 
 /**
@@ -33,18 +34,18 @@ export function WorldCard({
 }) {
   const content = (
     <>
-      <div
-        className="aspect-[16/6] w-full bg-cover bg-center"
-        style={
-          bannerUrl
-            ? { backgroundImage: `url(${bannerUrl})` }
-            : { background: "linear-gradient(135deg, var(--primary), var(--muted))" }
-        }
-      />
-      <div className="flex items-start gap-3 p-4">
+      {bannerUrl ? (
+        <CroppedImage src={bannerUrl} className="aspect-[16/6] w-full object-cover" />
+      ) : (
+        <div
+          className="aspect-[16/6] w-full"
+          style={{ background: "linear-gradient(135deg, var(--primary), var(--muted))" }}
+        />
+      )}
+      {/* relative:放大過的橫幅會自成一層,Icon 要疊在它上面。 */}
+      <div className="relative flex items-start gap-3 p-4">
         {iconUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element -- signed URL,無法用 next/image 白名單網域
-          <img
+          <CroppedImage
             src={iconUrl}
             alt=""
             className="-mt-8 h-12 w-12 shrink-0 rounded-full border-2 border-surface object-cover shadow-sm"

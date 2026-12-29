@@ -1,3 +1,4 @@
+import { CroppedImage } from "@/components/CroppedImage";
 import Link from "next/link";
 
 /**
@@ -19,8 +20,7 @@ export function DashboardIdentityCard({
   return (
     <div className="flex items-center gap-4 rounded-lg border border-border bg-surface p-4">
       {avatarUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element -- profile-media 是 public bucket 的公開網址,無法用 next/image 白名單網域
-        <img
+        <CroppedImage
           src={avatarUrl}
           alt=""
           className="h-16 w-16 shrink-0 rounded-full border border-border object-cover"

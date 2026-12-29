@@ -1,4 +1,7 @@
 "use client";
+import { ImageCropButton } from "@/components/ImageCropEditor";
+import { CROP_FRAMES } from "@/lib/imageCrop";
+import { CroppedImage } from "@/components/CroppedImage";
 import { uploadToSignedTicket } from "@/lib/clientUpload";
 
 import { useRef, useState } from "react";
@@ -76,8 +79,7 @@ export function WorldMediaUpload({
     <div className="flex flex-col gap-2">
       <span className="text-sm font-medium">{label}</span>
       {imageUrl && (
-        // eslint-disable-next-line @next/next/no-img-element -- signed URL,無法用 next/image 白名單網域
-        <img src={imageUrl} alt={`${label}預覽`} className={previewClassName} />
+        <CroppedImage src={imageUrl} alt={`${label}預覽`} className={previewClassName} />
       )}
       <form ref={formRef} onSubmit={handleSubmit} className="flex flex-wrap items-center gap-2">
         <FilePickerField name="file" accept="image/png,image/jpeg,image/webp" required />
@@ -102,6 +104,14 @@ export function WorldMediaUpload({
           </button>
         )}
       </form>
+      {imageUrl && (
+        <ImageCropButton
+          src={imageUrl}
+          label={label}
+          frames={kind === "banner" ? CROP_FRAMES.worldBanner : CROP_FRAMES.avatar}
+          target={{ type: "world", kind, worldId, worldSlug }}
+        />
+      )}
       {error && <p className="text-xs text-danger">{error}</p>}
     </div>
   );

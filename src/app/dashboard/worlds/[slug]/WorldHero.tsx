@@ -1,3 +1,6 @@
+import { parseImageCrop } from "@/lib/imageCrop";
+import { CroppedImage } from "@/components/CroppedImage";
+
 /**
  * 世界觀頁面的 hero 區塊,公開頁面(/worlds/[slug])跟後台頁面
  * (/dashboard/worlds/[slug])共用——跟 worldmap/WorldMapView.tsx 一樣的
@@ -39,13 +42,18 @@ export function WorldHero({
   bannerUrl: string | null;
   iconUrl: string | null;
 }) {
+  // 主辦設定過顯示範圍時,七個主題的橫幅改用同一組比例(要跟
+  // CROP_FRAMES.worldBanner 一致),看到的才會跟編輯器裡的框一樣;
+  // 沒設定過就維持各主題原本的樣子。
+  const bannerFrame = parseImageCrop(bannerUrl)
+    ? "aspect-[3/2] max-h-none! w-full! sm:aspect-[5/2] lg:aspect-[4/1]"
+    : "";
   return (
     <>
       {/* ---------- 01 劇本手稿:標題頁(預設) ---------- */}
       <div className="hero-variant hero-script rounded-lg border border-border bg-surface px-6 py-10 text-left">
         {iconUrl && !bannerUrl && (
-          // eslint-disable-next-line @next/next/no-img-element -- signed URL,無法用 next/image 白名單網域
-          <img
+          <CroppedImage
             src={iconUrl}
             alt=""
             className="mb-4 h-14 w-14 rounded-full border border-border object-cover"
@@ -55,11 +63,10 @@ export function WorldHero({
         <h1 className="font-display mt-3 text-3xl sm:text-4xl font-bold uppercase tracking-wide">{name}</h1>
         {tagline && <p className="mt-3 text-xs italic text-muted-foreground">{tagline}</p>}
         {bannerUrl && (
-          // eslint-disable-next-line @next/next/no-img-element -- signed URL,無法用 next/image 白名單網域
-          <img
+          <CroppedImage
             src={bannerUrl}
             alt=""
-            className="mt-6 max-h-56 rounded border border-border object-cover"
+            className={`mt-6 max-h-56 rounded border border-border object-cover ${bannerFrame}`}
           />
         )}
       </div>
@@ -68,8 +75,7 @@ export function WorldHero({
       <div className="hero-variant hero-field hero-field-dots rounded-lg border border-border px-6 py-8">
         <div className="flex items-center gap-4">
           {iconUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element -- signed URL,無法用 next/image 白名單網域
-            <img
+            <CroppedImage
               src={iconUrl}
               alt=""
               className="h-14 w-14 shrink-0 rounded-full border border-border object-cover"
@@ -92,11 +98,10 @@ export function WorldHero({
           <h1 className="font-display text-3xl sm:text-4xl">{name}</h1>
         </div>
         {bannerUrl && (
-          // eslint-disable-next-line @next/next/no-img-element -- signed URL,無法用 next/image 白名單網域
-          <img
+          <CroppedImage
             src={bannerUrl}
             alt=""
-            className="mt-5 max-h-48 w-auto -rotate-1 rounded border border-border object-cover"
+            className={`mt-5 max-h-48 w-auto -rotate-1 rounded border border-border object-cover ${bannerFrame}`}
           />
         )}
       </div>
@@ -105,13 +110,11 @@ export function WorldHero({
       <div className="hero-variant hero-wuxia">
         <div className="hero-wuxia-wrap">
           {bannerUrl && (
-            // eslint-disable-next-line @next/next/no-img-element -- signed URL,無法用 next/image 白名單網域
-            <img src={bannerUrl} alt="" className="hero-wuxia-banner" />
+            <CroppedImage src={bannerUrl} alt="" className={`hero-wuxia-banner ${bannerFrame}`} />
           )}
           <div className="hero-wuxia-row">
             {iconUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element -- signed URL,無法用 next/image 白名單網域
-              <img
+              <CroppedImage
                 src={iconUrl}
                 alt=""
                 className="h-11 w-11 shrink-0 rounded-full border border-border object-cover"
@@ -145,17 +148,15 @@ export function WorldHero({
           </div>
           {iconUrl && (
             <div className="scroll-wax-glow h-14 w-14 shrink-0">
-              {/* eslint-disable-next-line @next/next/no-img-element -- signed URL,無法用 next/image 白名單網域 */}
-              <img src={iconUrl} alt="" className="h-full w-full object-cover" />
+              <CroppedImage src={iconUrl} alt="" className="h-full w-full object-cover" />
             </div>
           )}
         </div>
         {bannerUrl && (
-          // eslint-disable-next-line @next/next/no-img-element -- signed URL,無法用 next/image 白名單網域
-          <img
+          <CroppedImage
             src={bannerUrl}
             alt=""
-            className="mt-5 max-h-56 w-full rounded object-cover"
+            className={`mt-5 max-h-56 w-full rounded object-cover ${bannerFrame}`}
           />
         )}
       </div>
@@ -175,8 +176,7 @@ export function WorldHero({
         </svg>
         <div className="flex items-center gap-4">
           {iconUrl && (
-            // eslint-disable-next-line @next/next/no-img-element -- signed URL,無法用 next/image 白名單網域
-            <img
+            <CroppedImage
               src={iconUrl}
               alt=""
               className="h-12 w-12 shrink-0 rounded-full border border-border object-cover"
@@ -190,11 +190,10 @@ export function WorldHero({
           </p>
         )}
         {bannerUrl && (
-          // eslint-disable-next-line @next/next/no-img-element -- signed URL,無法用 next/image 白名單網域
-          <img
+          <CroppedImage
             src={bannerUrl}
             alt=""
-            className="mt-5 max-h-52 w-full rounded border border-border object-cover"
+            className={`mt-5 max-h-52 w-full rounded border border-border object-cover ${bannerFrame}`}
           />
         )}
       </div>
@@ -203,13 +202,11 @@ export function WorldHero({
       <div className="hero-variant hero-almanac">
         <div className="hero-almanac-sky">
           {bannerUrl && (
-            // eslint-disable-next-line @next/next/no-img-element -- signed URL,無法用 next/image 白名單網域
-            <img src={bannerUrl} alt="" className="hero-almanac-banner" />
+            <CroppedImage src={bannerUrl} alt="" className={`hero-almanac-banner ${bannerFrame}`} />
           )}
           <div className="hero-almanac-row">
             {iconUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element -- signed URL,無法用 next/image 白名單網域
-              <img
+              <CroppedImage
                 src={iconUrl}
                 alt=""
                 className="h-11 w-11 shrink-0 rounded-full border border-border object-cover"
@@ -233,8 +230,7 @@ export function WorldHero({
         </div>
         <div className="mt-4 flex items-center gap-4">
           {iconUrl && (
-            // eslint-disable-next-line @next/next/no-img-element -- signed URL,無法用 next/image 白名單網域
-            <img
+            <CroppedImage
               src={iconUrl}
               alt=""
               className="h-14 w-14 shrink-0 border border-border object-cover"
@@ -251,8 +247,7 @@ export function WorldHero({
         </div>
         {bannerUrl && (
           <div className="mt-5 border border-border bg-background p-1">
-            {/* eslint-disable-next-line @next/next/no-img-element -- signed URL,無法用 next/image 白名單網域 */}
-            <img src={bannerUrl} alt="" className="max-h-56 w-full object-cover" />
+            <CroppedImage src={bannerUrl} alt="" className={`max-h-56 w-full object-cover ${bannerFrame}`} />
           </div>
         )}
       </div>

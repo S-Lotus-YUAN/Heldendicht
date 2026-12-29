@@ -1,3 +1,4 @@
+import { CroppedImage } from "@/components/CroppedImage";
 import Link from "next/link";
 import { ReportForm } from "@/components/ReportForm";
 import {
@@ -55,8 +56,7 @@ export function NodeInfobox({
   return (
     <div className="rounded-lg border border-border bg-surface p-4">
       {thumbnailUrl && (
-        // eslint-disable-next-line @next/next/no-img-element -- signed URL,無法用 next/image 白名單網域
-        <img
+        <CroppedImage
           src={thumbnailUrl}
           alt=""
           className="aspect-square w-full rounded-lg border border-border object-cover"

@@ -1,4 +1,7 @@
 "use client";
+import { ImageCropButton } from "@/components/ImageCropEditor";
+import { CROP_FRAMES } from "@/lib/imageCrop";
+import { CroppedImage } from "@/components/CroppedImage";
 import { uploadToSignedTicket } from "@/lib/clientUpload";
 
 import Link from "next/link";
@@ -97,14 +100,21 @@ export function PersonaCard({
     <div className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-4 sm:flex-row">
       <div className="flex flex-col items-center gap-2">
         {avatarUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element -- public bucket 網址,無法用 next/image 白名單網域
-          <img
+          <CroppedImage
             src={avatarUrl}
             alt={name}
             className="h-20 w-20 rounded-full border border-border object-cover"
           />
         ) : (
           <div className="h-20 w-20 rounded-full border border-border bg-muted" />
+        )}
+        {avatarUrl && (
+          <ImageCropButton
+            src={avatarUrl}
+            label="頭像"
+            frames={CROP_FRAMES.personaAvatar}
+            target={{ type: "persona", personaId: id }}
+          />
         )}
         <form
           ref={avatarFormRef}

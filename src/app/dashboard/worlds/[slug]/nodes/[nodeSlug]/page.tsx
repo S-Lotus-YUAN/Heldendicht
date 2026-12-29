@@ -526,6 +526,7 @@ export default async function NodeDetailPage({
                 worldSlug={world.slug}
                 nodeSlug={node.slug}
                 imageUrl={nodeImageUrl}
+                isCharacter={node.node_type === "character"}
                 previewClassName="h-32 w-32 rounded-lg border border-border object-cover"
               />
               {node.node_type === "character" && (

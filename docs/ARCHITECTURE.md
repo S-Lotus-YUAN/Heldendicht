@@ -215,6 +215,8 @@ Heldendicht 是一個多世界觀(TRPG/世界觀共筆)協作平台:使用者可
 
 上傳前會用 `src/lib/imageResize.ts` 的 `downscaleImageIfNeeded()` 在瀏覽器端把過大的圖片(手機拍照常見)用 canvas 縮小到最大邊長 2400px,PNG/WebP 保持原格式無損,其他格式才轉 JPEG——純效能優化,不是權限機制。
 
+**圖片顯示範圍**:橫幅、頭貼、Icon、條目封面、時間軸配圖可以調整要對準哪裡、放大多少(`ImageCropEditor`)。原圖不裁切,範圍寫在 Storage 檔名尾端(`banner-1735-x500y300z150.jpg`,見 `src/lib/imageCrop.ts`),沒有另開資料庫欄位;儲存時 `src/lib/actions/imageCrop.ts` 把檔案複製成新檔名,再走跟換圖相同的 `finalize*`。顯示這些圖片一律用 `src/components/CroppedImage.tsx`,不要直接寫 `<img>`,否則設定的範圍不會生效;改版面比例時要一起改 `CROP_FRAMES`。
+
 ## 7. 共用程式碼模式
 
 | 檔案 | 用途 |
