@@ -1,3 +1,4 @@
+import { CroppedImage } from "@/components/CroppedImage";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -211,24 +212,19 @@ export default async function PublicProfilePage({
 
   return (
     <div className="flex flex-1 flex-col bg-background">
-      <div
-        className="h-48 w-full sm:h-64"
-        style={
-          bannerUrl
-            ? {
-                backgroundImage: `url(${bannerUrl})`,
-                backgroundSize: "cover",
-                backgroundPosition: "center",
-              }
-            : { background: "linear-gradient(135deg, var(--primary), var(--muted))" }
-        }
-      />
+      {bannerUrl ? (
+        <CroppedImage src={bannerUrl} className="h-48 w-full object-cover sm:h-64" />
+      ) : (
+        <div
+          className="h-48 w-full sm:h-64"
+          style={{ background: "linear-gradient(135deg, var(--primary), var(--muted))" }}
+        />
+      )}
 
       <main className="mx-auto w-full max-w-3xl flex-1 px-6 pb-16">
-        <div className="-mt-12 flex items-end gap-4 sm:-mt-16">
+        <div className="relative -mt-12 flex items-end gap-4 sm:-mt-16">
           {avatarUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element -- public bucket 網址,無法用 next/image 白名單網域
-            <img
+            <CroppedImage
               src={avatarUrl}
               alt={label ?? ""}
               className="h-24 w-24 rounded-full border-4 border-background object-cover sm:h-32 sm:w-32"

@@ -1,3 +1,4 @@
+import { CroppedImage } from "@/components/CroppedImage";
 import Link from "next/link";
 import type { PersonaField } from "@/lib/actions/personas";
 
@@ -28,13 +29,19 @@ export function PersonaSlide({
   return (
     <div className="flex h-full flex-col sm:flex-row">
       <div
-        className="relative h-28 w-full shrink-0 bg-cover bg-center sm:h-auto sm:w-2/5"
+        className="relative h-28 w-full shrink-0 overflow-hidden sm:h-auto sm:w-2/5"
         style={
           p.avatarUrl
-            ? { backgroundImage: `url(${p.avatarUrl})` }
+            ? undefined
             : { background: "linear-gradient(135deg, var(--primary), var(--muted))" }
         }
       >
+        {p.avatarUrl && (
+          <CroppedImage
+            src={p.avatarUrl}
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+        )}
         {!p.avatarUrl && (
           <span
             aria-hidden="true"

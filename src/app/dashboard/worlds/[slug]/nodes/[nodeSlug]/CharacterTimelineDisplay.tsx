@@ -1,3 +1,4 @@
+import { CroppedImage } from "@/components/CroppedImage";
 import type { TimelineEventItem } from "./CharacterTimelineEditor";
 
 /**
@@ -40,8 +41,7 @@ function ExpandableDescription({
             <p className="mt-1 whitespace-pre-wrap">{event.content}</p>
           )}
           {event.imageUrl && (
-            // eslint-disable-next-line @next/next/no-img-element -- signed URL,無法用 next/image 白名單網域
-            <img
+            <CroppedImage
               src={event.imageUrl}
               alt=""
               className="mt-2 max-h-64 w-full rounded border border-border object-cover"
@@ -61,8 +61,7 @@ function ExpandableDescription({
       <div className="mt-2 text-sm">
         {event.content && <p className="whitespace-pre-wrap">{event.content}</p>}
         {event.imageUrl && (
-          // eslint-disable-next-line @next/next/no-img-element -- signed URL,無法用 next/image 白名單網域
-          <img
+          <CroppedImage
             src={event.imageUrl}
             alt=""
             className="mt-2 max-h-64 w-full rounded border border-border object-cover"

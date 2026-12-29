@@ -1,4 +1,7 @@
 "use client";
+import { ImageCropButton } from "@/components/ImageCropEditor";
+import { CROP_FRAMES } from "@/lib/imageCrop";
+import { CroppedImage } from "@/components/CroppedImage";
 import { uploadToSignedTicket } from "@/lib/clientUpload";
 
 import { useRef, useState } from "react";
@@ -80,8 +83,7 @@ export function TimelineEventImageUpload({
   return (
     <div className="flex flex-col gap-2">
       {imageUrl && (
-        // eslint-disable-next-line @next/next/no-img-element -- signed URL,無法用 next/image 白名單網域
-        <img
+        <CroppedImage
           src={imageUrl}
           alt="配圖預覽"
           className="h-24 w-24 rounded-lg border border-border object-cover"
@@ -110,6 +112,14 @@ export function TimelineEventImageUpload({
           </button>
         )}
       </form>
+      {imageUrl && (
+        <ImageCropButton
+          src={imageUrl}
+          label="配圖"
+          frames={CROP_FRAMES.timelineImage}
+          target={{ type: "timeline", eventId, worldSlug, nodeSlug }}
+        />
+      )}
       {error && <p className="text-xs text-danger">{error}</p>}
     </div>
   );

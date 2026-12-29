@@ -1,3 +1,5 @@
+import { CroppedImage } from "@/components/CroppedImage";
+
 /**
  * 節點頁面最上方的「身分橫幅」——封面橫跨全寬、頭貼疊在橫幅底部(壓一半
  * 在圖上、一半露到下面的白底區),標題跟引言(節點內文)在橫幅下面,
@@ -22,8 +24,7 @@
 
 function Avatar({ url, className }: { url: string | null; className: string }) {
   if (!url) return null;
-  // eslint-disable-next-line @next/next/no-img-element -- signed URL,無法用 next/image 白名單網域
-  return <img src={url} alt="" className={className} />;
+  return <CroppedImage src={url} alt="" className={className} />;
 }
 
 /** 七個版型(除了卡牌)共用的橫幅+標題堆疊。 */
@@ -70,8 +71,7 @@ function HeroFrame({
         // overflow-hidden 收在內層,只裁封面圖本身到 aspect ratio 的框。
         <div className="relative">
           <div className={coverWrapperClassName}>
-            {/* eslint-disable-next-line @next/next/no-img-element -- signed URL,無法用 next/image 白名單網域 */}
-            <img src={coverUrl} alt="" className={coverImgClassName} />
+            <CroppedImage src={coverUrl} alt="" className={coverImgClassName} />
           </div>
           <Avatar url={avatarUrl} className={avatarOverlapClassName} />
         </div>
@@ -266,8 +266,7 @@ export function NodeHero({
         {coverUrl && (
           <div className="relative">
             <div className="relative aspect-[16/5] w-full overflow-hidden">
-              {/* eslint-disable-next-line @next/next/no-img-element -- signed URL,無法用 next/image 白名單網域 */}
-              <img
+              <CroppedImage
                 src={coverUrl}
                 alt=""
                 className="absolute inset-0 h-full w-full object-cover"

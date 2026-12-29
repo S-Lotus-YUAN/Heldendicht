@@ -1,3 +1,4 @@
+import { CroppedImage } from "@/components/CroppedImage";
 import { MarkdownText } from "@/components/MarkdownText";
 import Link from "next/link";
 import { FeatureShowcase, type ShowcaseSlide } from "./FeatureShowcase";
@@ -35,19 +36,25 @@ export function FeatureCardsCarousel({
       content: (
         <Link
           href={`/worlds/${world.slug}`}
-          className="group relative flex h-full flex-col justify-end bg-cover bg-center p-5 text-white sm:p-8"
+          className="group relative flex h-full flex-col justify-end p-5 text-white sm:p-8"
           style={
             world.bannerUrl
-              ? { backgroundImage: `url(${world.bannerUrl})` }
+              ? undefined
               : { background: "linear-gradient(135deg, var(--primary), var(--muted))" }
           }
         >
+          {world.bannerUrl && (
+            <CroppedImage
+              src={world.bannerUrl}
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+          )}
           <span
             aria-hidden="true"
             className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent"
           />
           <span className="relative">
-            <span className="block font-display text-2xl font-semibold group-hover sm:text-3xl:underline">
+            <span className="block font-display text-2xl font-semibold group-hover:underline sm:text-3xl">
               {world.name}
             </span>
             {world.tagline && (
@@ -71,5 +78,5 @@ export function FeatureCardsCarousel({
     })),
   ];
 
-  return <FeatureShowcase slides={slides} />;
+  return <FeatureShowcase slides={slides} wide />;
 }

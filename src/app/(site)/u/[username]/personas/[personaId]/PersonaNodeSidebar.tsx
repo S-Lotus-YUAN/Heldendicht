@@ -1,3 +1,4 @@
+import { CroppedImage } from "@/components/CroppedImage";
 import Link from "next/link";
 import type { NodeStatus } from "@/lib/supabase/database.types";
 import { NODE_STATUS_LABEL } from "@/lib/nodeTypeLabels";
@@ -34,8 +35,7 @@ export function PersonaNodeSidebar({
               className="w-full rounded-lg border border-border object-cover"
             />
           ) : avatarUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element -- signed 網址,無法用 next/image 白名單網域
-            <img
+            <CroppedImage
               src={avatarUrl}
               alt=""
               className="h-20 w-20 rounded-full border border-border object-cover"

@@ -1,4 +1,7 @@
 "use client";
+import { ImageCropButton } from "@/components/ImageCropEditor";
+import { CROP_FRAMES } from "@/lib/imageCrop";
+import { CroppedImage } from "@/components/CroppedImage";
 import { uploadToSignedTicket } from "@/lib/clientUpload";
 
 import { useRef, useState } from "react";
@@ -71,8 +74,7 @@ export function ProfileImageForm({
     <div className="flex flex-col gap-2">
       <span className="text-sm font-medium">{label}</span>
       {currentUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element -- public bucket 網址,無法用 next/image 白名單網域
-        <img src={currentUrl} alt={label} className={previewClassName} />
+        <CroppedImage src={currentUrl} alt={label} className={previewClassName} />
       ) : (
         <div
           className={`${previewClassName} flex items-center justify-center bg-muted text-xs text-muted-foreground`}
@@ -94,6 +96,14 @@ export function ProfileImageForm({
           {pending ? "上傳中…" : "上傳"}
         </button>
       </form>
+      {currentUrl && (
+        <ImageCropButton
+          src={currentUrl}
+          label={label}
+          frames={kind === "banner" ? CROP_FRAMES.profileBanner : CROP_FRAMES.avatar}
+          target={{ type: "profile", kind }}
+        />
+      )}
       {error && <p className="text-sm text-danger">{error}</p>}
     </div>
   );

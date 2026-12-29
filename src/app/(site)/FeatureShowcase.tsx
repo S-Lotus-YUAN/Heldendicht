@@ -15,9 +15,15 @@ export type ShowcaseSlide = { id: string; label: string; content: ReactNode };
 export function FeatureShowcase({
   slides,
   label = "推薦與分享",
+  wide = false,
 }: {
   slides: ShowcaseSlide[];
   label?: string;
+  /**
+   * 以橫幅圖片為主的卡片用固定比例:主卡在手機 3:2、平板 2:1、電腦約 2.9:1,
+   * 同一張橫幅在各裝置看到的範圍才不會差太多。預設是固定高度,給文字較多的卡片。
+   */
+  wide?: boolean;
 }) {
   const [active, setActive] = useState(0);
   const count = slides.length;
@@ -36,7 +42,9 @@ export function FeatureShowcase({
       }}
     >
       <div
-        className="relative h-96 touch-pan-y overflow-hidden sm:h-80"
+        className={`relative touch-pan-y overflow-hidden ${
+          wide ? "aspect-[5/3] sm:aspect-[8/3] lg:aspect-[80/21]" : "h-96 sm:h-80"
+        }`}
         onTouchStart={(e) => {
           touchStartX.current = e.touches[0]?.clientX ?? null;
         }}
@@ -60,7 +68,7 @@ export function FeatureShowcase({
               aria-label={`${i + 1} / ${count}:${slide.label}`}
               inert={offset !== 0}
               onClick={offset !== 0 && visible ? () => go(i) : undefined}
-              className={`absolute inset-y-0 left-[10%] w-4/5 transition-all sm:left-[12.5%] sm:w-3/4 duration-500 ease-out motion-reduce:transition-none ${
+              className={`absolute inset-y-0 ${wide ? "left-[5%] w-[90%]" : "left-[10%] w-4/5"} transition-all sm:left-[12.5%] sm:w-3/4 duration-500 ease-out motion-reduce:transition-none ${
                 offset !== 0 && visible ? "cursor-pointer" : ""
               }`}
               style={{

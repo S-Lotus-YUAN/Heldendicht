@@ -1,3 +1,4 @@
+import { CroppedImage } from "@/components/CroppedImage";
 import Link from "next/link";
 
 /** 跨世界觀 PC 展示頁頂部——本尊大頭貼、名字、引言,附「原創作者」連回擁有者的個人頁。 */
@@ -18,8 +19,7 @@ export function PersonaHero({
     <div className="flex flex-wrap items-start gap-4 sm:items-center">
       <div className="h-20 w-20 shrink-0 sm:h-24 sm:w-24">
         {avatarUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element -- signed/public 網址,無法用 next/image 白名單網域
-          <img
+          <CroppedImage
             src={avatarUrl}
             alt={name}
             className="h-full w-full rounded-full border border-border object-cover"
