@@ -31,6 +31,7 @@ Heldendicht 是一個多世界觀(TRPG/世界觀共筆)協作平台:使用者可
 | `/` | 行銷首頁 |
 | `/login`、`/signup`、`/forgot-password`、`/reset-password` | 認證流程(signup 走邀請碼制) |
 | `/rules` | 站方規則 |
+| `/feedback` | 向站務反映意見(要登入才能送出),處理頁在 `/dashboard/admin/feedback` |
 | `/staff` | 站方聯絡人個人頁的穩定捷徑(依 `display_name` 查,不怕改 username) |
 | `/tools` | 小工具總覽,清單在 `src/lib/tools.ts` |
 | `/tools/chat` | 角色對話畫面產生器:對話只存在瀏覽器,用 canvas 畫成 PNG(`src/lib/chatMaker/`)。登入後可帶入自己世界觀的角色,能帶哪些沿用匯出的收錄規則 |
@@ -93,6 +94,7 @@ Heldendicht 是一個多世界觀(TRPG/世界觀共筆)協作平台:使用者可
 | `/dashboard/admin/users` | 使用者搜尋、停權/解除停權 |
 | `/dashboard/admin/worlds` | 全站世界觀列表(含非公開) |
 | `/dashboard/admin/reports` | 全站檢舉總覽 |
+| `/dashboard/admin/feedback` | 使用者從 `/feedback` 送來的意見反映 |
 | `/dashboard/admin/audit-log` | 站務操作紀錄(`staff_actions_log`) |
 | `/dashboard/admin/invite-codes`、`/reset-password`、`/rules`、`/world-deletion-requests` | 邀請碼、重設使用者密碼、站方規則、世界觀刪除申請審核 |
 
@@ -120,6 +122,7 @@ Heldendicht 是一個多世界觀(TRPG/世界觀共筆)協作平台:使用者可
 | 社交/通知 | `notifications`、`direct_messages`、`direct_message_attachments` | 通知只由 trigger 寫入;「待審核數量」用即時 RPC 算,不用通知表 |
 | 群組訊息 | `message_groups`、`message_group_members`、`group_messages`、`group_message_attachments` | 成員資格由 `is_message_group_member()` 判斷;任何成員都能邀請新成員,退出就是刪掉自己的成員列 |
 | 檢舉/審核 | `reports`、`nodes` 上的審核欄位(`status`/`reviewed_by`/`reviewed_at`/`review_note`) | staff 只能核准/駁回會員節點,不能直接改內容 |
+| 意見反映 | `site_feedback` | 只有本人和站務看得到;送出後不能改,站務只能改狀態;每人 24 小時最多 10 則(trigger) |
 
 ## 4. 權限模型
 

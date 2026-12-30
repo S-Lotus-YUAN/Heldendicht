@@ -16,7 +16,7 @@ export default async function DashboardLayout({
   const profile = await getCurrentProfile();
   const supabase = await createClient();
 
-  const [{ data: notifRows }, { count: unreadCount }, reviewSummary] = await Promise.all([
+  const [{ data: notifRows }, { count: unreadCount }, reviewSummary, openFeedback] = await Promise.all([
     supabase
       .from("notifications")
       .select(
@@ -29,6 +29,13 @@ export default async function DashboardLayout({
       .select("*", { count: "exact", head: true })
       .eq("is_read", false),
     getStaffReviewSummary(supabase, user.id),
+    // 只有站務需要這個數字;一般使用者的 RLS 會算到自己送出的,所以不查。
+    profile?.site_role === "site_admin"
+      ? supabase
+          .from("site_feedback")
+          .select("id", { count: "exact", head: true })
+          .eq("status", "open")
+      : null,
   ]);
 
   const notifications: NotificationItem[] = (notifRows ?? []).map((n) => {
@@ -64,6 +71,7 @@ export default async function DashboardLayout({
               notifications={notifications}
               unreadCount={unreadCount ?? 0}
               reviewSummaries={reviewSummary.worlds}
+              openFeedbackCount={openFeedback?.count ?? 0}
             />
             <MobileMenu>
               <Link href="/dashboard" className="hover:underline">

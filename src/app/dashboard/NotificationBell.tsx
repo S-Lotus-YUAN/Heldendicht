@@ -94,10 +94,13 @@ export function NotificationBell({
   notifications,
   unreadCount,
   reviewSummaries,
+  openFeedbackCount,
 }: {
   notifications: NotificationItem[];
   unreadCount: number;
   reviewSummaries: ReviewWorldSummary[];
+  /** 還沒處理的意見反映,只有站務會大於 0。 */
+  openFeedbackCount: number;
 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -105,7 +108,9 @@ export function NotificationBell({
     (sum, w) => sum + w.pendingNodesCount + w.openReportsCount,
     0,
   );
-  const badgeCount = unreadCount + reviewCount;
+  const badgeCount = unreadCount + reviewCount + openFeedbackCount;
+  const isEmpty =
+    reviewSummaries.length === 0 && notifications.length === 0 && openFeedbackCount === 0;
   const close = () => setOpen(false);
 
   // 下拉選單依主題切換版型——跟 Hero/Bell 外觀那套「六份都渲染,CSS 決定
@@ -144,6 +149,17 @@ export function NotificationBell({
     close();
   }
 
+  // 不屬於任何世界觀,七種主題的清單都以世界觀分組,所以獨立放在清單上面。
+  const feedbackLink = openFeedbackCount > 0 && (
+    <Link
+      href="/dashboard/admin/feedback"
+      onClick={close}
+      className="mt-2 block border-b border-border px-1 pb-2 text-sm hover:underline"
+    >
+      站務:{openFeedbackCount} 則意見反映待處理
+    </Link>
+  );
+
   return (
     <div ref={rootRef} className="relative">
       <button
@@ -176,7 +192,8 @@ export function NotificationBell({
                 </form>
               )}
             </div>
-            {reviewSummaries.length === 0 && notifications.length === 0 ? (
+            {feedbackLink}
+            {isEmpty ? (
               <p className="mt-4 text-center text-sm text-muted-foreground">目前沒有通知。</p>
             ) : (
               <div className="mt-2 max-h-96 overflow-y-auto">
@@ -267,7 +284,8 @@ export function NotificationBell({
                 </form>
               )}
             </div>
-            {reviewSummaries.length === 0 && notifications.length === 0 ? (
+            {feedbackLink}
+            {isEmpty ? (
               <p className="mt-4 text-center text-sm text-muted-foreground">目前沒有通知。</p>
             ) : (
               <div className="mt-3 flex max-h-96 flex-col gap-3 overflow-y-auto">
@@ -333,7 +351,8 @@ export function NotificationBell({
                 </form>
               )}
             </div>
-            {reviewSummaries.length === 0 && notifications.length === 0 ? (
+            {feedbackLink}
+            {isEmpty ? (
               <p className="px-2 py-4 text-center text-sm text-muted-foreground">目前沒有通知。</p>
             ) : (
               <div className="mt-1 flex max-h-96 flex-col gap-2 overflow-y-auto">
@@ -397,7 +416,8 @@ export function NotificationBell({
                 </form>
               )}
             </div>
-            {reviewSummaries.length === 0 && notifications.length === 0 ? (
+            {feedbackLink}
+            {isEmpty ? (
               <p className="mt-4 text-center text-sm text-muted-foreground">目前沒有通知。</p>
             ) : (
               <div className="mt-2 flex max-h-96 flex-col divide-y divide-border overflow-y-auto">
@@ -467,7 +487,8 @@ export function NotificationBell({
                 </form>
               )}
             </div>
-            {reviewSummaries.length === 0 && notifications.length === 0 ? (
+            {feedbackLink}
+            {isEmpty ? (
               <p className="mt-4 text-center text-sm text-muted-foreground">目前沒有通知。</p>
             ) : (
               <div className="mt-3 flex max-h-96 flex-col gap-2 overflow-y-auto">
@@ -541,7 +562,8 @@ export function NotificationBell({
                 </form>
               )}
             </div>
-            {reviewSummaries.length === 0 && notifications.length === 0 ? (
+            {feedbackLink}
+            {isEmpty ? (
               <p className="px-2 py-4 text-center text-sm text-muted-foreground">目前沒有通知。</p>
             ) : (
               <div className="mt-1 flex max-h-96 flex-col gap-2 overflow-y-auto">
@@ -605,7 +627,8 @@ export function NotificationBell({
                 </form>
               )}
             </div>
-            {reviewSummaries.length === 0 && notifications.length === 0 ? (
+            {feedbackLink}
+            {isEmpty ? (
               <p className="px-2 py-4 text-center text-sm text-muted-foreground">目前沒有通知。</p>
             ) : (
               <div className="mt-1 flex max-h-96 flex-col overflow-y-auto">

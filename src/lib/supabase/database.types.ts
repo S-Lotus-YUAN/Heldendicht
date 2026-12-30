@@ -34,6 +34,8 @@ export type RelationshipDeletionRequestStatus = "pending" | "approved" | "reject
 export type NoteVisibility = "private" | "world";
 export type ReportTargetType = "relationship" | "node";
 export type ReportStatus = "open" | "resolved" | "dismissed";
+export type FeedbackCategory = "bug" | "violation" | "suggestion" | "other";
+export type FeedbackStatus = "open" | "resolved";
 export type ReportReasonCategory =
   | "infringement"
   | "content_violation"
@@ -1399,6 +1401,42 @@ export type Database = {
           },
           {
             foreignKeyName: "reports_resolved_by_fkey";
+            columns: ["resolved_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      site_feedback: {
+        Row: {
+          id: string;
+          user_id: string;
+          category: FeedbackCategory;
+          content: string;
+          page_url: string | null;
+          status: FeedbackStatus;
+          resolved_by: string | null;
+          resolved_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          user_id: string;
+          category: FeedbackCategory;
+          content: string;
+          page_url?: string | null;
+        };
+        Update: { status?: FeedbackStatus };
+        Relationships: [
+          {
+            foreignKeyName: "site_feedback_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "site_feedback_resolved_by_fkey";
             columns: ["resolved_by"];
             isOneToOne: false;
             referencedRelation: "profiles";
