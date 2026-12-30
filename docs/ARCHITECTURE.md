@@ -32,6 +32,8 @@ Heldendicht 是一個多世界觀(TRPG/世界觀共筆)協作平台:使用者可
 | `/login`、`/signup`、`/forgot-password`、`/reset-password` | 認證流程(signup 走邀請碼制) |
 | `/rules` | 站方規則 |
 | `/staff` | 站方聯絡人個人頁的穩定捷徑(依 `display_name` 查,不怕改 username) |
+| `/tools` | 小工具總覽,清單在 `src/lib/tools.ts` |
+| `/tools/chat` | 角色對話畫面產生器:對話只存在瀏覽器,用 canvas 畫成 PNG(`src/lib/chatMaker/`)。登入後可帶入自己世界觀的角色,能帶哪些沿用匯出的收錄規則 |
 | `/worlds` | 公開世界觀列表 |
 | `/worlds/[slug]` | 世界觀首頁(分頁式:總覽/內容目錄/搜尋/近期變更/規則),含公告區與社群連結列 |
 | `/worlds/[slug]/directory` | 內容目錄(手機版獨立路由,電腦版是首頁分頁) |

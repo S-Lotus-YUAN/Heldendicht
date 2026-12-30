@@ -25,6 +25,9 @@ export async function SiteHeader() {
           <Link href="/worlds" className="hover:underline">
             探索公開世界觀
           </Link>
+          <Link href="/tools" className="hover:underline">
+            小工具
+          </Link>
           {user ? (
             <Link
               href="/dashboard"
