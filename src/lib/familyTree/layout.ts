@@ -1,4 +1,4 @@
-import type { FamilyRelation } from "./relations.ts";
+import { impliedPartner, type FamilyRelation } from "./relations.ts";
 
 /**
  * 家族樹排版:同一代排在同一列,夫妻相鄰,父母置中在子女上方。
@@ -217,7 +217,8 @@ function layoutComponent(ids: string[], relations: FamilyRelation[]): TreeLayout
   const spouses = relations.filter((r) => r.type === "spouse");
   const spousePairs = new Map(spouses.map((r) => [pairKey(r.a, r.b), r]));
 
-  // 子女 → 父母分組:互為配偶的兩人一組;剛好兩位且同代的也算一組;其他人各自一組。
+  // 子女 → 父母分組:互為配偶的兩人一組;剛好兩位且同代的也算一組;
+  // 只登記一位時,跟他唯一的伴侶算一組;其他人各自一組。
   const families = new Map<string, { parents: string[]; children: Map<string, boolean> }>();
   const coParents: [string, string][] = [];
   const parentLinks = relations.filter((r) => r.type === "parent");
@@ -231,7 +232,12 @@ function layoutComponent(ids: string[], relations: FamilyRelation[]): TreeLayout
           (spousePairs.has(pairKey(r.a, first.a)) || links.length === 2),
       );
       const second = partner === -1 ? null : rest.splice(partner, 1)[0];
-      const parents = second ? [first.a, second.a].sort() : [first.a];
+      const partnerId =
+        second?.a ?? (links.length === 1 && !first.solo ? impliedPartner(relations, first) : null);
+      const parents =
+        partnerId && rowOf.get(partnerId) === rowOf.get(first.a)
+          ? [first.a, partnerId].sort()
+          : [first.a];
       if (second && !spousePairs.has(pairKey(first.a, second.a))) {
         coParents.push([first.a, second.a]);
       }

@@ -43,6 +43,30 @@ describe("家族樹排版", () => {
     assert.ok(Math.abs(parents - (Math.min(...xs) + Math.max(...xs)) / 2) < 1);
   });
 
+  describe("只登記一位父母的孩子", () => {
+    const x = (relations: FamilyRelation[]) => {
+      const layout = layoutFamilyTree(relations);
+      assertSound(layout);
+      const center = (id: string) => at(layout, id).x + CARD_WIDTH / 2;
+      // 親子線的第一段:從父母那一列往下的直線起點。
+      const starts = layout.lines.flatMap((l) => /^M([\d.]+) [\d.]+V[\d.]+$/.exec(l.d)?.[1] ?? []);
+      const near = (value: number) => starts.some((s) => Math.abs(Number(s) - value) < 0.1);
+      return { father: near(center("父")), middle: near((center("父") + center("母")) / 2) };
+    };
+    const couple = [rel("spouse", "父", "母"), rel("parent", "父", "甲"), rel("parent", "父", "乙")];
+
+    it("有一位伴侶時,線從兩人中間往下", () => {
+      assert.deepEqual(x(couple), { father: false, middle: true });
+    });
+
+    it("指定只屬於他,或伴侶是前任、不只一位時,線從他自己往下", () => {
+      const own = { father: true, middle: false };
+      assert.deepEqual(x(couple.map((r) => (r.type === "parent" ? { ...r, solo: true } : r))), own);
+      assert.deepEqual(x(couple.map((r) => (r.type === "spouse" ? { ...r, dashed: true } : r))), own);
+      assert.deepEqual(x([...couple, rel("spouse", "父", "妾")]), own);
+    });
+  });
+
   it("嫁娶進來的配偶跟對方同一代,對方的父母在正上一代", () => {
     const layout = layoutFamilyTree([
       rel("parent", "祖", "父"),
