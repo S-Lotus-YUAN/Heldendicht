@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   addFamilyRelation,
+  impliedPartner,
   MAX_NAME_LENGTH,
   MAX_TITLE_LENGTH,
   parseDraft,
@@ -280,7 +281,7 @@ function Editor({ worldSlug, worldName, people, detected }: Props) {
           </p>
         )}
         <p className="mt-2 text-xs text-muted-foreground">
-          雙線是配偶,單線是親子或手足,虛線是收養、結拜、前任等關係。點樹上的人,可以直接替他加親屬。
+          雙線是配偶,單線是親子或手足,虛線是收養、結拜、前任等關係。子女的線從伴侶兩人中間往下連;只屬於其中一位時,在「樹上的關係」按「只連」。點樹上的人,可以直接替他加親屬。
           修改只存在這個瀏覽器,不會改到世界觀裡的關係線。
         </p>
       </section>
@@ -387,6 +388,7 @@ function Editor({ worldSlug, worldName, people, detected }: Props) {
           <h2 className="text-lg font-semibold">樹上的關係({draft.relations.length})</h2>
           <ul className="mt-2 flex max-h-96 flex-col divide-y divide-border overflow-y-auto">
             {draft.relations.map((r, i) => {
+              const partner = impliedPartner(draft.relations, r);
               const text =
                 r.type === "parent"
                   ? `${nameOf(r.a)} 是 ${nameOf(r.b)} 的父母`
@@ -415,6 +417,18 @@ function Editor({ worldSlug, worldName, people, detected }: Props) {
                     >
                       {r.dashed ? "改成實線" : "改成虛線"}
                     </button>
+                    {partner && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          update({ relations: draft.relations.with(i, { ...r, solo: !r.solo }) })
+                        }
+                        aria-label={`${r.solo ? `從${nameOf(r.a)}和${nameOf(partner)}中間往下連` : `只從${nameOf(r.a)}往下連`}:${text}`}
+                        className={SMALL_BUTTON}
+                      >
+                        {r.solo ? "改從兩人中間連" : `只連${nameOf(r.a)}`}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => update({ relations: draft.relations.toSpliced(i, 1) })}

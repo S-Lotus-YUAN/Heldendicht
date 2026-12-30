@@ -12,6 +12,8 @@ export type FamilyRelation = {
   b: string;
   /** 畫成虛線:收養、繼親、結拜、前任等。 */
   dashed: boolean;
+  /** 只用在親子:孩子只屬於這一位,線不要從他跟伴侶中間往下畫。 */
+  solo?: boolean;
 };
 
 export type SourceRelationship = {
@@ -115,6 +117,19 @@ function isAncestor(relations: FamilyRelation[], ancestor: string, person: strin
   return false;
 }
 
+/**
+ * 只登記了一位父母、而他剛好只有一位(實線的)伴侶時,回傳那位伴侶:
+ * 親子線照家族樹的慣例從兩人中間往下畫。有好幾位伴侶就無從判斷,不猜。
+ */
+export function impliedPartner(relations: FamilyRelation[], link: FamilyRelation): string | null {
+  if (link.type !== "parent") return null;
+  if (relations.filter((r) => r.type === "parent" && r.b === link.b).length !== 1) return null;
+  const partners = relations.filter((r) => r.type === "spouse" && (r.a === link.a || r.b === link.a));
+  if (partners.length !== 1 || partners[0].dashed) return null;
+  const partner = partners[0].a === link.a ? partners[0].b : partners[0].a;
+  return partner === link.b ? null : partner;
+}
+
 /** 加入一條關係。會變成「自己的長輩是自己的晚輩」時不加,回傳 null。 */
 export function addFamilyRelation(
   relations: FamilyRelation[],
@@ -132,7 +147,7 @@ export function swapFamilyRelation(
   index: number,
 ): FamilyRelation[] | null {
   const target = relations[index];
-  const swapped = { ...target, a: target.b, b: target.a };
+  const swapped = { type: target.type, a: target.b, b: target.a, dashed: target.dashed };
   if (isAncestor(relations.toSpliced(index, 1), swapped.b, swapped.a)) return null;
   return relations.with(index, swapped);
 }
@@ -185,8 +200,13 @@ export function parseDraft(raw: string | null, knownIds: Set<string>): FamilyTre
         continue;
       }
       relations =
-        addFamilyRelation(relations, { type: r.type, a: r.a, b: r.b, dashed: r.dashed === true }) ??
-        relations;
+        addFamilyRelation(relations, {
+          type: r.type,
+          a: r.a,
+          b: r.b,
+          dashed: r.dashed === true,
+          ...(r.type === "parent" && r.solo === true && { solo: true }),
+        }) ?? relations;
     }
     return { title: String(value.title).slice(0, MAX_TITLE_LENGTH), custom, relations };
   } catch {
