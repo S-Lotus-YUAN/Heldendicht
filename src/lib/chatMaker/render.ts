@@ -213,8 +213,21 @@ function roundedRect(
   ctx.closePath();
 }
 
+/** 自訂背景時,名字、時間、旁白的顏色要跟著調整才看得清楚。 */
+function skinFor(doc: ChatDoc): Skin {
+  const skin = CHAT_SKINS[doc.skin];
+  if (doc.bgImage) {
+    return { ...skin, muted: skin.barText, noteText: skin.barText, noteBackground: skin.bar };
+  }
+  if (doc.bgColor) {
+    const ink = readableOn(doc.bgColor);
+    return { ...skin, muted: ink, noteText: ink, noteBackground: null };
+  }
+  return skin;
+}
+
 type Block = { gap: number; height: number; draw: (ctx: CanvasRenderingContext2D, y: number) => void };
-export type ChatLayout = { blocks: Block[]; skin: Skin; family: string };
+export type ChatLayout = { blocks: Block[]; skin: Skin; family: string; images: ChatImages };
 
 /** ctx 只用來量字寬;排好的結果可以畫到任何一張 canvas。 */
 export function layoutChat(
@@ -223,7 +236,17 @@ export function layoutChat(
   images: ChatImages,
   family: string,
 ): ChatLayout {
-  const skin = CHAT_SKINS[doc.skin];
+  const skin = skinFor(doc);
+  // 背景是圖片時,小字外面描一圈底色。
+  const smallText = (ctx: CanvasRenderingContext2D, value: string, x: number, y: number) => {
+    if (doc.bgImage) {
+      ctx.strokeStyle = skin.background;
+      ctx.lineWidth = 3;
+      ctx.lineJoin = "round";
+      ctx.strokeText(value, x, y);
+    }
+    ctx.fillText(value, x, y);
+  };
   const speakers = new Map(doc.speakers.map((s) => [s.id, s]));
   const setFont = (c: CanvasRenderingContext2D, size: number, weight = 400) => {
     c.font = `${weight} ${size}px ${family}`;
@@ -293,7 +316,7 @@ export function layoutChat(
         setFont(ctx, 12);
         ctx.fillStyle = skin.muted;
         ctx.textAlign = mine ? "right" : "left";
-        ctx.fillText(speaker.name, edge, y + 7);
+        smallText(ctx, speaker.name, edge, y + 7);
         ctx.textAlign = "left";
       }
 
@@ -335,7 +358,7 @@ export function layoutChat(
         ctx.fillStyle = skin.muted;
         ctx.textAlign = mine ? "right" : "left";
         const x = mine ? edge - lastWidth - 6 : edge + lastWidth + 6;
-        meta.forEach((m, i) => ctx.fillText(m, x, bottom - 7 - (meta.length - 1 - i) * 13));
+        meta.forEach((m, i) => smallText(ctx, m, x, bottom - 7 - (meta.length - 1 - i) * 13));
         ctx.textAlign = "left";
       }
     };
@@ -384,7 +407,7 @@ export function layoutChat(
       previous = item.speakerId;
     }
   }
-  return { blocks, skin, family };
+  return { blocks, skin, family, images };
 }
 
 /** 分張:在訊息之間切開,不會把一則訊息切成兩半。 */
@@ -422,6 +445,27 @@ export function pageHeightOf(
   return Math.max(minHeight, HEADER_HEIGHT + content + 18 + (doc.showInputBar ? INPUT_HEIGHT : 0));
 }
 
+/**
+ * 一個手機畫面鋪一次(置中裁切)。長圖往下接的時候上下翻轉,接縫才不明顯,
+ * 也不會把圖放大成好幾倍。
+ */
+function drawBackgroundImage(ctx: CanvasRenderingContext2D, image: HTMLImageElement, height: number) {
+  const tile = Math.min(height - HEADER_HEIGHT, PAGE_HEIGHT);
+  const scale = Math.max(CHAT_WIDTH / image.naturalWidth, tile / image.naturalHeight);
+  const width = image.naturalWidth * scale;
+  const drawn = image.naturalHeight * scale;
+  for (let i = 0, top = HEADER_HEIGHT; top < height; i++, top += tile) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, top, CHAT_WIDTH, tile);
+    ctx.clip();
+    ctx.translate(CHAT_WIDTH / 2, top + tile / 2);
+    if (i % 2) ctx.scale(1, -1);
+    ctx.drawImage(image, -width / 2, -drawn / 2, width, drawn);
+    ctx.restore();
+  }
+}
+
 export function drawPage(
   ctx: CanvasRenderingContext2D,
   layout: ChatLayout,
@@ -432,9 +476,18 @@ export function drawPage(
   const { skin, family } = layout;
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
-  ctx.fillStyle = skin.background;
+  ctx.fillStyle = doc.bgColor ?? skin.background;
   ctx.fillRect(0, 0, CHAT_WIDTH, height);
-  if (skin.texture === "scanlines") {
+  const picture = doc.bgImage ? layout.images.get(doc.bgImage) : undefined;
+  if (picture) {
+    drawBackgroundImage(ctx, picture, height);
+    ctx.globalAlpha = doc.bgFade;
+    ctx.fillStyle = skin.background;
+    ctx.fillRect(0, 0, CHAT_WIDTH, height);
+    ctx.globalAlpha = 1;
+  } else if (doc.bgColor) {
+    // 自選底色時不疊紋理。
+  } else if (skin.texture === "scanlines") {
     ctx.fillStyle = "rgba(143, 240, 192, 0.035)";
     for (let y = 0; y < height; y += 4) ctx.fillRect(0, y, CHAT_WIDTH, 1);
   } else if (skin.texture === "paper") {

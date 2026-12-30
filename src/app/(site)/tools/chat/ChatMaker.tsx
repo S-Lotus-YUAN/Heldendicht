@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { toAvatarDataUrl, toMessageImageDataUrl } from "@/lib/chatMaker/image";
+import { toAvatarDataUrl, toMessageImageDataUrl, toBackgroundDataUrl } from "@/lib/chatMaker/image";
 import { CHAT_SKINS } from "@/lib/chatMaker/render";
 import { parseScript } from "@/lib/chatMaker/script";
 import {
@@ -19,6 +19,7 @@ import {
   type ChatSkin,
   type ChatSpeaker,
 } from "@/lib/chatMaker/types";
+import { BackgroundField } from "./BackgroundField";
 import { CharacterImport } from "./CharacterImport";
 import { Composer, ScriptImport } from "./Composer";
 import { MessagesPanel } from "./MessagesPanel";
@@ -218,6 +219,14 @@ export function ChatMaker({ worlds }: { worlds: { id: string; name: string }[] |
                 );
               })}
             </div>
+            <BackgroundField
+              doc={doc}
+              skinColor={CHAT_SKINS[doc.skin].background}
+              onChange={patch}
+              onPickImage={(file) =>
+                pickImage(file, toBackgroundDataUrl, (bgImage) => patch({ bgImage, bgColor: null }))
+              }
+            />
             <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm">
               {TOGGLES.map(([key, label]) => (
                 <label key={key} className="flex items-center gap-2">

@@ -34,6 +34,11 @@ export type ChatDoc = {
   showInputBar: boolean;
   /** 泡泡改用各角色的代表色,而不是樣式預設的顏色。 */
   tintBubbles: boolean;
+  /** 自訂背景;都是 null 就用樣式本身的底色。有圖片時顏色不生效。 */
+  bgColor: string | null;
+  bgImage: string | null;
+  /** 背景圖片蓋上樣式底色的程度,0–0.9。 */
+  bgFade: number;
   speakers: ChatSpeaker[];
   items: ChatItem[];
 };
@@ -81,6 +86,9 @@ export function createEmptyDoc(): ChatDoc {
     showRead: false,
     showInputBar: true,
     tintBubbles: false,
+    bgColor: null,
+    bgImage: null,
+    bgFade: 0.2,
     speakers: [],
     items: [],
   };
@@ -166,6 +174,9 @@ export function parseChatDoc(raw: string | null): ChatDoc | null {
     showRead: data.showRead === true,
     showInputBar: data.showInputBar !== false,
     tintBubbles: data.tintBubbles === true,
+    bgColor: /^#[0-9a-f]{6}$/i.test(String(data.bgColor)) ? String(data.bgColor) : null,
+    bgImage: image(data.bgImage),
+    bgFade: typeof data.bgFade === "number" ? Math.min(0.9, Math.max(0, data.bgFade)) : 0.2,
     speakers,
     items,
   };

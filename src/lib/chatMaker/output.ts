@@ -18,6 +18,7 @@ const READABLE_SCALE = 1.5;
 async function prepare(doc: ChatDoc) {
   const family = resolveFontFamily(doc.skin);
   const sources: string[] = [];
+  if (doc.bgImage) sources.push(doc.bgImage);
   for (const s of doc.speakers) if (s.avatar) sources.push(s.avatar);
   for (const i of doc.items) if (i.kind === "message" && i.image) sources.push(i.image);
   const [images] = await Promise.all([
