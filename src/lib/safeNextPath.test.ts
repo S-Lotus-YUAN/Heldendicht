@@ -11,6 +11,10 @@ test("小工具頁的路徑原樣保留", () => {
   assert.equal(safeNextPath("/tools/chat"), "/tools/chat");
 });
 
+test("意見反映頁原樣保留", () => {
+  assert.equal(safeNextPath("/feedback"), "/feedback");
+});
+
 test("沒有帶、外部網址或離開後台的路徑都回到後台首頁", () => {
   for (const next of [
     undefined,
@@ -24,6 +28,8 @@ test("沒有帶、外部網址或離開後台的路徑都回到後台首頁", ()
     "/\\evil.example",
     "/dashboard/../login",
     "/tools",
+    "/feedbackx",
+    "/feedback/../login",
     "/tools/../login",
     "/tools/%2e%2e//evil.example",
     "/dashboard/%2e%2e//evil.example",

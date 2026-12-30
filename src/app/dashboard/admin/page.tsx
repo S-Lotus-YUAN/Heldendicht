@@ -44,6 +44,11 @@ export default async function SiteAdminPage() {
       description: "跨所有世界觀查看並處理檢舉",
     },
     {
+      href: "/dashboard/admin/feedback",
+      label: "意見反映",
+      description: "查看並處理使用者送來的錯誤回報與建議",
+    },
+    {
       href: "/dashboard/admin/rules",
       label: "全站規則",
       description: "投稿或使用本站要遵守的規定、授權或權利聲明",
