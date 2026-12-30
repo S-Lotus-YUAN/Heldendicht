@@ -5,6 +5,17 @@ import * as z from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/dal";
 import { moveOrderedItem } from "@/lib/orderedList";
+import {
+  PROFILE_MEDIA_ALLOWED_TYPES,
+  PROFILE_MEDIA_BUCKET,
+  PROFILE_MEDIA_MAX_BYTES,
+} from "@/lib/profileMedia";
+import { SITE_CARD_IMAGE_PREFIX, uploadedCardImagePaths } from "@/lib/featureCard";
+import {
+  createSignedUploadTicket,
+  removeStorageObjects,
+  type SignedUploadTicketResult,
+} from "@/lib/storageUpload";
 
 export type FeatureCardFormState =
   | { error: string }
@@ -21,9 +32,47 @@ const ContentSchema = z
   .string()
   .trim()
   .min(1, { error: "請輸入說明內容" })
-  .max(2000, { error: "說明內容最多 2000 字" });
+  .max(20000, { error: "內文最多 20000 字" });
 
 const ADMIN_HOMEPAGE_PATH = "/dashboard/admin/homepage";
+
+/**
+ * 卡片內文的圖片:首頁本來就是所有人都看得到,所以放在公開的
+ * profile-media bucket,內文直接存 `![說明](公開網址)`,不需要附件表。
+ */
+export async function createFeatureCardImageUploadTicket(
+  contentType: string,
+  fileSize: number,
+): Promise<SignedUploadTicketResult> {
+  await requireUser();
+  const supabase = await createClient();
+  const { data: isSiteAdmin } = await supabase.rpc("is_site_admin");
+  if (!isSiteAdmin) return { error: "只有站方管理員可以上傳圖片" };
+
+  if (fileSize <= 0) return { error: "請選擇一張圖片" };
+  if (fileSize > PROFILE_MEDIA_MAX_BYTES) return { error: "圖片不能超過 5MB" };
+  const ext = PROFILE_MEDIA_ALLOWED_TYPES[contentType];
+  if (!ext) return { error: "只接受 PNG / JPEG / WebP 圖片" };
+
+  const path = `${SITE_CARD_IMAGE_PREFIX}${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
+  return createSignedUploadTicket(PROFILE_MEDIA_BUCKET, path);
+}
+
+/** 刪掉舊內文用過、但現在沒有任何卡片在用的上傳圖片。 */
+async function removeUnusedImages(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  oldContent: string | undefined,
+): Promise<void> {
+  const candidates = uploadedCardImagePaths(oldContent ?? "");
+  if (candidates.length === 0) return;
+  const { data: cards } = await supabase.from("site_feature_cards").select("content");
+  if (!cards) return;
+  const inUse = new Set(cards.flatMap((card) => uploadedCardImagePaths(card.content)));
+  await removeStorageObjects(
+    PROFILE_MEDIA_BUCKET,
+    candidates.filter((path) => !inUse.has(path)),
+  );
+}
 
 /**
  * 首頁「平台特色」卡片(site_feature_cards)——數量不固定,站務可以自己
@@ -96,6 +145,11 @@ export async function updateSiteFeatureCard(
   }
 
   const supabase = await createClient();
+  const { data: old } = await supabase
+    .from("site_feature_cards")
+    .select("content")
+    .eq("id", fieldId)
+    .maybeSingle();
   const { error, count } = await supabase
     .from("site_feature_cards")
     .update({ label: label.data, content: content.data }, { count: "exact" })
@@ -103,6 +157,7 @@ export async function updateSiteFeatureCard(
   if (error || count === 0) {
     return { error: "更新失敗,請確認你是站方管理員" };
   }
+  await removeUnusedImages(supabase, old?.content);
 
   revalidatePath(ADMIN_HOMEPAGE_PATH);
   revalidatePath("/");
@@ -113,6 +168,11 @@ export async function deleteSiteFeatureCard(fieldId: string): Promise<void> {
   await requireUser();
   const supabase = await createClient();
 
+  const { data: old } = await supabase
+    .from("site_feature_cards")
+    .select("content")
+    .eq("id", fieldId)
+    .maybeSingle();
   const { error, count } = await supabase
     .from("site_feature_cards")
     .delete({ count: "exact" })
@@ -120,6 +180,7 @@ export async function deleteSiteFeatureCard(fieldId: string): Promise<void> {
   if (error || count === 0) {
     throw new Error("刪除失敗,或你沒有權限");
   }
+  await removeUnusedImages(supabase, old?.content);
 
   revalidatePath(ADMIN_HOMEPAGE_PATH);
   revalidatePath("/");
