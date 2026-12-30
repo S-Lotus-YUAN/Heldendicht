@@ -66,6 +66,23 @@ export async function cropAvatar(source: string, crop: ImageCrop | null = null):
   return toDataUrl(canvas, source.startsWith("data:image/jpeg") ? "image/jpeg" : "image/png");
 }
 
+/** 聊天背景:縮小後一律轉 JPEG,省 localStorage 空間。 */
+export async function toBackgroundDataUrl(blob: Blob): Promise<string> {
+  assertUsable(blob);
+  const img = await decode(blob);
+  const scale = Math.min(1, 1170 / Math.max(img.naturalWidth, img.naturalHeight));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+  const ctx = canvas.getContext("2d")!;
+  ctx.imageSmoothingQuality = "high";
+  // JPEG 沒有透明度,先鋪白底。
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", 0.8);
+}
+
 /** 訊息裡的圖片:維持比例縮小。 */
 export async function toMessageImageDataUrl(blob: Blob): Promise<string> {
   assertUsable(blob);

@@ -5,7 +5,7 @@ import type { ChatDoc, ChatItem, ChatSkin, ChatSpeaker } from "./types.ts";
  * 把對話畫到 canvas。預覽跟下載用同一份程式,看到什麼就下載到什麼;不用
  * 「把 DOM 轉成圖」的做法,因為那在 Safari 上字型跟圖片常常會掉。
  *
- * 樣式刻意不仿任何一個真實通訊軟體的外觀。
+ * 前三種樣式的配色仿常見通訊軟體,但不放任何品牌名稱與商標。
  */
 export const CHAT_WIDTH = 390;
 /** 內容很少時至少這麼高,看起來才像一個手機畫面。 */
@@ -48,6 +48,60 @@ type Skin = {
 };
 
 export const CHAT_SKINS: Record<ChatSkin, Skin> = {
+  green: {
+    label: "綠色氣泡",
+    font: `system-ui, -apple-system, ${SYSTEM_CJK}`,
+    background: "#8cabd9",
+    bar: "#8cabd9",
+    barText: "#111111",
+    line: "#7d9cca",
+    muted: "#1f2d47",
+    mine: "#8de055",
+    mineText: "#111111",
+    other: "#ffffff",
+    otherText: "#111111",
+    outline: null,
+    noteBackground: "#6f8fc0",
+    noteText: "#ffffff",
+    radius: 18,
+    texture: null,
+  },
+  blue: {
+    label: "藍色氣泡",
+    font: `system-ui, -apple-system, ${SYSTEM_CJK}`,
+    background: "#ffffff",
+    bar: "#f6f6f7",
+    barText: "#111111",
+    line: "#dddde1",
+    muted: "#6b6b70",
+    mine: "#0a74e8",
+    mineText: "#ffffff",
+    other: "#e9e9eb",
+    otherText: "#111111",
+    outline: null,
+    noteBackground: "#f2f2f4",
+    noteText: "#5c5c61",
+    radius: 18,
+    texture: null,
+  },
+  purple: {
+    label: "紫色氣泡",
+    font: `system-ui, -apple-system, ${SYSTEM_CJK}`,
+    background: "#ffffff",
+    bar: "#ffffff",
+    barText: "#111111",
+    line: "#e6e6e6",
+    muted: "#6e6e6e",
+    mine: "#6b3df5",
+    mineText: "#ffffff",
+    other: "#efefef",
+    otherText: "#111111",
+    outline: null,
+    noteBackground: "#f5f5f5",
+    noteText: "#5f5f5f",
+    radius: 18,
+    texture: null,
+  },
   light: {
     label: "淺色訊息",
     font: `system-ui, -apple-system, ${SYSTEM_CJK}`,
@@ -159,8 +213,21 @@ function roundedRect(
   ctx.closePath();
 }
 
+/** 自訂背景時,名字、時間、旁白的顏色要跟著調整才看得清楚。 */
+function skinFor(doc: ChatDoc): Skin {
+  const skin = CHAT_SKINS[doc.skin];
+  if (doc.bgImage) {
+    return { ...skin, muted: skin.barText, noteText: skin.barText, noteBackground: skin.bar };
+  }
+  if (doc.bgColor) {
+    const ink = readableOn(doc.bgColor);
+    return { ...skin, muted: ink, noteText: ink, noteBackground: null };
+  }
+  return skin;
+}
+
 type Block = { gap: number; height: number; draw: (ctx: CanvasRenderingContext2D, y: number) => void };
-export type ChatLayout = { blocks: Block[]; skin: Skin; family: string };
+export type ChatLayout = { blocks: Block[]; skin: Skin; family: string; images: ChatImages };
 
 /** ctx 只用來量字寬;排好的結果可以畫到任何一張 canvas。 */
 export function layoutChat(
@@ -169,7 +236,17 @@ export function layoutChat(
   images: ChatImages,
   family: string,
 ): ChatLayout {
-  const skin = CHAT_SKINS[doc.skin];
+  const skin = skinFor(doc);
+  // 背景是圖片時,小字外面描一圈底色。
+  const smallText = (ctx: CanvasRenderingContext2D, value: string, x: number, y: number) => {
+    if (doc.bgImage) {
+      ctx.strokeStyle = skin.background;
+      ctx.lineWidth = 3;
+      ctx.lineJoin = "round";
+      ctx.strokeText(value, x, y);
+    }
+    ctx.fillText(value, x, y);
+  };
   const speakers = new Map(doc.speakers.map((s) => [s.id, s]));
   const setFont = (c: CanvasRenderingContext2D, size: number, weight = 400) => {
     c.font = `${weight} ${size}px ${family}`;
@@ -239,7 +316,7 @@ export function layoutChat(
         setFont(ctx, 12);
         ctx.fillStyle = skin.muted;
         ctx.textAlign = mine ? "right" : "left";
-        ctx.fillText(speaker.name, edge, y + 7);
+        smallText(ctx, speaker.name, edge, y + 7);
         ctx.textAlign = "left";
       }
 
@@ -281,7 +358,7 @@ export function layoutChat(
         ctx.fillStyle = skin.muted;
         ctx.textAlign = mine ? "right" : "left";
         const x = mine ? edge - lastWidth - 6 : edge + lastWidth + 6;
-        meta.forEach((m, i) => ctx.fillText(m, x, bottom - 7 - (meta.length - 1 - i) * 13));
+        meta.forEach((m, i) => smallText(ctx, m, x, bottom - 7 - (meta.length - 1 - i) * 13));
         ctx.textAlign = "left";
       }
     };
@@ -330,7 +407,7 @@ export function layoutChat(
       previous = item.speakerId;
     }
   }
-  return { blocks, skin, family };
+  return { blocks, skin, family, images };
 }
 
 /** 分張:在訊息之間切開,不會把一則訊息切成兩半。 */
@@ -356,11 +433,37 @@ function chatTitle(doc: ChatDoc): string {
   return others.filter(Boolean).join("、") || "對話";
 }
 
-export function pageHeightOf(layout: ChatLayout, doc: ChatDoc, page: { from: number; to: number }): number {
+export function pageHeightOf(
+  layout: ChatLayout,
+  doc: ChatDoc,
+  page: { from: number; to: number },
+  minHeight = MIN_HEIGHT,
+): number {
   const content = layout.blocks
     .slice(page.from, page.to)
     .reduce((sum, b) => sum + b.gap + b.height, 0);
-  return Math.max(MIN_HEIGHT, HEADER_HEIGHT + content + 18 + (doc.showInputBar ? INPUT_HEIGHT : 0));
+  return Math.max(minHeight, HEADER_HEIGHT + content + 18 + (doc.showInputBar ? INPUT_HEIGHT : 0));
+}
+
+/**
+ * 一個手機畫面鋪一次(置中裁切)。長圖往下接的時候上下翻轉,接縫才不明顯,
+ * 也不會把圖放大成好幾倍。
+ */
+function drawBackgroundImage(ctx: CanvasRenderingContext2D, image: HTMLImageElement, height: number) {
+  const tile = Math.min(height - HEADER_HEIGHT, PAGE_HEIGHT);
+  const scale = Math.max(CHAT_WIDTH / image.naturalWidth, tile / image.naturalHeight);
+  const width = image.naturalWidth * scale;
+  const drawn = image.naturalHeight * scale;
+  for (let i = 0, top = HEADER_HEIGHT; top < height; i++, top += tile) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, top, CHAT_WIDTH, tile);
+    ctx.clip();
+    ctx.translate(CHAT_WIDTH / 2, top + tile / 2);
+    if (i % 2) ctx.scale(1, -1);
+    ctx.drawImage(image, -width / 2, -drawn / 2, width, drawn);
+    ctx.restore();
+  }
 }
 
 export function drawPage(
@@ -373,9 +476,18 @@ export function drawPage(
   const { skin, family } = layout;
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
-  ctx.fillStyle = skin.background;
+  ctx.fillStyle = doc.bgColor ?? skin.background;
   ctx.fillRect(0, 0, CHAT_WIDTH, height);
-  if (skin.texture === "scanlines") {
+  const picture = doc.bgImage ? layout.images.get(doc.bgImage) : undefined;
+  if (picture) {
+    drawBackgroundImage(ctx, picture, height);
+    ctx.globalAlpha = doc.bgFade;
+    ctx.fillStyle = skin.background;
+    ctx.fillRect(0, 0, CHAT_WIDTH, height);
+    ctx.globalAlpha = 1;
+  } else if (doc.bgColor) {
+    // 自選底色時不疊紋理。
+  } else if (skin.texture === "scanlines") {
     ctx.fillStyle = "rgba(143, 240, 192, 0.035)";
     for (let y = 0; y < height; y += 4) ctx.fillRect(0, y, CHAT_WIDTH, 1);
   } else if (skin.texture === "paper") {
@@ -429,7 +541,8 @@ export function drawPage(
     ctx.fillStyle = skin.background;
     roundedRect(ctx, 14, top + 10, CHAT_WIDTH - 72, 36, Math.min(18, skin.radius * 2));
     ctx.fill();
-    ctx.fillStyle = skin.muted;
+    // 輸入列有自己的底色,文字不能跟著自訂背景換色。
+    ctx.fillStyle = CHAT_SKINS[doc.skin].muted;
     ctx.font = `400 14px ${family}`;
     ctx.fillText("輸入訊息…", 28, top + 28);
     ctx.fillStyle = skin.texture ? skin.noteText : skin.mine;
