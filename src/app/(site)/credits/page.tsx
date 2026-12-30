@@ -23,7 +23,6 @@ export default function CreditsPage() {
       <p className="mt-1 text-sm text-muted-foreground">
         Heldendicht 是靠這些人的時間與作品做出來的,謝謝你們。
       </p>
-      <p className="mt-3 whitespace-pre-line text-sm">{ANONYMOUS_THANKS}</p>
 
       <PeopleSection title="協助測試" people={TESTERS} />
       <PeopleSection
@@ -34,6 +33,8 @@ export default function CreditsPage() {
 
       <FontSection title="中文字體" fonts={CJK_FONTS} />
       <FontSection title="英文字體" fonts={LATIN_FONTS} />
+
+      <p className="mt-12 whitespace-pre-line text-center text-sm">{ANONYMOUS_THANKS}</p>
     </div>
   );
 }
