@@ -20,7 +20,7 @@ export function MessagesPanel({
   onPickImage: (id: string, file: File) => void;
 }) {
   if (items.length === 0) {
-    return <p className="mt-3 text-sm text-muted-foreground">還沒有訊息,從下面開始寫第一句。</p>;
+    return <p className="mt-3 text-sm text-muted-foreground">還沒有訊息,在聊天畫面下方打第一句。</p>;
   }
   return (
     <ol className="mt-3 flex flex-col gap-3">

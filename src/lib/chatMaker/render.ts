@@ -5,7 +5,7 @@ import type { ChatDoc, ChatItem, ChatSkin, ChatSpeaker } from "./types.ts";
  * 把對話畫到 canvas。預覽跟下載用同一份程式,看到什麼就下載到什麼;不用
  * 「把 DOM 轉成圖」的做法,因為那在 Safari 上字型跟圖片常常會掉。
  *
- * 樣式刻意不仿任何一個真實通訊軟體的外觀。
+ * 前三種樣式的配色仿常見通訊軟體,但不放任何品牌名稱與商標。
  */
 export const CHAT_WIDTH = 390;
 /** 內容很少時至少這麼高,看起來才像一個手機畫面。 */
@@ -48,6 +48,60 @@ type Skin = {
 };
 
 export const CHAT_SKINS: Record<ChatSkin, Skin> = {
+  green: {
+    label: "綠色氣泡",
+    font: `system-ui, -apple-system, ${SYSTEM_CJK}`,
+    background: "#8cabd9",
+    bar: "#8cabd9",
+    barText: "#111111",
+    line: "#7d9cca",
+    muted: "#1f2d47",
+    mine: "#8de055",
+    mineText: "#111111",
+    other: "#ffffff",
+    otherText: "#111111",
+    outline: null,
+    noteBackground: "#6f8fc0",
+    noteText: "#ffffff",
+    radius: 18,
+    texture: null,
+  },
+  blue: {
+    label: "藍色氣泡",
+    font: `system-ui, -apple-system, ${SYSTEM_CJK}`,
+    background: "#ffffff",
+    bar: "#f6f6f7",
+    barText: "#111111",
+    line: "#dddde1",
+    muted: "#6b6b70",
+    mine: "#0a74e8",
+    mineText: "#ffffff",
+    other: "#e9e9eb",
+    otherText: "#111111",
+    outline: null,
+    noteBackground: "#f2f2f4",
+    noteText: "#5c5c61",
+    radius: 18,
+    texture: null,
+  },
+  purple: {
+    label: "紫色氣泡",
+    font: `system-ui, -apple-system, ${SYSTEM_CJK}`,
+    background: "#ffffff",
+    bar: "#ffffff",
+    barText: "#111111",
+    line: "#e6e6e6",
+    muted: "#6e6e6e",
+    mine: "#6b3df5",
+    mineText: "#ffffff",
+    other: "#efefef",
+    otherText: "#111111",
+    outline: null,
+    noteBackground: "#f5f5f5",
+    noteText: "#5f5f5f",
+    radius: 18,
+    texture: null,
+  },
   light: {
     label: "淺色訊息",
     font: `system-ui, -apple-system, ${SYSTEM_CJK}`,
@@ -356,11 +410,16 @@ function chatTitle(doc: ChatDoc): string {
   return others.filter(Boolean).join("、") || "對話";
 }
 
-export function pageHeightOf(layout: ChatLayout, doc: ChatDoc, page: { from: number; to: number }): number {
+export function pageHeightOf(
+  layout: ChatLayout,
+  doc: ChatDoc,
+  page: { from: number; to: number },
+  minHeight = MIN_HEIGHT,
+): number {
   const content = layout.blocks
     .slice(page.from, page.to)
     .reduce((sum, b) => sum + b.gap + b.height, 0);
-  return Math.max(MIN_HEIGHT, HEADER_HEIGHT + content + 18 + (doc.showInputBar ? INPUT_HEIGHT : 0));
+  return Math.max(minHeight, HEADER_HEIGHT + content + 18 + (doc.showInputBar ? INPUT_HEIGHT : 0));
 }
 
 export function drawPage(

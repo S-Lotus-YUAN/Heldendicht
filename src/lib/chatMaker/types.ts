@@ -3,7 +3,7 @@
  * 不會送到伺服器。圖片一律先縮小、轉成 data URL,重新整理後還在,畫到
  * canvas 上也不會有跨網域限制。
  */
-export type ChatSkin = "light" | "night" | "letter" | "terminal";
+export type ChatSkin = "green" | "blue" | "purple" | "light" | "night" | "letter" | "terminal";
 
 export type ChatSpeaker = {
   id: string;
@@ -157,7 +157,7 @@ export function parseChatDoc(raw: string | null): ChatDoc | null {
     }
   }
 
-  const skins: ChatSkin[] = ["light", "night", "letter", "terminal"];
+  const skins: ChatSkin[] = ["green", "blue", "purple", "light", "night", "letter", "terminal"];
   return {
     version: 1,
     title: text(data.title, 60),

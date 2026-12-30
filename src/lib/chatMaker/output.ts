@@ -32,8 +32,15 @@ async function prepare(doc: ChatDoc) {
 type Page = { from: number; to: number };
 
 /** 把一頁畫進 canvas,回傳實際用的倍率。 */
-function paint(canvas: HTMLCanvasElement, layout: ChatLayout, doc: ChatDoc, page: Page, wanted: number) {
-  const height = pageHeightOf(layout, doc, page);
+function paint(
+  canvas: HTMLCanvasElement,
+  layout: ChatLayout,
+  doc: ChatDoc,
+  page: Page,
+  wanted: number,
+  minHeight?: number,
+) {
+  const height = pageHeightOf(layout, doc, page, minHeight);
   const scale = safeScale(height, wanted);
   canvas.width = Math.floor(CHAT_WIDTH * scale);
   canvas.height = Math.floor(height * scale);
@@ -47,7 +54,10 @@ function paint(canvas: HTMLCanvasElement, layout: ChatLayout, doc: ChatDoc, page
 export async function renderPreview(canvas: HTMLCanvasElement, doc: ChatDoc, isStale: () => boolean) {
   const layout = await prepare(doc);
   if (isStale()) return;
-  paint(canvas, layout, doc, { from: 0, to: layout.blocks.length }, Math.min(2, window.devicePixelRatio || 1));
+  // 預覽下面接的是真的輸入框,所以不畫圖片裡那條裝飾用的輸入列。
+  const shown = { ...doc, showInputBar: false };
+  const page = { from: 0, to: layout.blocks.length };
+  paint(canvas, layout, shown, page, Math.min(2, window.devicePixelRatio || 1), 360);
 }
 
 /** 下載用的 PNG。split 會在訊息之間切成多張手機畫面大小的圖。 */

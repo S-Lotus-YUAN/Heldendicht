@@ -20,8 +20,9 @@ function canShareImages(): boolean {
   return navigator.canShare({ files: [new File([""], "a.png", { type: "image/png" })] });
 }
 
-export function PreviewPanel({ doc }: { doc: ChatDoc }) {
+export function PreviewPanel({ doc, composer }: { doc: ChatDoc; composer: React.ReactNode }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const shownCount = useRef(0);
   const [split, setSplit] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
@@ -31,7 +32,16 @@ export function PreviewPanel({ doc }: { doc: ChatDoc }) {
   useEffect(() => {
     let stale = false;
     const frame = requestAnimationFrame(() => {
-      if (canvasRef.current) void renderPreview(canvasRef.current, doc, () => stale);
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      void renderPreview(canvas, doc, () => stale).then(() => {
+        const box = canvas.parentElement;
+        // 新增訊息時捲到最下面,看得到剛打的那句;改舊訊息時不動。
+        if (!stale && box && doc.items.length !== shownCount.current) {
+          shownCount.current = doc.items.length;
+          box.scrollTop = box.scrollHeight;
+        }
+      });
     });
     return () => {
       stale = true;
@@ -94,8 +104,8 @@ export function PreviewPanel({ doc }: { doc: ChatDoc }) {
     });
 
   return (
-    <section aria-label="預覽與下載">
-      <div className="max-h-[70vh] overflow-y-auto rounded-lg border border-border">
+    <section aria-label="聊天畫面">
+      <div className="max-h-[55vh] overflow-y-auto rounded-t-lg border border-border">
         <canvas
           ref={canvasRef}
           role="img"
@@ -103,6 +113,7 @@ export function PreviewPanel({ doc }: { doc: ChatDoc }) {
           className="mx-auto block h-auto w-full max-w-[390px]"
         />
       </div>
+      {composer}
       <fieldset className="mt-3 flex flex-wrap gap-4 text-sm">
         <legend className="sr-only">圖片張數</legend>
         <label className="flex items-center gap-2">

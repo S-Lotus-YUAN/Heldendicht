@@ -20,7 +20,7 @@ import {
   type ChatSpeaker,
 } from "@/lib/chatMaker/types";
 import { CharacterImport } from "./CharacterImport";
-import { Composer } from "./Composer";
+import { Composer, ScriptImport } from "./Composer";
 import { MessagesPanel } from "./MessagesPanel";
 import { PreviewPanel } from "./PreviewPanel";
 import { SpeakersPanel } from "./SpeakersPanel";
@@ -45,7 +45,7 @@ const SECTION = "rounded-lg border border-border bg-surface p-4";
 
 export function ChatMaker({ worlds }: { worlds: { id: string; name: string }[] | null }) {
   const [doc, setDoc] = useState<ChatDoc>(loadDoc);
-  const [tab, setTab] = useState<"edit" | "preview">("edit");
+  const [tab, setTab] = useState<"edit" | "preview">("preview");
   const [saveFailed, setSaveFailed] = useState(false);
   const [imageError, setImageError] = useState<string | null>(null);
 
@@ -137,7 +137,7 @@ export function ChatMaker({ worlds }: { worlds: { id: string; name: string }[] |
   return (
     <div className="mt-6">
       <div role="group" aria-label="切換編輯與預覽" className="sticky top-0 z-10 -mx-4 mb-4 flex gap-2 bg-background px-4 py-2 sm:-mx-6 sm:px-6 lg:hidden">
-        {(["edit", "preview"] as const).map((t) => (
+        {(["preview", "edit"] as const).map((t) => (
           <button
             key={t}
             type="button"
@@ -148,7 +148,7 @@ export function ChatMaker({ worlds }: { worlds: { id: string; name: string }[] |
               (tab === t ? "bg-primary text-primary-foreground" : "border border-border bg-surface")
             }
           >
-            {t === "edit" ? "編輯" : "預覽與下載"}
+            {t === "edit" ? "角色與設定" : "聊天畫面"}
           </button>
         ))}
       </div>
@@ -234,7 +234,7 @@ export function ChatMaker({ worlds }: { worlds: { id: string; name: string }[] |
 
           <section className={SECTION}>
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold">對話</h2>
+              <h2 className="text-lg font-semibold">修改訊息</h2>
               <button
                 type="button"
                 className={BUTTON}
@@ -257,17 +257,17 @@ export function ChatMaker({ worlds }: { worlds: { id: string; name: string }[] |
                 )
               }
             />
-            <Composer
-              speakers={doc.speakers}
-              full={doc.items.length >= MAX_ITEMS}
-              onSend={send}
-              onImportScript={importScript}
-            />
+            <ScriptImport full={doc.items.length >= MAX_ITEMS} onImportScript={importScript} />
           </section>
         </div>
 
         <div className={`min-w-0 lg:sticky lg:top-4 lg:block lg:self-start ${tab === "preview" ? "" : "hidden"}`}>
-          <PreviewPanel doc={doc} />
+          <PreviewPanel
+            doc={doc}
+            composer={
+              <Composer speakers={doc.speakers} full={doc.items.length >= MAX_ITEMS} onSend={send} />
+            }
+          />
         </div>
       </div>
     </div>
