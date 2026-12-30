@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { getChatCharacters, type ChatCharacter } from "@/lib/actions/chatCharacters";
-import { toAvatarDataUrl } from "@/lib/chatMaker/image";
+import { cropAvatar, toAvatarSourceDataUrl } from "@/lib/chatMaker/image";
+import type { SpeakerInput } from "@/lib/chatMaker/types";
 import { parseImageCrop } from "@/lib/imageCrop";
 import { BUTTON, INPUT } from "./ui";
 
@@ -18,7 +19,7 @@ export function CharacterImport({
   /** null 代表沒登入。 */
   worlds: { id: string; name: string }[] | null;
   full: boolean;
-  onAdd: (character: { name: string; avatar: string | null }) => void;
+  onAdd: (character: SpeakerInput) => void;
 }) {
   const [worldId, setWorldId] = useState("");
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -57,17 +58,19 @@ export function CharacterImport({
   async function add(character: ChatCharacter) {
     setAddingId(character.id);
     setError(null);
-    let avatar: string | null = null;
+    let picture: Omit<SpeakerInput, "name"> = {};
     if (character.avatarUrl) {
       try {
         const response = await fetch(character.avatarUrl);
         if (!response.ok) throw new Error(String(response.status));
-        avatar = await toAvatarDataUrl(await response.blob(), parseImageCrop(character.avatarUrl));
+        const avatarSource = await toAvatarSourceDataUrl(await response.blob());
+        const avatarCrop = parseImageCrop(character.avatarUrl);
+        picture = { avatarSource, avatarCrop, avatar: await cropAvatar(avatarSource, avatarCrop) };
       } catch {
         setError(`「${character.name}」的頭貼讀不到,只帶入名字。重新選一次世界觀可以再試。`);
       }
     }
-    onAdd({ name: character.name, avatar });
+    onAdd({ name: character.name, ...picture });
     setAddingId(null);
   }
 
