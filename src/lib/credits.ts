@@ -12,7 +12,7 @@ export type Contributor = {
 /** 不點名、但想謝謝的人:曾經一起創作、現在已不常聯絡的夥伴。
  * 這段文字直接顯示在頁面上,不列名字。 */
 export const ANONYMOUS_THANKS =
-  "也謝謝那些曾經一起創作、一起成長的人們。道路不同、志向不同，我也會永遠銘記曾經一同前進的歲月。";
+  "也謝謝那些曾經一起創作、一起成長的人們。\n道路不同、志向不同，我也會永遠銘記曾經一同前進的歲月。";
 
 /** 協助測試網站的人。 */
 export const TESTERS: Contributor[] = [{ name: "梅娜莉", username: "menalii" }];
