@@ -11,6 +11,7 @@ export function SpeakersPanel({
   onChange,
   onRemove,
   onPickAvatar,
+  onCropAvatar,
 }: {
   speakers: ChatSpeaker[];
   full: boolean;
@@ -18,6 +19,7 @@ export function SpeakersPanel({
   onChange: (id: string, patch: Partial<ChatSpeaker>) => void;
   onRemove: (speaker: ChatSpeaker) => void;
   onPickAvatar: (id: string, file: File) => void;
+  onCropAvatar: (id: string) => void;
 }) {
   return (
     <>
@@ -61,6 +63,16 @@ export function SpeakersPanel({
                 <option value="right">右側(自己)</option>
                 <option value="left">左側(對方)</option>
               </select>
+              {s.avatar && (
+                <button
+                  type="button"
+                  onClick={() => onCropAvatar(s.id)}
+                  aria-label={`裁切${label}的頭貼`}
+                  className={`${BUTTON} h-9 shrink-0`}
+                >
+                  裁切
+                </button>
+              )}
               <input
                 type="color"
                 value={s.color}

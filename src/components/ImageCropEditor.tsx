@@ -20,11 +20,10 @@ type EditorProps = {
   src: string;
   label: string;
   frames: CropFrame[];
-  target: ImageCropTarget;
 };
 
 /** 「調整顯示範圍」按鈕,放在各個圖片上傳欄位旁邊。 */
-export function ImageCropButton(props: EditorProps) {
+export function ImageCropButton({ target, ...props }: EditorProps & { target: ImageCropTarget }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -35,19 +34,32 @@ export function ImageCropButton(props: EditorProps) {
       >
         調整顯示範圍
       </button>
-      {open && <ImageCropDialog {...props} onClose={() => setOpen(false)} />}
+      {open && (
+        <ImageCropDialog
+          {...props}
+          onSave={(crop) => updateImageCrop(target, crop)}
+          onClose={() => setOpen(false)}
+        />
+      )}
     </>
   );
 }
 
-function ImageCropDialog({
+export function ImageCropDialog({
   src,
   label,
   frames,
-  target,
+  initialCrop,
+  onSave,
   onClose,
-}: EditorProps & { onClose: () => void }) {
-  const saved = parseImageCrop(src);
+}: EditorProps & {
+  /** 目前的範圍;沒給就從圖片網址讀。 */
+  initialCrop?: ImageCrop | null;
+  /** 回傳 error 代表沒存成功,視窗會留著。 */
+  onSave: (crop: ImageCrop | null) => Promise<{ error: string } | undefined | void>;
+  onClose: () => void;
+}) {
+  const saved = initialCrop ?? parseImageCrop(src);
   // 開著的期間網址可能因為頁面更新而重新簽名,固定用打開當下的那一張。
   const [image] = useState(src);
   const [crop, setCrop] = useState<ImageCrop>(saved ?? DEFAULT_CROP);
@@ -83,7 +95,7 @@ function ImageCropDialog({
     setError(null);
     startTransition(async () => {
       try {
-        const result = await updateImageCrop(target, next);
+        const result = await onSave(next);
         if (result) setError(result.error);
         else onClose();
       } catch {
