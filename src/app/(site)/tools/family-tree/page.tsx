@@ -29,7 +29,12 @@ export default async function FamilyTreePage({ searchParams }: PageProps<"/tools
 
   return (
     <div className="mx-auto w-full max-w-7xl flex-1 px-6 py-12">
-      <h1 className="text-2xl font-semibold">家族樹產生器</h1>
+      <p className="text-sm text-muted-foreground">
+        <Link href="/tools" className="underline underline-offset-2 hover:text-foreground">
+          小工具
+        </Link>
+      </p>
+      <h1 className="mt-1 text-2xl font-semibold">家族樹產生器</h1>
       <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
         選一個世界觀,會用關係線裡的稱呼(父親、女兒、妻子、弟弟…)排出家族樹。
         也可以自己加人物和關係,排好後下載成圖片。
