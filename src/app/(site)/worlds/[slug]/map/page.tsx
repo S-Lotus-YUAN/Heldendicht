@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { computeGraphLayout } from "@/lib/storymap-layout";
@@ -128,6 +129,12 @@ export default async function PublicStoryMapPage({
   return (
     <div className="mx-auto w-full max-w-7xl flex-1 px-6 py-12">
       <WorldMainTabs basePath={`/worlds/${world.slug}`} />
+      <Link
+        href={`/tools/family-tree?world=${encodeURIComponent(world.slug)}`}
+        className="mt-4 inline-flex min-h-11 items-center rounded-lg border border-border bg-surface px-4 text-sm hover:bg-muted"
+      >
+        產生家族樹
+      </Link>
 
       {graphNodes.length === 0 ? (
         <p className="mt-6 text-sm text-muted-foreground">這個世界觀還沒有條目。</p>

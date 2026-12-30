@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/dal";
 import { createClient } from "@/lib/supabase/server";
@@ -145,6 +146,12 @@ export default async function StoryMapPage({
         basePath={`/dashboard/worlds/${world.slug}`}
         showAdminTab={Boolean(isStaff)}
       />
+      <Link
+        href={`/tools/family-tree?world=${encodeURIComponent(world.slug)}`}
+        className="mt-4 inline-flex min-h-11 items-center rounded-lg border border-border bg-surface px-4 text-sm hover:bg-muted"
+      >
+        產生家族樹
+      </Link>
 
       {graphNodes.length === 0 ? (
         <p className="mt-6 text-sm text-muted-foreground">這個世界觀還沒有條目。</p>
