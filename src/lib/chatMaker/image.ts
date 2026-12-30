@@ -1,7 +1,8 @@
-import { visibleRect, type ImageCrop } from "../imageCrop.ts";
+import { DEFAULT_CROP, visibleRect, type ImageCrop } from "../imageCrop.ts";
 
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const AVATAR_SIZE = 160;
+const AVATAR_SOURCE_SIZE = 640;
 
 async function decode(blob: Blob): Promise<HTMLImageElement> {
   const url = URL.createObjectURL(blob);
@@ -27,18 +28,42 @@ function assertUsable(blob: Blob) {
   if (blob.size > MAX_FILE_BYTES) throw new Error("圖片太大了,請選 20MB 以下的檔案。");
 }
 
-/** 頭貼:裁成正方形。站上角色有設定顯示範圍時照那個範圍裁。 */
-export async function toAvatarDataUrl(blob: Blob, crop: ImageCrop | null = null): Promise<string> {
+/** 頭貼的原圖:只縮小不裁切,之後才能重新調整範圍。 */
+export async function toAvatarSourceDataUrl(blob: Blob): Promise<string> {
   assertUsable(blob);
   const img = await decode(blob);
+  const scale = Math.min(1, AVATAR_SOURCE_SIZE / Math.max(img.naturalWidth, img.naturalHeight));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+  const ctx = canvas.getContext("2d")!;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  // 沒有透明部分的圖轉 JPEG,不然照片存成 PNG 很快塞滿 localStorage。
+  const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  let opaque = true;
+  for (let i = 3; i < pixels.length; i += 4) {
+    if (pixels[i] < 255) {
+      opaque = false;
+      break;
+    }
+  }
+  return toDataUrl(canvas, opaque ? "image/jpeg" : "image/png");
+}
+
+/** 照指定範圍裁成正方形的頭貼;沒指定就取正中間。 */
+export async function cropAvatar(source: string, crop: ImageCrop | null = null): Promise<string> {
+  const img = new Image();
+  img.src = source;
+  await img.decode();
   const { naturalWidth: w, naturalHeight: h } = img;
-  const rect = visibleRect(w / h, { aspect: 1 }, crop ?? { x: 50, y: 50, zoom: 1 });
+  const rect = visibleRect(w / h, { aspect: 1 }, crop ?? DEFAULT_CROP);
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = AVATAR_SIZE;
   const ctx = canvas.getContext("2d")!;
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(img, rect.left * w, rect.top * h, rect.width * w, rect.height * h, 0, 0, AVATAR_SIZE, AVATAR_SIZE);
-  return toDataUrl(canvas, blob.type);
+  return toDataUrl(canvas, source.startsWith("data:image/jpeg") ? "image/jpeg" : "image/png");
 }
 
 /** 聊天背景:縮小後一律轉 JPEG,省 localStorage 空間。 */

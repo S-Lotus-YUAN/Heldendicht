@@ -1,3 +1,5 @@
+import { MAX_ZOOM, type ImageCrop } from "../imageCrop.ts";
+
 /**
  * 角色對話畫面產生器的資料。全部只存在使用者自己的瀏覽器(localStorage),
  * 不會送到伺服器。圖片一律先縮小、轉成 data URL,重新整理後還在,畫到
@@ -12,6 +14,9 @@ export type ChatSpeaker = {
   side: "left" | "right";
   color: string;
   avatar: string | null;
+  /** 頭貼裁切前的原圖與目前的範圍,重新裁切時用。 */
+  avatarSource: string | null;
+  avatarCrop: ImageCrop | null;
 };
 
 export type ChatItem =
@@ -63,9 +68,13 @@ export function newId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+export type SpeakerInput = Partial<Pick<ChatSpeaker, "avatar" | "avatarSource" | "avatarCrop" | "side">> & {
+  name: string;
+};
+
 export function createSpeaker(
   existing: ChatSpeaker[],
-  input: { name: string; avatar?: string | null; side?: ChatSpeaker["side"] },
+  input: SpeakerInput,
 ): ChatSpeaker {
   return {
     id: newId(),
@@ -74,6 +83,8 @@ export function createSpeaker(
     side: input.side ?? (existing.some((s) => s.side === "right") ? "left" : "right"),
     color: SPEAKER_COLORS[existing.length % SPEAKER_COLORS.length],
     avatar: input.avatar ?? null,
+    avatarSource: input.avatarSource ?? null,
+    avatarCrop: input.avatarCrop ?? null,
   };
 }
 
@@ -123,6 +134,13 @@ const text = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, ma
 const image = (v: unknown) =>
   typeof v === "string" && /^data:image\/(png|jpeg);base64,/.test(v) ? v : null;
 
+function parseCrop(v: unknown): ImageCrop | null {
+  if (!isRecord(v)) return null;
+  const { x, y, zoom } = v;
+  if (typeof x !== "number" || typeof y !== "number" || typeof zoom !== "number") return null;
+  return { x, y, zoom: Math.min(MAX_ZOOM, Math.max(1, zoom)) };
+}
+
 /** 讀回存檔。格式對不上的部分丟掉,整份壞掉就回傳 null。 */
 export function parseChatDoc(raw: string | null): ChatDoc | null {
   if (!raw) return null;
@@ -145,6 +163,8 @@ export function parseChatDoc(raw: string | null): ChatDoc | null {
       side: s.side === "right" ? "right" : "left",
       color: /^#[0-9a-f]{6}$/i.test(String(s.color)) ? String(s.color) : SPEAKER_COLORS[0],
       avatar: image(s.avatar),
+      avatarSource: image(s.avatarSource),
+      avatarCrop: parseCrop(s.avatarCrop),
     }));
   const speakerIds = new Set(speakers.map((s) => s.id));
 

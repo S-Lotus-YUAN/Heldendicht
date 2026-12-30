@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { toAvatarDataUrl, toMessageImageDataUrl, toBackgroundDataUrl } from "@/lib/chatMaker/image";
+import { cropAvatar, toAvatarSourceDataUrl, toBackgroundDataUrl, toMessageImageDataUrl } from "@/lib/chatMaker/image";
 import { CHAT_SKINS } from "@/lib/chatMaker/render";
 import { parseScript } from "@/lib/chatMaker/script";
 import {
@@ -18,8 +18,11 @@ import {
   type ChatItem,
   type ChatSkin,
   type ChatSpeaker,
+  type SpeakerInput,
 } from "@/lib/chatMaker/types";
 import { BackgroundField } from "./BackgroundField";
+import { ImageCropDialog } from "@/components/ImageCropEditor";
+import { CROP_FRAMES } from "@/lib/imageCrop";
 import { CharacterImport } from "./CharacterImport";
 import { Composer, ScriptImport } from "./Composer";
 import { MessagesPanel } from "./MessagesPanel";
@@ -48,6 +51,7 @@ export function ChatMaker({ worlds }: { worlds: { id: string; name: string }[] |
   const [doc, setDoc] = useState<ChatDoc>(loadDoc);
   const [tab, setTab] = useState<"edit" | "preview">("preview");
   const [saveFailed, setSaveFailed] = useState(false);
+  const [croppingId, setCroppingId] = useState<string | null>(null);
   const [imageError, setImageError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -67,7 +71,7 @@ export function ChatMaker({ worlds }: { worlds: { id: string; name: string }[] |
     setDoc((d) => ({ ...d, speakers: d.speakers.map((s) => (s.id === id ? { ...s, ...p } : s)) }));
   const updateItem = (id: string, update: (item: ChatItem) => ChatItem) =>
     setDoc((d) => ({ ...d, items: d.items.map((i) => (i.id === id ? update(i) : i)) }));
-  const addSpeaker = (input: { name: string; avatar?: string | null }) =>
+  const addSpeaker = (input: SpeakerInput) =>
     setDoc((d) =>
       d.speakers.length >= MAX_SPEAKERS
         ? d
@@ -123,15 +127,22 @@ export function ChatMaker({ worlds }: { worlds: { id: string; name: string }[] |
     setDoc((d) => ({ ...d, speakers, items: [...d.items, ...added].slice(0, MAX_ITEMS) }));
   }
 
-  async function pickImage(file: File, convert: (f: File) => Promise<string>, apply: (url: string) => void) {
+  async function pickImage(
+    file: File,
+    convert: (f: File) => Promise<string>,
+    apply: (url: string) => void | Promise<void>,
+  ) {
     setImageError(null);
     try {
-      apply(await convert(file));
+      await apply(await convert(file));
     } catch (e) {
       // decode() 失敗丟的是 DOMException,訊息是英文的,換成看得懂的。
       setImageError(e instanceof Error && !(e instanceof DOMException) ? e.message : "這張圖片打不開,請換一張。");
     }
   }
+
+  const cropping = doc.speakers.find((s) => s.id === croppingId);
+  const croppingSource = cropping?.avatarSource ?? cropping?.avatar;
 
   const speakersFull = doc.speakers.length >= MAX_SPEAKERS;
 
@@ -176,8 +187,13 @@ export function ChatMaker({ worlds }: { worlds: { id: string; name: string }[] |
               onChange={patchSpeaker}
               onRemove={removeSpeaker}
               onPickAvatar={(id, file) =>
-                pickImage(file, toAvatarDataUrl, (avatar) => patchSpeaker(id, { avatar }))
+                pickImage(file, toAvatarSourceDataUrl, async (avatarSource) => {
+                  patchSpeaker(id, { avatarSource, avatarCrop: null, avatar: await cropAvatar(avatarSource) });
+                  // 上傳完直接打開裁切,不想調的按取消就維持置中。
+                  setCroppingId(id);
+                })
               }
+              onCropAvatar={setCroppingId}
             />
             <CharacterImport worlds={worlds} full={speakersFull} onAdd={addSpeaker} />
           </section>
@@ -279,6 +295,24 @@ export function ChatMaker({ worlds }: { worlds: { id: string; name: string }[] |
           />
         </div>
       </div>
+
+      {cropping && croppingSource && (
+        <ImageCropDialog
+          src={croppingSource}
+          label="頭貼"
+          frames={CROP_FRAMES.avatar}
+          initialCrop={cropping.avatarCrop}
+          onSave={async (crop) => {
+            try {
+              const avatar = await cropAvatar(croppingSource, crop);
+              patchSpeaker(cropping.id, { avatarSource: croppingSource, avatarCrop: crop, avatar });
+            } catch {
+              return { error: "裁切失敗,請換一張圖片。" };
+            }
+          }}
+          onClose={() => setCroppingId(null)}
+        />
+      )}
     </div>
   );
 }

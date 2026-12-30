@@ -541,7 +541,8 @@ export function drawPage(
     ctx.fillStyle = skin.background;
     roundedRect(ctx, 14, top + 10, CHAT_WIDTH - 72, 36, Math.min(18, skin.radius * 2));
     ctx.fill();
-    ctx.fillStyle = skin.muted;
+    // 輸入列有自己的底色,文字不能跟著自訂背景換色。
+    ctx.fillStyle = CHAT_SKINS[doc.skin].muted;
     ctx.font = `400 14px ${family}`;
     ctx.fillText("輸入訊息…", 28, top + 28);
     ctx.fillStyle = skin.texture ? skin.noteText : skin.mine;
