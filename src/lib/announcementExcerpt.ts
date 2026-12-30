@@ -3,6 +3,7 @@
 // 粗體斜體/連結/圖片嵌入)拿掉壓成一行純文字,不是給 MarkdownText 用的
 // 渲染邏輯,單純給人瞄一眼大概內容。
 const IMAGE_TOKEN = /\{\{image:[0-9a-fA-F-]+\}\}/g;
+const URL_IMAGE = /!\[[^\]]*\]\([^\s()]+\)/g;
 const HEADING_MARK = /^#{1,6}\s+/gm;
 const LIST_MARK = /^\s*(?:[-*+]|\d+\.)\s+/gm;
 const HR_LINE = /^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/gm;
@@ -14,6 +15,7 @@ export const ANNOUNCEMENT_EXCERPT_LENGTH = 160;
 function flattenAnnouncementContent(content: string): string {
   return content
     .replace(IMAGE_TOKEN, "")
+    .replace(URL_IMAGE, "")
     .replace(HEADING_MARK, "")
     .replace(LIST_MARK, "")
     .replace(HR_LINE, "")

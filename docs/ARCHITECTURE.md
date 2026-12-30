@@ -197,7 +197,7 @@ Heldendicht 是一個多世界觀(TRPG/世界觀共筆)協作平台:使用者可
 |---|---|---|---|
 | `world-maps` | 私有 | 世界地圖底圖 | 無 storage RLS,Server Action + service_role |
 | `node-attachments` | 私有 | 節點圖片/PDF 附件 | metadata 先過 RLS 篩過可見度,才簽 600 秒 URL |
-| `profile-media` | **公開** | 頭貼/橫幅/跨世界觀角色身分頭貼 | 純字串組公開網址,不用簽 URL |
+| `profile-media` | **公開** | 頭貼/橫幅/跨世界觀角色身分頭貼;首頁文字卡片的內文圖片放在 `site/card-*`,全文頁是 `/posts/[id]` | 純字串組公開網址,不用簽 URL |
 | `world-media` | 私有 | 世界觀橫幅/Icon | 同 world-maps 模式 |
 | `node-media` | 私有 | 節點代表圖、角色頭貼/立繪、時間軸事件圖片 | 同 node-attachments 模式,簽 300 秒 URL |
 | `announcement-attachments` | 私有 | 世界觀公告內嵌圖片/附件 | metadata 依公告可見度過 RLS,再批次簽 URL |

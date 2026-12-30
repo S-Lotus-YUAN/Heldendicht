@@ -9,13 +9,7 @@ import {
 } from "@/lib/siteSettings";
 
 export const metadata: Metadata = { title: "首頁內容" };
-import { OrderedContentEditor } from "@/components/OrderedContentEditor";
-import {
-  createSiteFeatureCard,
-  deleteSiteFeatureCard,
-  moveSiteFeatureCard,
-  updateSiteFeatureCard,
-} from "@/lib/actions/siteFeatureCards";
+import { FeatureCardsEditor } from "./FeatureCardsEditor";
 import { SiteSettingsForm } from "./SiteSettingsForm";
 import { FeaturedWorldsForm } from "./FeaturedWorldsForm";
 
@@ -61,20 +55,9 @@ export default async function SiteHomepageSettingsPage() {
       <div className="mt-10 border-t border-border pt-6">
         <h2 className="text-lg font-semibold">推薦與分享卡片</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          首頁「推薦與分享」區塊的卡片清單,數量不限,可以新增/刪除/排序。內容支援簡易
-          markdown、[文字](網址) 連結,也可以用工具列的「插入圖片網址」貼一張外部圖片(迷因圖、介紹圖⋯⋯皆可,給網址就好,不用上傳檔案)——適合拿來科普梗、推薦新入世界觀,或單純分享一個網址。
+          首頁「推薦與分享」區塊的卡片清單,數量不限,可以新增/刪除/排序。每張卡片都可以點開看全文;內文較長時,首頁卡片只露出開頭。圖片可以用工具列上傳,也可以貼外部圖片網址。
         </p>
-        <OrderedContentEditor
-          items={featureCards}
-          createAction={createSiteFeatureCard}
-          updateAction={updateSiteFeatureCard}
-          onDelete={deleteSiteFeatureCard}
-          onMove={moveSiteFeatureCard}
-          newLabel="新增卡片"
-          newLabelPlaceholder="例如「這個梗你聽過嗎」"
-          emptyText="還沒有設定任何推薦/分享卡片,首頁不會顯示這個區塊。"
-          allowImageUrl
-        />
+        <FeatureCardsEditor items={featureCards} />
       </div>
 
       <div className="mt-10 border-t border-border pt-6">

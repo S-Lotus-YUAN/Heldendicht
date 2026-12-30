@@ -184,7 +184,7 @@ export function MarkdownToolbar({
           <>
             <span className="mx-0.5 h-4 w-px bg-border" aria-hidden="true" />
             <ToolbarButton label="插入圖片網址" title="插入圖片網址" onClick={handleInsertImageUrl}>
-              🖼
+              {onUploadImage ? "🖼🔗" : "🖼"}
             </ToolbarButton>
           </>
         )}

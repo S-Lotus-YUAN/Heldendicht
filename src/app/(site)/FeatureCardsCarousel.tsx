@@ -16,7 +16,8 @@ import type { SiteFeatureCardItem, FeaturedWorldCardItem } from "@/lib/siteSetti
  * 的說明):
  *   1. 文字卡片(site_feature_cards,card_type='text')——內容支援
  *      MarkdownText 的 [文字](網址) 連結語法,也支援 ![說明](圖片網址)
- *      外部圖片語法(見 MarkdownText 的 url-image 區塊)。
+ *      圖片語法(見 MarkdownText 的 url-image 區塊)。整張卡片可以點開,
+ *      放不下的部分在底部淡出,全文在 /posts/[id]。
  *   2. 世界觀卡片(card_type='world')——站務勾選的公開世界觀,跟個人
  *      頁面同一套 WorldCard 外觀(橫幅+頭貼+一句話介紹)。
  */
@@ -67,16 +68,31 @@ export function FeatureCardsCarousel({
     ...cards.map((card) => ({
       id: `text-${card.id}`,
       label: card.label,
-      content: (
-        <div className="sticky-note readable-note h-full overflow-y-auto p-5 sm:p-8">
-          <h3 className="font-display text-2xl font-semibold">{card.label}</h3>
-          <div className="mt-3 text-sm text-muted-foreground [&_p]:mt-0">
-            <MarkdownText text={card.content} />
-          </div>
-        </div>
-      ),
+      content: <TextCard card={card} />,
     })),
   ];
 
   return <FeatureShowcase slides={slides} wide />;
+}
+
+function TextCard({ card }: { card: SiteFeatureCardItem }) {
+  return (
+    <div className="group sticky-note readable-note relative flex h-full flex-col p-5 sm:p-8">
+      <h3 className="shrink-0 font-display text-2xl font-semibold">
+        {/* 標題連結撐滿整張卡片;內文讓點擊穿過去,只有它自己的連結可以個別點。 */}
+        <Link
+          href={`/posts/${card.id}`}
+          className="after:absolute after:inset-0 group-hover:underline"
+        >
+          {card.label}
+        </Link>
+      </h3>
+      <div className="pointer-events-none mt-3 min-h-0 flex-1 overflow-hidden text-sm text-muted-foreground [mask-image:linear-gradient(to_bottom,black_calc(100%-2rem),transparent)] [&_a]:pointer-events-auto [&_p]:mt-0">
+        <MarkdownText text={card.content} />
+      </div>
+      <span aria-hidden="true" className="shrink-0 pt-1 text-sm text-primary">
+        閱讀全文 →
+      </span>
+    </div>
+  );
 }

@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { startTransition, useActionState, useRef, useState, type ReactNode } from "react";
 import { MarkdownText } from "./MarkdownText";
-import { MarkdownToolbar } from "./MarkdownToolbar";
+import { MarkdownToolbar, type MarkdownImageUploadResult } from "./MarkdownToolbar";
 
 export type OrderedContentItem = { id: string; label: string; content: string };
 
@@ -36,6 +37,11 @@ export function OrderedContentEditor({
   newLabelPlaceholder,
   emptyText,
   allowImageUrl = false,
+  onUploadImage,
+  noun = "規則",
+  contentPlaceholder = "規則的說明內容",
+  contentRows = 4,
+  itemHrefBase,
 }: {
   items: OrderedContentItem[];
   extraHiddenFields?: ReactNode;
@@ -53,12 +59,25 @@ export function OrderedContentEditor({
   newLabelPlaceholder: string;
   emptyText: string;
   allowImageUrl?: boolean;
+  /** 有傳才會出現「插入圖片」(直接上傳檔案)。 */
+  onUploadImage?: (file: File) => Promise<MarkdownImageUploadResult>;
+  /** 刪除確認用的稱呼。 */
+  noun?: string;
+  contentPlaceholder?: string;
+  contentRows?: number;
+  /** 每一項有自己的公開頁面時,網址是 `${itemHrefBase}/${id}`。 */
+  itemHrefBase?: string;
 }) {
+  const formRef = useRef<HTMLFormElement>(null);
+  // 成功才清空表單:長文章被擋下來時,打好的內容要留著。
   const [createState, createAction_, createPending] = useActionState(
-    createAction,
+    async (prev: ContentFormState, formData: FormData) => {
+      const result = await createAction(prev, formData);
+      if (!result) formRef.current?.reset();
+      return result;
+    },
     undefined,
   );
-  const formRef = useRef<HTMLFormElement>(null);
   const contentRef = useRef<HTMLTextAreaElement>(null);
 
   return (
@@ -75,6 +94,10 @@ export function OrderedContentEditor({
             onDelete={onDelete}
             onMove={onMove}
             allowImageUrl={allowImageUrl}
+            onUploadImage={onUploadImage}
+            noun={noun}
+            contentRows={contentRows}
+            itemHrefBase={itemHrefBase}
           />
         ))}
         {items.length === 0 && (
@@ -84,9 +107,10 @@ export function OrderedContentEditor({
 
       <form
         ref={formRef}
-        action={async (formData) => {
-          await createAction_(formData);
-          formRef.current?.reset();
+        onSubmit={(e) => {
+          e.preventDefault();
+          const formData = new FormData(e.currentTarget);
+          startTransition(() => createAction_(formData));
         }}
         className="mt-4 flex flex-col gap-2 rounded-lg border border-dashed border-border p-3"
       >
@@ -103,13 +127,13 @@ export function OrderedContentEditor({
             className="rounded-lg border border-border bg-surface px-3 py-1.5 text-sm"
           />
         </div>
-        <MarkdownToolbar textareaRef={contentRef} allowImageUrl={allowImageUrl} />
+        <MarkdownToolbar textareaRef={contentRef} allowImageUrl={allowImageUrl} onUploadImage={onUploadImage} />
         <textarea
           ref={contentRef}
           name="content"
-          placeholder="規則的說明內容"
+          placeholder={contentPlaceholder}
           required
-          rows={3}
+          rows={contentRows}
           className="rounded-b-lg border border-border bg-surface px-3 py-1.5 text-sm"
         />
         <button
@@ -141,6 +165,10 @@ function OrderedContentItemRow({
   onDelete,
   onMove,
   allowImageUrl,
+  onUploadImage,
+  noun,
+  contentRows,
+  itemHrefBase,
 }: {
   item: OrderedContentItem;
   index: number;
@@ -153,17 +181,29 @@ function OrderedContentItemRow({
   onDelete: (id: string) => void;
   onMove: (id: string, direction: "up" | "down") => void;
   allowImageUrl?: boolean;
+  onUploadImage?: (file: File) => Promise<MarkdownImageUploadResult>;
+  noun: string;
+  contentRows: number;
+  itemHrefBase?: string;
 }) {
   const [isEditing, setIsEditing] = useState(false);
-  const [state, formAction, pending] = useActionState(updateAction, undefined);
+  const [state, formAction, pending] = useActionState(
+    async (prev: ContentFormState, formData: FormData) => {
+      const result = await updateAction(prev, formData);
+      if (!result) setIsEditing(false);
+      return result;
+    },
+    undefined,
+  );
   const contentRef = useRef<HTMLTextAreaElement>(null);
 
   if (isEditing) {
     return (
       <form
-        action={async (formData) => {
-          await formAction(formData);
-          setIsEditing(false);
+        onSubmit={(e) => {
+          e.preventDefault();
+          const formData = new FormData(e.currentTarget);
+          startTransition(() => formAction(formData));
         }}
         className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-3"
       >
@@ -175,13 +215,13 @@ function OrderedContentItemRow({
           required
           className="rounded-lg border border-border bg-background px-2 py-1 text-sm font-medium"
         />
-        <MarkdownToolbar textareaRef={contentRef} allowImageUrl={allowImageUrl} />
+        <MarkdownToolbar textareaRef={contentRef} allowImageUrl={allowImageUrl} onUploadImage={onUploadImage} />
         <textarea
           ref={contentRef}
           name="content"
           defaultValue={item.content}
           required
-          rows={4}
+          rows={contentRows}
           className="rounded-b-lg border border-border bg-background px-2 py-1.5 text-sm"
         />
         <div className="flex items-center gap-2">
@@ -213,6 +253,11 @@ function OrderedContentItemRow({
       <div className="flex flex-wrap items-center gap-3">
         <span className="font-medium">{item.label}</span>
         <div className="ml-auto flex gap-3 text-xs">
+          {itemHrefBase && (
+            <Link href={`${itemHrefBase}/${item.id}`} className="underline">
+              查看文章
+            </Link>
+          )}
           <button type="button" onClick={() => setIsEditing(true)} className="underline">
             編輯
           </button>
@@ -235,7 +280,7 @@ function OrderedContentItemRow({
           <button
             type="button"
             onClick={() => {
-              if (confirm(`確定要刪除「${item.label}」這則規則嗎?`)) {
+              if (confirm(`確定要刪除「${item.label}」這則${noun}嗎?`)) {
                 onDelete(item.id);
               }
             }}
@@ -245,7 +290,7 @@ function OrderedContentItemRow({
           </button>
         </div>
       </div>
-      <div className="mt-2">
+      <div className={itemHrefBase ? "mt-2 max-h-60 overflow-y-auto" : "mt-2"}>
         <MarkdownText text={item.content} />
       </div>
     </div>
