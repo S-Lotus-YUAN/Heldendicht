@@ -5,6 +5,8 @@ import { requireUser } from "@/lib/dal";
 import { createClient } from "@/lib/supabase/server";
 import { deriveWorldType, membersCanCreateNonCharacterNodes } from "@/lib/worldType";
 import { visibilityOptions } from "@/lib/contentVisibility";
+import { getWorldDeadline } from "@/lib/worldDeadline";
+import { WorldEndedNotice } from "@/components/WorldEndedNotice";
 import { NewNodeForm } from "./NewNodeForm";
 
 export async function generateMetadata({
@@ -38,7 +40,7 @@ export default async function NewNodePage({
 
   if (!world) notFound();
 
-  const [{ data: isStaff }, { data: categories }, { data: categoryFields }, { error: visibilityError }] =
+  const [{ data: isStaff }, { data: categories }, { data: categoryFields }, { error: visibilityError }, deadline] =
     await Promise.all([
       supabase.rpc("is_world_staff", { p_world_id: world.id }),
       supabase
@@ -55,6 +57,7 @@ export default async function NewNodePage({
         .order("order_index", { ascending: true }),
       // 只是確認資料庫已經有這個欄位,沒有就不顯示可見範圍。
       supabase.from("nodes").select("visibility").eq("world_id", world.id).limit(1),
+      getWorldDeadline(supabase, world.id),
     ]);
 
   // 只列出使用者實際能選的分類:staff 什麼都能選,一般成員只能看到
@@ -102,7 +105,9 @@ export default async function NewNodePage({
         ← 返回世界觀
       </Link>
       <h1 className="mt-2 text-2xl font-semibold">在「{world.name}」新增條目</h1>
-      {isStaff || membersCanCreateNonCharacterNodes(world) ? (
+      {deadline?.hasEnded && !isStaff ? (
+        <WorldEndedNotice deadline={deadline} />
+      ) : isStaff || membersCanCreateNonCharacterNodes(world) ? (
         <NewNodeForm
           worldId={world.id}
           worldSlug={world.slug}

@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/dal";
+import { WorldEndedNotice } from "@/components/WorldEndedNotice";
+import { getWorldDeadline } from "@/lib/worldDeadline";
 import { createClient } from "@/lib/supabase/server";
 import { NewCharacterForm } from "./NewCharacterForm";
 import { ImportCharacterForm } from "./ImportCharacterForm";
@@ -43,6 +45,7 @@ export default async function NewCharacterPage({
     { data: isStaff },
     { data: categories },
     { data: categoryFields },
+    deadline,
   ] = await Promise.all([
     supabase
       .from("world_character_fields")
@@ -69,6 +72,7 @@ export default async function NewCharacterPage({
       )
       .eq("world_id", world.id)
       .order("order_index", { ascending: true }),
+    getWorldDeadline(supabase, world.id),
   ]);
 
   const selectableCategories = (categories ?? []).filter(
@@ -110,30 +114,36 @@ export default async function NewCharacterPage({
         ← 返回世界觀
       </Link>
       <h1 className="mt-2 text-2xl font-semibold">在「{world.name}」新增角色</h1>
-      <CharacterTemplatePreview
-        fields={characterFields ?? []}
-        sections={sectionTemplates ?? []}
-      />
-      <CharacterCreateModeSwitch
-        manual={
-          <NewCharacterForm
-            worldId={world.id}
-            worldSlug={world.slug}
-            characterFields={characterFields ?? []}
-            categories={selectableCategories}
-            fieldsByCategory={fieldsByCategory}
+      {deadline?.hasEnded && !isStaff ? (
+        <WorldEndedNotice deadline={deadline} />
+      ) : (
+        <>
+          <CharacterTemplatePreview
+            fields={characterFields ?? []}
+            sections={sectionTemplates ?? []}
           />
-        }
-        importForm={
-          <ImportCharacterForm
-            worldId={world.id}
-            worldSlug={world.slug}
-            characterFields={characterFields ?? []}
-            sectionTemplates={sectionTemplates ?? []}
-            categories={selectableCategories}
+          <CharacterCreateModeSwitch
+            manual={
+              <NewCharacterForm
+                worldId={world.id}
+                worldSlug={world.slug}
+                characterFields={characterFields ?? []}
+                categories={selectableCategories}
+                fieldsByCategory={fieldsByCategory}
+              />
+            }
+            importForm={
+              <ImportCharacterForm
+                worldId={world.id}
+                worldSlug={world.slug}
+                characterFields={characterFields ?? []}
+                sectionTemplates={sectionTemplates ?? []}
+                categories={selectableCategories}
+              />
+            }
           />
-        }
-      />
+        </>
+      )}
     </div>
   );
 }

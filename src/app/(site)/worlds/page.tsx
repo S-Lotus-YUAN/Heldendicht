@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getWorldMediaSignedUrls } from "@/lib/worldMedia";
 import { WorldCard } from "@/components/WorldCard";
 import { formatRelativeTime } from "@/lib/formatRelativeTime";
+import { toWorldDeadline } from "@/lib/worldDeadline";
 import { WorldsListControls, type WorldSort } from "./WorldsListControls";
 
 export const metadata: Metadata = {
@@ -57,7 +58,7 @@ export default async function WorldsPage({
   }
   const worldIds = worldRows.map((w) => w.id);
 
-  const [{ data: nodeRows }, { data: memberRows }, mediaUrls] = await Promise.all([
+  const [{ data: nodeRows }, { data: memberRows }, mediaUrls, { data: endsAtRows }] = await Promise.all([
     worldIds.length > 0
       ? supabase
           .from("nodes")
@@ -69,7 +70,13 @@ export default async function WorldsPage({
       ? supabase.from("world_memberships").select("world_id").in("world_id", worldIds)
       : Promise.resolve({ data: [] as { world_id: string }[] }),
     getWorldMediaSignedUrls(worldRows),
+    // 分開查:資料庫還沒加上這個欄位時,只是不顯示期限。
+    supabase.from("worlds").select("id, ends_at").not("ends_at", "is", null),
   ]);
+
+  const deadlineByWorld = new Map(
+    (endsAtRows ?? []).map((w) => [w.id, toWorldDeadline(w.ends_at)] as const),
+  );
 
   const nodeCountByWorld = new Map<string, number>();
   const lastContentUpdateByWorld = new Map<string, string>();
@@ -96,6 +103,7 @@ export default async function WorldsPage({
       ...mediaUrls[i],
       nodeCount,
       memberCount,
+      deadline: deadlineByWorld.get(w.id),
       lastUpdatedAt,
     };
   });
@@ -138,6 +146,7 @@ export default async function WorldsPage({
               <>
                 {world.nodeCount} 條目 ・ {world.memberCount} 參與者 ・ 最後更新{" "}
                 {formatRelativeTime(world.lastUpdatedAt)}
+                {world.deadline && <> ・ {world.deadline.label}</>}
               </>
             }
           />

@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/dal";
 import { createClient } from "@/lib/supabase/server";
 import { unwrapRelation } from "@/lib/unwrapRelation";
 import { WorldMainTabs } from "@/components/WorldMainTabs";
+import { getWorldDeadline } from "@/lib/worldDeadline";
 import { formatTaipeiDateTime } from "@/lib/taipeiTime";
 import {
   eventPhase,
@@ -65,6 +66,7 @@ export default async function EventDetailPage({
     { data: myCharacterRows },
     { data: myEntries },
     { data: myMembership },
+    deadline,
   ] = await Promise.all([
     supabase.rpc("is_world_staff", { p_world_id: world.id }),
     supabase
@@ -87,6 +89,7 @@ export default async function EventDetailPage({
       .eq("world_id", world.id)
       .eq("user_id", user.id)
       .maybeSingle(),
+    getWorldDeadline(supabase, world.id),
   ]);
 
   const phase = eventPhase(event);
@@ -98,13 +101,18 @@ export default async function EventDetailPage({
     .filter((n) => n.world_id === world.id)
     .filter((n) => event.allow_multiple_entries_per_account || !enteredCharacterIds.has(n.id));
 
+  // 企劃已經結束時,主辦/編輯以外的人不能再報名。
+  const signupClosedByWorld = Boolean(deadline?.hasEnded) && !isStaff;
+
   const canSignUp =
+    !signupClosedByWorld &&
     phase === "open" &&
     (event.allow_multiple_entries_per_account || (myEntries ?? []).length === 0) &&
     eligibleCharacters.length > 0;
   // 開放報名、也還沒報名過,但沒有角色可選——要說明原因,不然畫面上只是
   // 少了報名表單,看起來像按鈕壞掉。
   const needsCharacter =
+    !signupClosedByWorld &&
     phase === "open" && (myEntries ?? []).length === 0 && eligibleCharacters.length === 0;
 
   let fields: FieldOption[] = [];
@@ -228,6 +236,12 @@ export default async function EventDetailPage({
             </button>
           </form>
         </div>
+      )}
+
+      {signupClosedByWorld && phase !== "drawn" && (
+        <p className="mt-6 rounded-lg border border-border bg-surface p-4 text-sm text-muted-foreground">
+          這個企劃{deadline?.label},不再開放報名。
+        </p>
       )}
 
       {canSignUp && (

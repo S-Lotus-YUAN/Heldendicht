@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import * as z from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/dal";
+import { fromTaipeiDatetimeLocalValue } from "@/lib/taipeiTime";
 import { worldTypeToFlags } from "@/lib/worldType";
 
 export type WorldFormState =
@@ -100,6 +101,13 @@ const UpdateWorldSchema = CreateWorldSchema.omit({ slug: true }).extend({
   // 只有「企劃」才會顯示這個開關;其他類型送出時是 undefined,維持原值不動。
   unofficialAutoPublish: z.enum(["on", "off"]).optional(),
   memberItemsOpen: z.enum(["on", "off"]).optional(),
+  // datetime-local 的值,空字串代表沒有期限;表單沒顯示這個欄位時是 undefined。
+  endsAt: z
+    .union([
+      z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, { error: "期限的日期時間格式不對" }),
+      z.literal(""),
+    ])
+    .optional(),
   socialDiscord: WorldSocialUrlSchema,
   socialInstagram: WorldInstagramSchema,
   socialFacebook: WorldSocialUrlSchema,
@@ -136,6 +144,8 @@ export async function updateWorldSettings(
         ? "on"
         : "off"
       : undefined,
+    // 個人創作沒有期限,切換過去時欄位不會送出,一併清空。
+    endsAt: formData.has("endsAtShown") ? (formData.get("endsAt") ?? "") : undefined,
     socialDiscord: formData.get("socialDiscord") ?? "",
     socialInstagram: formData.get("socialInstagram") ?? "",
     socialFacebook: formData.get("socialFacebook") ?? "",
@@ -167,6 +177,9 @@ export async function updateWorldSettings(
         }),
         ...(parsed.data.unofficialAutoPublish && {
           unofficial_auto_publish: parsed.data.unofficialAutoPublish === "on",
+        }),
+        ...(parsed.data.endsAt !== undefined && {
+          ends_at: parsed.data.endsAt ? fromTaipeiDatetimeLocalValue(parsed.data.endsAt) : null,
         }),
         ...worldTypeToFlags(parsed.data.worldType),
       },

@@ -336,6 +336,7 @@ export type Database = {
           is_solo: boolean;
           member_items_open: boolean;
           unofficial_auto_publish: boolean;
+          ends_at: string | null;
           story_timeline_year_start: number | null;
           story_timeline_year_end: number | null;
           social_links: Json;

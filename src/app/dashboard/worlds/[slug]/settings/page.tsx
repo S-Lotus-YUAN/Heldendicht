@@ -63,6 +63,12 @@ export default async function WorldSettingsPage({
     .eq("id", world.id)
     .maybeSingle();
 
+  const { data: endsAtRow } = await supabase
+    .from("worlds")
+    .select("ends_at")
+    .eq("id", world.id)
+    .maybeSingle();
+
   const [bannerUrl, iconUrl, { data: pendingDeletionRequest }] = await Promise.all([
     getWorldMediaSignedUrl(world.banner_path),
     getWorldMediaSignedUrl(world.icon_path),
@@ -81,6 +87,7 @@ export default async function WorldSettingsPage({
       <SettingsForm
         world={world}
         unofficialAutoPublish={publishRow?.unofficial_auto_publish ?? null}
+        endsAt={endsAtRow?.ends_at}
         socialLinks={parseWorldSocialLinks(world.social_links)}
       />
 
