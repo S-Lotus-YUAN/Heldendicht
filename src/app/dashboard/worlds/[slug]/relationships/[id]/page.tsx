@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/dal";
+import { getWorldDeadline } from "@/lib/worldDeadline";
 import { createClient } from "@/lib/supabase/server";
 import { revokeRelationship } from "@/lib/actions/relationships";
 import { EditRelationshipForm } from "./EditRelationshipForm";
@@ -91,9 +92,12 @@ export default async function RelationshipDetailPage({
   const isCharacterOwner =
     characterA?.owner_id === user.id ||
     (rel.direction === "bi" && characterB?.owner_id === user.id);
-  const canEdit = Boolean(isStaff) || isCreator || isCharacterOwner;
+  // 企劃到期後一般成員不能改關係線,但仍可申請刪除。
+  const deadline = await getWorldDeadline(supabase, world.id);
+  const isInvolved = Boolean(isStaff) || isCreator || isCharacterOwner;
+  const canEdit = isInvolved && (!deadline?.hasEnded || Boolean(isStaff));
   const canRevoke = canEdit && rel.status === "active";
-  const canRequestDeletion = canEdit;
+  const canRequestDeletion = isInvolved;
 
   return (
     <div className="max-w-2xl">

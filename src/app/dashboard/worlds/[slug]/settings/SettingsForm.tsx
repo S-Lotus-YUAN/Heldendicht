@@ -16,6 +16,8 @@ import {
   type WorldSocialPlatformKey,
 } from "@/lib/socialLinks";
 
+import { toTaipeiDatetimeLocalValue } from "@/lib/taipeiTime";
+
 const WORLD_TYPES: WorldType[] = ["project", "paro", "personal"];
 
 const WORLD_SOCIAL_FIELD_NAME: Record<WorldSocialPlatformKey, string> = {
@@ -29,6 +31,7 @@ export function SettingsForm({
   world,
   socialLinks,
   unofficialAutoPublish,
+  endsAt,
 }: {
   world: {
     id: string;
@@ -45,6 +48,8 @@ export function SettingsForm({
   };
   socialLinks: WorldSocialLinks;
   unofficialAutoPublish: boolean | null;
+  /** undefined 代表資料庫還沒有這個欄位,不顯示。 */
+  endsAt: string | null | undefined;
 }) {
   const [state, formAction, pending] = useActionState(
     updateWorldSettings,
@@ -169,6 +174,25 @@ export function SettingsForm({
       {typeChangeWarning && (
         <div className="rounded-lg border border-badge-pending-fg/30 bg-badge-pending-bg p-3 text-sm">
           <p className="text-badge-pending-fg">⚠️ {typeChangeWarning}</p>
+        </div>
+      )}
+
+      {endsAt !== undefined && <input type="hidden" name="endsAtShown" value="1" />}
+      {endsAt !== undefined && worldType !== "personal" && (
+        <div className="flex flex-col gap-1">
+          <label htmlFor="endsAt" className="text-sm font-medium">
+            企劃期限(選填,台灣時間)
+          </label>
+          <input
+            id="endsAt"
+            name="endsAt"
+            type="datetime-local"
+            defaultValue={endsAt ? toTaipeiDatetimeLocalValue(endsAt) : ""}
+            className="w-fit max-w-full rounded-lg border border-border bg-surface px-3 py-2"
+          />
+          <p className="text-xs text-muted-foreground">
+            留空代表沒有期限。期限會顯示在世界觀首頁;到期後,一般成員不能再新增或修改內容,只能瀏覽。主辦/編輯不受影響,把期限改晚或清空就會重新開放。活動報名另外看各活動自己的報名截止時間。
+          </p>
         </div>
       )}
 

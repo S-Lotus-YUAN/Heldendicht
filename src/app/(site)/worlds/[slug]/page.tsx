@@ -21,6 +21,7 @@ import { WorldAnnouncementsSection } from "./WorldAnnouncementsSection";
 import { unwrapRelation } from "@/lib/unwrapRelation";
 import { resolveAnnouncementImages } from "@/lib/announcementImages";
 import { deriveWorldType, WORLD_TYPE_LABEL } from "@/lib/worldType";
+import { getWorldDeadline } from "@/lib/worldDeadline";
 
 const RECENT_CHANGES_LIMIT = 8;
 
@@ -100,6 +101,8 @@ export default async function WorldPage({
     { data: team },
     bannerUrl,
     iconUrl,
+    deadline,
+    { data: isStaff },
   ] = await Promise.all([
       supabase
         .from("nodes")
@@ -136,6 +139,8 @@ export default async function WorldPage({
       supabase.rpc("world_team", { p_world_id: world.id }),
       getWorldMediaSignedUrl(world.banner_path),
       getWorldMediaSignedUrl(world.icon_path),
+      getWorldDeadline(supabase, world.id),
+      supabase.rpc("is_world_staff", { p_world_id: world.id }),
     ]);
 
   const mapPreviewUrl = firstMapLayer ? await getWorldMapSignedUrl(firstMapLayer.image_path) : null;
@@ -215,6 +220,9 @@ export default async function WorldPage({
             {world.is_public ? "公開" : "私人"}
           </Badge>
           <Badge variant="neutral">{WORLD_TYPE_LABEL[deriveWorldType(world)]}</Badge>
+          {deadline && (
+            <Badge variant={deadline.hasEnded ? "neutral" : "pending"}>{deadline.label}</Badge>
+          )}
           {collaborativePercent !== null && (
             <span className="hidden lg:inline-flex">
               <Badge variant="info">共筆比例 {collaborativePercent}%</Badge>
@@ -222,7 +230,9 @@ export default async function WorldPage({
           )}
         </div>
 
-        <WorldQuickBar worldSlug={slug} isLoggedIn={Boolean(user)} />
+        {(!deadline?.hasEnded || isStaff) && (
+          <WorldQuickBar worldSlug={slug} isLoggedIn={Boolean(user)} />
+        )}
       </div>
 
       <WorldSocialLinksBar socialLinks={world.social_links} />

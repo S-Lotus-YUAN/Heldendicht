@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/dal";
+import { WorldEndedNotice } from "@/components/WorldEndedNotice";
+import { getWorldDeadline } from "@/lib/worldDeadline";
 import { createClient } from "@/lib/supabase/server";
 import { NewRelationshipForm } from "./NewRelationshipForm";
 
@@ -40,6 +42,11 @@ export default async function NewRelationshipPage({
     .order("node_type")
     .order("title");
 
+  const [deadline, { data: isStaff }] = await Promise.all([
+    getWorldDeadline(supabase, world.id),
+    supabase.rpc("is_world_staff", { p_world_id: world.id }),
+  ]);
+
   return (
     <div>
       <Link
@@ -51,7 +58,9 @@ export default async function NewRelationshipPage({
       <h1 className="mt-2 text-2xl font-semibold">
         在「{world.name}」建立人際關係線
       </h1>
-      {nodes && nodes.length >= 2 ? (
+      {deadline?.hasEnded && !isStaff ? (
+        <WorldEndedNotice />
+      ) : nodes && nodes.length >= 2 ? (
         <NewRelationshipForm
           worldId={world.id}
           worldSlug={world.slug}
