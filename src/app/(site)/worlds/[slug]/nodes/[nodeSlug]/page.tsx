@@ -6,6 +6,7 @@ import { membersCanEditNonCharacterNode } from "@/lib/worldType";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
+import { getWorldDeadline } from "@/lib/worldDeadline";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/dal";
 import { findRedirectedNodeSlug } from "@/lib/nodeSlugRedirect";
@@ -137,6 +138,7 @@ export default async function PublicNodeDetailPage({
     { data: creatorIsStaff },
     { data: myUsageGrant },
     { data: isAssignee },
+    deadline,
   ] = await Promise.all([
     supabase
       .from("wikilinks")
@@ -238,20 +240,22 @@ export default async function PublicNodeDetailPage({
     user
       ? supabase.rpc("is_node_assignee", { p_node_id: node.id })
       : Promise.resolve({ data: null }),
+    user ? getWorldDeadline(supabase, world.id) : Promise.resolve(null),
   ]);
 
   // 跟後台頁面(dashboard/.../nodes/[nodeSlug]/page.tsx)同一套判斷——
   // 只是這裡純粹用來決定要不要顯示「切換到可編輯頁面」連結,不是這個
   // 頁面本身的寫入權限邊界(公開頁面本來就不含任何編輯操作)。
   const canEdit =
-    Boolean(isAssignee) ||
-    (Boolean(user) &&
-      (Boolean(isStaff) ||
-        node.node_type === "character" ||
-        membersCanEditNonCharacterNode(world, node, user?.id)) &&
-      (node.creator_id === user?.id ||
-        (node.edit_mode === "collaborative" && Boolean(isMember)) ||
-        (Boolean(isStaff) && Boolean(creatorIsStaff))));
+    (!deadline?.hasEnded || Boolean(isStaff)) &&
+    (Boolean(isAssignee) ||
+      (Boolean(user) &&
+        (Boolean(isStaff) ||
+          node.node_type === "character" ||
+          membersCanEditNonCharacterNode(world, node, user?.id)) &&
+        (node.creator_id === user?.id ||
+          (node.edit_mode === "collaborative" && Boolean(isMember)) ||
+          (Boolean(isStaff) && Boolean(creatorIsStaff)))));
 
   const valueByFieldId = new Map(
     (characterFieldValues ?? []).map((v) => [v.field_id, v.value]),

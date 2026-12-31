@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/dal";
+import { getWorldDeadline } from "@/lib/worldDeadline";
 import { createClient } from "@/lib/supabase/server";
 import { deleteChapter } from "@/lib/actions/story";
 import { EditChapterForm } from "./EditChapterForm";
@@ -129,6 +130,7 @@ export default async function ChapterDetailPage({
     { data: worldNodes },
     participants,
     submissions,
+    deadline,
   ] = await Promise.all([
     supabase.rpc("is_world_staff", { p_world_id: world.id }),
     chapter.scope === "character" && chapter.character_id
@@ -153,9 +155,12 @@ export default async function ChapterDetailPage({
       .eq("world_id", world.id),
     fetchChapterParticipants(supabase, chapterId),
     chapter.scope === "official" ? fetchChapterSubmissions(supabase, chapterId) : Promise.resolve([]),
+    getWorldDeadline(supabase, world.id),
   ]);
 
-  const canManage = Boolean(isStaff) || Boolean(owns);
+  // 企劃到期後一般成員只能看,不能管理自己角色的章節或繼續投稿。
+  const isClosed = Boolean(deadline?.hasEnded) && !isStaff;
+  const canManage = Boolean(isStaff) || (Boolean(owns) && !isClosed);
 
   // 這個章節被標記參與的角色裡,哪幾個是「我自己」擁有的——用來判斷
   // 我能不能編輯某一筆個人投稿,以及我算不算「這個副本的參與者」之一
@@ -174,7 +179,7 @@ export default async function ChapterDetailPage({
         ).data?.map((c) => c.node_id) ?? []
       : [],
   );
-  const isParticipant = myParticipantCharacterIds.size > 0;
+  const isParticipant = !isClosed && myParticipantCharacterIds.size > 0;
   const submissionByCharacter = new Map(
     submissions.filter((s) => s.character_node_id).map((s) => [s.character_node_id as string, s]),
   );
@@ -261,7 +266,7 @@ export default async function ChapterDetailPage({
               <h2 className="text-lg font-semibold">副本投稿</h2>
               <div className="mt-3 flex flex-col gap-3">
                 {participants.map((p) => {
-                  const mine = myParticipantCharacterIds.has(p.character_node_id);
+                  const mine = !isClosed && myParticipantCharacterIds.has(p.character_node_id);
                   const submission = submissionByCharacter.get(p.character_node_id);
                   if (!mine && !submission) return null;
                   return mine ? (

@@ -115,7 +115,7 @@ export default async function NewCharacterPage({
       </Link>
       <h1 className="mt-2 text-2xl font-semibold">在「{world.name}」新增角色</h1>
       {deadline?.hasEnded && !isStaff ? (
-        <WorldEndedNotice deadline={deadline} />
+        <WorldEndedNotice />
       ) : (
         <>
           <CharacterTemplatePreview

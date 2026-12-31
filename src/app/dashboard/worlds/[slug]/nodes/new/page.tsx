@@ -106,7 +106,7 @@ export default async function NewNodePage({
       </Link>
       <h1 className="mt-2 text-2xl font-semibold">在「{world.name}」新增條目</h1>
       {deadline?.hasEnded && !isStaff ? (
-        <WorldEndedNotice deadline={deadline} />
+        <WorldEndedNotice />
       ) : isStaff || membersCanCreateNonCharacterNodes(world) ? (
         <NewNodeForm
           worldId={world.id}

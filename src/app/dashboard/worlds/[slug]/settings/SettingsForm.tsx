@@ -191,7 +191,7 @@ export function SettingsForm({
             className="w-fit max-w-full rounded-lg border border-border bg-surface px-3 py-2"
           />
           <p className="text-xs text-muted-foreground">
-            留空代表沒有期限。期限會顯示在世界觀首頁;到期後,一般成員不能再新增條目、角色或報名活動,但仍可修改原本的內容。主辦/編輯不受影響,把期限改晚或清空就會重新開放。
+            留空代表沒有期限。期限會顯示在世界觀首頁;到期後,一般成員不能再新增或修改內容,只能瀏覽。主辦/編輯不受影響,把期限改晚或清空就會重新開放。活動報名另外看各活動自己的報名截止時間。
           </p>
         </div>
       )}

@@ -39,7 +39,7 @@ const NODE_RULE_MESSAGES = [
   "必須選擇一個分類",
   "這個世界觀目前不開放一般成員新增物產",
   "Paro 世界觀只開放成員",
-  "這個企劃已經結束",
+  "這個企劃已經到期",
 ];
 
 function isNodeRuleMessage(message: string): boolean {

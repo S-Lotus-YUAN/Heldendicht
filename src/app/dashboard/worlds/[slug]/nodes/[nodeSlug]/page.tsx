@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { requireUser } from "@/lib/dal";
+import { WorldEndedNotice } from "@/components/WorldEndedNotice";
+import { getWorldDeadline } from "@/lib/worldDeadline";
 import { createClient } from "@/lib/supabase/server";
 import { findRedirectedNodeSlug } from "@/lib/nodeSlugRedirect";
 import { getAttachmentSignedUrls } from "@/lib/attachments";
@@ -107,6 +109,7 @@ export default async function NodeDetailPage({
     .maybeSingle();
   const changeRequest = requestRow?.change_request ?? null;
   const nodeVisibility = await fetchNodeVisibility(supabase, node.id, true);
+  const deadline = await getWorldDeadline(supabase, world.id);
   const assignments = world.is_solo
     ? null
     : await fetchNodeAssignments(supabase, node.id, user.id);
@@ -286,17 +289,20 @@ export default async function NodeDetailPage({
     node.node_type !== "character" &&
     !membersCanEditNonCharacterNode(world, node, user.id);
   const isAssignee = assignments?.isAssignee ?? false;
+  // 企劃到期後一般成員只能瀏覽(見資料庫的 guard_world_ended)。
+  const isClosed = Boolean(deadline?.hasEnded) && !isStaff;
   const assignedByStaff = assignments?.assignedByStaff ?? false;
-  const canEdit =
+  const couldEdit =
     (!memberLocked &&
       (isCreator ||
         (node.edit_mode === "collaborative" && Boolean(isMember)) ||
         (Boolean(isStaff) && Boolean(creatorIsStaff)))) ||
     (isAssignee && (Boolean(isStaff) || assigneeCanEditContent(world, node, assignedByStaff)));
+  const canEdit = couldEdit && !isClosed;
   // 佔位條目只有建立者、主辦/編輯與被指派的人能轉換成角色,資料庫也有同樣的
   // 防護(guard_character_node、guard_node_ownership)。Paro 的建立者雖然不能
   // 補完其他類型,還是可以轉換。
-  const canConvert = node.is_placeholder && (isCreator || Boolean(isStaff) || isAssignee);
+  const canConvert = !isClosed && node.is_placeholder && (isCreator || Boolean(isStaff) || isAssignee);
   const canConvertOnly = !canEdit && canConvert;
 
   const ownsNode = isCreator || character?.owner_id === user.id;
@@ -337,6 +343,7 @@ export default async function NodeDetailPage({
   // 角色的擁有者(玩家)可以看到被駁回的角色與審核意見,但不能重新送審。
   const isCharacterOwner = Boolean(character?.owner_id) && character?.owner_id === user.id;
   const canResubmit =
+    !isClosed &&
     (isCreator || isAssignee || (isCompleter && !memberLocked)) &&
     node.status === "rejected" &&
     changeRequest !== "delete" &&
@@ -583,7 +590,9 @@ export default async function NodeDetailPage({
         </div>
 
         <div className="mt-4 lg:mt-0 lg:min-w-0 lg:flex-1">
-          {isPersonaOwner && (
+          {couldEdit && isClosed && <WorldEndedNotice />}
+
+          {isPersonaOwner && !isClosed && (
             <CharacterPersonaForm
               nodeId={node.id}
               worldSlug={world.slug}
@@ -605,7 +614,7 @@ export default async function NodeDetailPage({
               </p>
               <p className="mt-1 text-muted-foreground">
                 目前只有建立者、補完的人、角色的擁有者、主辦/編輯和負責填寫的人看得到。
-                {changeRequest !== "delete" && "改完並儲存後,按「重新送審」,主辦確認後才會公開。"}
+                {changeRequest !== "delete" && !isClosed && "改完並儲存後,按「重新送審」,主辦確認後才會公開。"}
               </p>
               {canResubmit && (
                 <form action={resubmitNode.bind(null, node.id, world.slug, node.slug)}>
@@ -647,7 +656,7 @@ export default async function NodeDetailPage({
             />
           )}
 
-          {assignments && (
+          {assignments && !isClosed && (
             <NodeAssignmentPanel
               target={{ nodeId: node.id, worldSlug: world.slug, nodeSlug: node.slug }}
               assignments={assignments}
