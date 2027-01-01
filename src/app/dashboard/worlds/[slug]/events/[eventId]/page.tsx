@@ -14,6 +14,7 @@ import {
   groupEligibilityRules,
 } from "@/lib/worldEvents";
 import { deleteEvent, drawEventWinners, withdrawEventEntry } from "@/lib/actions/events";
+import { openScene } from "@/lib/actions/scenes";
 import { EditEventForm } from "./EditEventForm";
 import { EventSignupForm } from "./EventSignupForm";
 import { EventSubmissionForm } from "./EventSubmissionForm";
@@ -90,6 +91,13 @@ export default async function EventDetailPage({
   ]);
 
   const phase = eventPhase(event);
+
+  // 看得到場次的人只有主持人和抽中者(RLS);資料表還沒建立時這裡是空的。
+  const { data: scene, error: sceneError } = await supabase
+    .from("scene_sessions")
+    .select("id")
+    .eq("event_id", event.id)
+    .maybeSingle();
 
   const enteredCharacterIds = new Set((myEntries ?? []).map((e) => e.character_node_id));
   const eligibleCharacters = (myCharacterRows ?? [])
@@ -202,6 +210,28 @@ export default async function EventDetailPage({
             })}
           </ul>
         </div>
+      )}
+
+      {scene ? (
+        <Link
+          href={`/dashboard/worlds/${world.slug}/events/${event.id}/scene`}
+          className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary-hover"
+        >
+          進入劇情場次
+        </Link>
+      ) : (
+        isStaff &&
+        !sceneError &&
+        phase === "drawn" && (
+          <form action={openScene.bind(null, event.id, world.id, world.slug)} className="mt-4">
+            <button
+              type="submit"
+              className="min-h-11 rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary-hover"
+            >
+              開劇情場次
+            </button>
+          </form>
+        )
       )}
 
       {isStaff && (

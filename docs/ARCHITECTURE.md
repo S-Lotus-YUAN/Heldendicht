@@ -78,6 +78,7 @@ Heldendicht 是一個多世界觀(TRPG/世界觀共筆)協作平台:使用者可
 | `/dashboard/worlds/[slug]/worldmap`、`/worldmap/layers` | 像素世界地圖(底圖+節點標點,跟上面的 force-graph 地圖是不同概念) |
 | `/dashboard/worlds/[slug]/story/chapters/[chapterId]` | 章節編輯,含「副本」參與角色管理、個人/共同投稿與審稿 |
 | `/dashboard/worlds/[slug]/events`、`/events/new`、`/events/[eventId]` | 活動報名:建立/編輯(含報名資格條件)、報名、投稿、抽籤 |
+| `/dashboard/worlds/[slug]/events/[eventId]/scene` | 劇情場次(視覺小說介面):主持人分幕寫旁白與 NPC,抽中者用角色送台詞、行動、內心話 |
 | `/dashboard/worlds/[slug]/reviews` | 節點審核佇列 |
 | `/dashboard/worlds/[slug]/reports` | 檢舉列表 |
 | `/dashboard/worlds/[slug]/rules` | 世界觀規則 |
@@ -115,6 +116,7 @@ Heldendicht 是一個多世界觀(TRPG/世界觀共筆)協作平台:使用者可
 | 分類欄位系統 | `world_content_categories`、`world_category_fields`、`category_field_values`、`world_character_fields`、`character_field_values`、`world_section_templates`、`site_rule_fields`、`world_rule_fields` | 兩層分類階層;必填/選填欄位;簡答/下拉選單/橫條拉桿三種輸入類型 |
 | 節點與內容 | `nodes`(核心多型表)、`node_revisions`、`node_attachments`、`node_sections`、`wikilinks`、`node_slug_redirects` | `wikilinks` 全自動 trigger 維護,含自動建立紅字佔位節點;改代稱後舊網址記在 `node_slug_redirects`,找不到節點時先查這張表再 301 |
 | 公告與活動 | `world_announcements`、`announcement_attachments`、`world_events`、`world_event_eligibility_rules`、`world_event_entries` | 活動階段(未開放/報名中/待抽籤/已抽籤)由時間欄位即時算出(`src/lib/worldEvents.ts`),不存狀態欄位;抽籤走 `draw_event_winners()` RPC |
+| 劇情場次 | `scene_sessions`、`scene_acts`、`scene_lines` | 一個活動最多一場;只有主持人(世界觀 staff/site_admin)與抽中者看得到,內心話只有本人與主持人看得到;落幕或企劃期限後參與者不能送出(migration 24) |
 | 角色系統 | `characters`(1:1 掛在 `nodes` 上,`node_type='character'`)、`character_personas`(跨世界觀身分)、`character_timeline_events` | persona 刪除只解除連結,不刪節點 |
 | 關係與社交圖 | `relationships`、`relationship_deletion_requests` | 硬刪除也要走請求+核准 |
 | 故事時間軸 | `story_chapters`(`scope` 區分官方/角色個人)、`story_steps`、`story_chapter_participants`、`story_chapter_submissions` | 「副本」章節可指定參與角色,由參與者寫個人或共同投稿,再由 staff 審稿 |
