@@ -1571,6 +1571,82 @@ export type Database = {
           },
         ];
       };
+      scene_sessions: {
+        Row: {
+          id: string;
+          event_id: string;
+          world_id: string;
+          created_by: string;
+          created_at: string;
+          ended_at: string | null;
+        };
+        Insert: Partial<Database["public"]["Tables"]["scene_sessions"]["Row"]> & {
+          event_id: string;
+          world_id: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["scene_sessions"]["Row"]>;
+        Relationships: [
+          {
+            foreignKeyName: "scene_sessions_event_id_fkey";
+            columns: ["event_id"];
+            isOneToOne: true;
+            referencedRelation: "world_events";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      scene_acts: {
+        Row: {
+          id: string;
+          session_id: string;
+          order_index: number;
+          title: string;
+          created_at: string;
+          closed_at: string | null;
+        };
+        Insert: Partial<Database["public"]["Tables"]["scene_acts"]["Row"]> & {
+          session_id: string;
+          title: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["scene_acts"]["Row"]>;
+        Relationships: [
+          {
+            foreignKeyName: "scene_acts_session_id_fkey";
+            columns: ["session_id"];
+            isOneToOne: false;
+            referencedRelation: "scene_sessions";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      scene_lines: {
+        Row: {
+          id: string;
+          seq: number;
+          act_id: string;
+          author_id: string;
+          kind: "narration" | "npc" | "say" | "act" | "think";
+          character_node_id: string | null;
+          speaker_name: string;
+          content: string;
+          created_at: string;
+        };
+        Insert: Partial<Database["public"]["Tables"]["scene_lines"]["Row"]> & {
+          act_id: string;
+          kind: "narration" | "npc" | "say" | "act" | "think";
+          content: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["scene_lines"]["Row"]>;
+        Relationships: [
+          {
+            foreignKeyName: "scene_lines_act_id_fkey";
+            columns: ["act_id"];
+            isOneToOne: false;
+            referencedRelation: "scene_acts";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       world_event_entries: {
         Row: {
           id: string;
